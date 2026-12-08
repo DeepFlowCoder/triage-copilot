@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+# Full corpus and downloaded archives are rebuilt by `make data`.
+data/raw/
+data/processed/
