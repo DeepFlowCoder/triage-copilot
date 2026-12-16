@@ -2,14 +2,21 @@
 
 from __future__ import annotations
 
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 
 from triage_copilot.evals import prompt as P
 from triage_copilot.evals.budget import Budget, BudgetExceeded
 from triage_copilot.evals.cache import Cache, CacheMiss, Entry, cache_key
 from triage_copilot.evals.config import Model
-from triage_copilot.evals.providers import Provider, worst_case_cost
+from triage_copilot.evals.providers import (
+    Provider,
+    TruncatedAnswer,
+    output_cap,
+    worst_case_cost,
+)
 from triage_copilot.evals.sets import Item
 
 MAX_CONSECUTIVE_FAILURES = 25
@@ -24,6 +31,7 @@ class Runner:
     prods: list[str]
     workers: int = 8
     calls: int = 0
+    _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def _prompt_id(self, task: str) -> str:
         return f"{task}:{P.template_hash(P.template(task))}"
@@ -37,12 +45,16 @@ class Runner:
         if self.provider is None:
             raise CacheMiss(f"{model.name}: no cached answer for key {key[:12]}")
         rendered = P.render(text, self.problems, self.prods, P.template(task))
-        worst = worst_case_cost(model, rendered)
+        cap = output_cap(task, text)
+        worst = worst_case_cost(model, rendered, cap)
         self.budget.reserve(model.provider, worst)
         try:
-            done = self.provider(model, rendered)
-        finally:
-            self.budget.release(model.provider, worst)
+            done = self.provider(model, rendered, cap)
+        except BaseException:
+            self.budget.settle(model.provider, worst)
+            raise
+        cost = round(model.cost(done.input_tokens, done.output_tokens), 8)
+        self.budget.settle(model.provider, worst, cost)
         entry = Entry(
             key=key,
             model=model.name,
@@ -51,10 +63,19 @@ class Runner:
             input_tokens=done.input_tokens,
             output_tokens=done.output_tokens,
             latency_s=round(done.latency_s, 4),
-            cost_usd=round(model.cost(done.input_tokens, done.output_tokens), 8),
+            cost_usd=cost,
+            finish_reason=done.finish_reason,
         )
+        truncated = done.finish_reason in ("length", "max_tokens")
+        if truncated:
+            # Billed but unusable: keep the cost in the ledger under a key no lookup hits, so a
+            # rerun asks again instead of replaying a cut answer.
+            entry = replace(entry, key=f"{key}!truncated-{time.time_ns()}")
         self.cache.put(entry)
-        self.calls += 1
+        if truncated:
+            raise TruncatedAnswer(f"{model.name} stopped at the {cap}-token output cap")
+        with self._lock:
+            self.calls += 1
         return entry
 
     def run(
@@ -67,13 +88,16 @@ class Runner:
             nonlocal failures
             try:
                 result = self.answer(model, item.text, task)
-                failures = 0
+                with self._lock:
+                    failures = 0
                 return item, result
             except (BudgetExceeded, CacheMiss):
                 raise
             except Exception:
-                failures += 1
-                if failures >= MAX_CONSECUTIVE_FAILURES:
+                with self._lock:
+                    failures += 1
+                    too_many = failures >= MAX_CONSECUTIVE_FAILURES
+                if too_many:
                     raise
                 return item, None
 

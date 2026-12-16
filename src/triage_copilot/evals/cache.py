@@ -36,6 +36,7 @@ class Entry:
     output_tokens: int
     latency_s: float
     cost_usd: float
+    finish_reason: str
 
 
 class Cache:
@@ -50,7 +51,8 @@ class Cache:
                     self._entries[e.key] = e
 
     def get(self, key: str) -> Entry | None:
-        return self._entries.get(key)
+        with self._lock:
+            return self._entries.get(key)
 
     def put(self, entry: Entry) -> None:
         with self._lock:
@@ -60,4 +62,5 @@ class Cache:
                 f.write(json.dumps(asdict(entry), sort_keys=True) + "\n")
 
     def entries(self, model: str | None = None) -> list[Entry]:
-        return [e for e in self._entries.values() if model is None or e.model == model]
+        with self._lock:
+            return [e for e in self._entries.values() if model is None or e.model == model]

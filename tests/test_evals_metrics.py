@@ -1,5 +1,5 @@
-"""Intent: the metrics the public table shows are right (captain's SCR-168 words: accuracy and
-macro F1 with 95% bootstrap CI, p50 and p95 latency, Spanish drop). Expected values are worked
+"""Intent: the metrics the public table shows are right (accuracy and macro F1 with 95% bootstrap
+CI, p50 and p95 latency, Spanish drop, as the project owner asked). Expected values are worked
 out by hand from the small inputs below."""
 
 import pytest

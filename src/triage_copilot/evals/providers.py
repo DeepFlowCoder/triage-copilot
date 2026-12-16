@@ -1,4 +1,4 @@
-"""LiteLLM-backed provider call. Tests and offline runs pass a different callable."""
+"""LiteLLM-backed provider call. Tests pass a scripted callable; offline runs pass no provider."""
 
 from __future__ import annotations
 
@@ -6,9 +6,22 @@ import time
 from dataclasses import dataclass
 from typing import Protocol
 
+from triage_copilot.evals import prompt as P
 from triage_copilot.evals.config import Model
 
-MAX_OUTPUT_TOKENS = 400
+# Triage answers are short, but reasoning models bill their thinking as output and can spend a
+# small cap before writing the JSON, so the cap leaves room for it.
+TRIAGE_OUTPUT_CAP = 2000
+# A Spanish translation is at most about one token per 2 characters of the English text.
+TRANSLATE_CHARS_PER_TOKEN = 2
+TRANSLATE_HEADROOM = 400
+# LiteLLM's openai route reads OPENAI_API_KEY when no key is given; the local server needs none
+# and must never receive a real key.
+LOCAL_PLACEHOLDER_KEY = "not-needed"
+
+
+class TruncatedAnswer(RuntimeError):
+    """The provider stopped at the output cap, so the answer is cut and is not recorded."""
 
 
 @dataclass(frozen=True)
@@ -17,36 +30,47 @@ class Completion:
     input_tokens: int
     output_tokens: int
     latency_s: float
+    finish_reason: str
 
 
 class Provider(Protocol):
-    def __call__(self, model: Model, prompt: str) -> Completion: ...
+    def __call__(self, model: Model, prompt: str, max_tokens: int) -> Completion: ...
 
 
-def litellm_provider(model: Model, prompt: str) -> Completion:
+def output_cap(task: str, text: str) -> int:
+    if task == P.TRANSLATE_VERSION:
+        return len(text) // TRANSLATE_CHARS_PER_TOKEN + TRANSLATE_HEADROOM
+    return TRIAGE_OUTPUT_CAP
+
+
+def litellm_provider(model: Model, prompt: str, max_tokens: int) -> Completion:
     import litellm
 
-    kwargs = {"api_base": model.api_base} if model.api_base else {}
+    kwargs = {}
+    if model.api_base:
+        kwargs = {"api_base": model.api_base, "api_key": LOCAL_PLACEHOLDER_KEY}
     started = time.perf_counter()
     resp = litellm.completion(
         model=model.litellm,
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
-        max_tokens=MAX_OUTPUT_TOKENS,
+        max_tokens=max_tokens,
         num_retries=3,
         timeout=120,
         **kwargs,
     )
     latency = time.perf_counter() - started
     usage = resp.usage
+    choice = resp.choices[0]
     return Completion(
-        text=resp.choices[0].message.content or "",
+        text=choice.message.content or "",
         input_tokens=int(usage.prompt_tokens),
         output_tokens=int(usage.completion_tokens),
         latency_s=latency,
+        finish_reason=str(choice.finish_reason),
     )
 
 
-def worst_case_cost(model: Model, prompt: str) -> float:
-    """Upper bound used to reserve budget before a call: 4 characters per token, full output."""
-    return model.cost(len(prompt) // 3 + 1, MAX_OUTPUT_TOKENS)
+def worst_case_cost(model: Model, prompt: str, max_tokens: int) -> float:
+    """Upper bound reserved before a call: one token per 3 characters of prompt, full output cap."""
+    return model.cost(len(prompt) // 3 + 1, max_tokens)

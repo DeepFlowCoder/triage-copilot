@@ -15,32 +15,36 @@ class BudgetExceeded(RuntimeError):
 
 
 class Budget:
+    """Running spend per provider, seeded once from the cache and updated as calls settle."""
+
     def __init__(self, registry: Registry, cache: Cache):
         self.registry = registry
-        self.cache = cache
         self._lock = threading.Lock()
         self._reserved: dict[str, float] = {}
+        self._spent: dict[str, float] = {}
+        for e in cache.entries():
+            if e.model in registry.models:
+                provider = registry.models[e.model].provider
+                self._spent[provider] = self._spent.get(provider, 0.0) + e.cost_usd
 
     def spent(self, provider: str) -> float:
-        return sum(
-            e.cost_usd
-            for e in self.cache.entries()
-            if e.model in self.registry.models
-            and self.registry.models[e.model].provider == provider
-        )
+        with self._lock:
+            return self._spent.get(provider, 0.0)
 
     def reserve(self, provider: str, worst_case_usd: float) -> None:
         """Hold `worst_case_usd` for a call about to be made; raise if that would pass the cap."""
         cap = self.registry.budgets_usd.get(provider, 0.0)
         with self._lock:
             held = self._reserved.get(provider, 0.0)
-            if self.spent(provider) + held + worst_case_usd > cap:
+            if self._spent.get(provider, 0.0) + held + worst_case_usd > cap:
                 raise BudgetExceeded(f"{provider}: cap US${cap:.2f} would be exceeded")
             self._reserved[provider] = held + worst_case_usd
 
-    def release(self, provider: str, worst_case_usd: float) -> None:
+    def settle(self, provider: str, worst_case_usd: float, actual_usd: float = 0.0) -> None:
+        """Release a reservation and add what the call really cost (0 when it failed)."""
         with self._lock:
             self._reserved[provider] = self._reserved.get(provider, 0.0) - worst_case_usd
+            self._spent[provider] = self._spent.get(provider, 0.0) + actual_usd
 
 
 def write_spend_csv(registry: Registry, cache: Cache, path: Path) -> None:

@@ -36,6 +36,10 @@ def _spanish(summary: dict, registry: C.Registry) -> dict:
     return out
 
 
+class Unanswered(RuntimeError):
+    """Some calls failed; a table would compare models on different complaints, so none is made."""
+
+
 def _evaluate(runner, registry, selection: dict[str, dict[str, int | None]], summary: dict):
     problems, prods = runner.problems, runner.prods
     for name, sets in selection.items():
@@ -43,6 +47,12 @@ def _evaluate(runner, registry, selection: dict[str, dict[str, int | None]], sum
         for set_name, n in sets.items():
             items = sample(load_set(set_name), n)
             rows = runner.run(model, items)
+            missing = sum(e is None for _, e in rows)
+            if missing:
+                raise Unanswered(
+                    f"{name} {set_name}: {missing} of {len(rows)} complaints unanswered; "
+                    "answered ones are cached, rerun to fill the rest"
+                )
             s = report.summarize(model, rows, problems, prods)
             s["sample"] = n
             summary["models"].setdefault(name, {})[set_name] = s
@@ -100,13 +110,12 @@ def cmd_run(args) -> int:
     try:
         fresh = {"models": {}, "spanish_drop": {}} if args.offline else summary
         _evaluate(runner, registry, selection, fresh)
-    except (BudgetExceeded, CacheMiss) as e:
+    except (BudgetExceeded, CacheMiss, Unanswered) as e:
         print(f"stopped: {e}", file=sys.stderr)
-        _write(summary, cache, registry) if not args.offline else None
+        if not args.offline:
+            write_spend_csv(registry, cache, C.SPEND_CSV)  # real spend, even without a table
         return 1
     if args.offline:
-        if runner.calls:
-            sys.exit("offline replay made provider calls")
         if args.check:
             readme = (C.ROOT / "README.md").read_text(encoding="utf-8")
             if fresh != summary or report.with_table(readme, report.table(fresh)) != readme:

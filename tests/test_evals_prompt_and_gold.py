@@ -1,5 +1,6 @@
 """Intent: answers must follow the JSON schema (problem, product, confidence, reason) and gold
-candidates are flagged where the CFPB label is not the majority of 3 providers (SCR-168)."""
+candidates are flagged where the CFPB label is not the majority of 3 providers, as the project
+owner asked."""
 
 import json
 
@@ -67,3 +68,22 @@ def test_flags_disagreement_and_no_majority_but_not_agreement():
     }
     flags = {f["id"]: f["reason"] for f in flag_candidates(items, preds)}
     assert flags == {2: "disagrees", 3: "no_majority"}
+
+
+def test_translation_with_personal_data_is_not_written(tmp_path):
+    from triage_copilot.evals.budget import Budget
+    from triage_copilot.evals.cache import Cache
+    from triage_copilot.evals.gold import translate_gold
+    from triage_copilot.evals.providers import Completion
+    from triage_copilot.evals.runner import Runner
+
+    registry = C.load_registry()
+    cache = Cache(tmp_path / "c")
+    leaked = "Escríbame a maria.lopez@example.com sobre mi transferencia."
+
+    def provider(model, prompt, max_tokens):
+        return Completion(leaked, 10, 10, 0.1, "stop")
+
+    runner = Runner(cache, Budget(registry, cache), provider, PROBLEMS, PRODS, workers=1)
+    with pytest.raises(RuntimeError, match="personal data"):
+        translate_gold(runner, registry.models["gemini-3.1-flash-lite"])

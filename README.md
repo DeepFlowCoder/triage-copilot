@@ -67,7 +67,8 @@ it calls no model and touches no cloud account.
 
 `triage-evals` sends each complaint to several models with one versioned prompt
 (`prompts/triage_v1.md`) and scores the JSON answers (`problem`, `product`, `confidence`,
-`reason`) against the CFPB `issue` label.
+`reason`) against the CFPB `issue` after the folding in `data/labels.json` (rare issues are
+`Other`).
 
 - Providers go through [LiteLLM](https://github.com/BerriAI/litellm), pinned by `uv.lock`. Models,
   provider spending caps (US$30 in total) and dated prices live in `config/prices.yaml`.
@@ -86,10 +87,24 @@ it calls no model and touches no cloud account.
   latency p50 and p95 (nearest rank), and the accuracy drop from English gold to Spanish mirror
   on the same complaints.
 
+Order of commands for a full run (each is cached, so a stopped run resumes where it left off):
+
 ```
-uv run triage-evals run --offline --check   # replay the cache, no keys; CI runs this
+uv run triage-evals translate                  # 1. build data/gold_es.jsonl; run is blocked without it
+uv run triage-evals run                        # 2. all models on their sets; writes results/ and the table below
+uv run triage-evals flags                      # 3. results/gold_flags.jsonl from the three strong models
+# 4. a person reviews the flagged candidates and writes data/gold_review.jsonl
+uv run triage-evals run --models gemini-4-hydrogen claude-sonnet-5-5 gpt-6-1-sol  # 5. rescore the gold sets
+uv run triage-evals run --offline --check      # replay the cache with no keys; CI runs this
 uv run triage-evals run --free-only --sample 300   # free-tier Gemini and the local model only
 ```
+
+`data/gold_review.jsonl` holds one JSON object per reviewed candidate: `{"id": <complaint id>,
+"decision": "keep" | "drop" | "relabel", "label": <problem label, only for relabel>}`. `drop`
+removes the complaint from both gold sets and `relabel` replaces the CFPB label as the truth.
+If any call fails, `run` prints how many complaints are unanswered, writes no table and exits 1;
+the answers already received stay cached, so rerunning fills the rest. An answer cut off at the
+output cap is never cached or scored.
 
 Keys are read from the environment variables LiteLLM expects (`GEMINI_API_KEY`,
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) and are never committed.

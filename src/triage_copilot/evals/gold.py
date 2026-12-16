@@ -6,6 +6,7 @@ import json
 from collections import Counter
 from pathlib import Path
 
+from triage_copilot.data.pii import find_pii
 from triage_copilot.evals import prompt as P
 from triage_copilot.evals.config import DATA, Model
 from triage_copilot.evals.runner import Runner
@@ -53,11 +54,14 @@ def translate_gold(runner: Runner, model: Model, data: Path = DATA) -> list[dict
     for r, (_, entry) in zip(source, done, strict=True):
         if entry is None:
             raise RuntimeError(f"translation of {r['id']} failed; rerun, the cache keeps the rest")
+        translated = entry.raw.strip()
+        if find_pii(translated):
+            raise RuntimeError(f"translation of {r['id']} contains personal data; not written")
         out.append(
             {
                 "id": r["id"],
                 "label": r["label"],
-                "narrative": entry.raw.strip(),
+                "narrative": translated,
                 "synthetic": True,
                 "translated_by": model.name,
                 "source_language": "en",

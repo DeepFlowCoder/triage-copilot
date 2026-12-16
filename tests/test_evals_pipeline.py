@@ -1,5 +1,5 @@
 """Intent: a run goes through a cache keyed by model, prompt and text, stops at the provider's
-budget, and CI can replay it offline with no key (captain's SCR-168 words). Records are real
+budget, and CI can replay it offline with no key, as the project owner asked. Records are real
 complaints from the committed bank; the provider is scripted so no key or money is used."""
 
 import json
@@ -27,10 +27,12 @@ class Scripted:
 
     def __init__(self, truth_by_text, tokens=(400, 40), latency=0.5):
         self.truth = truth_by_text
-        self.tokens, self.latency, self.calls = tokens, latency, 0  # tokens None: from prompt size
+        self.tokens, self.latency, self.calls, self.max_tokens = tokens, latency, 0, []
+        self.finish_reason = "stop"  # tokens None: from prompt size
 
-    def __call__(self, model, prompt):
+    def __call__(self, model, prompt, max_tokens):
         self.calls += 1
+        self.max_tokens.append(max_tokens)
         label = next(v for t, v in self.truth.items() if t in prompt)
         if self.calls % 4 == 0:
             label = "Other"
@@ -38,7 +40,7 @@ class Scripted:
             {"problem": label, "product": PRODS[0], "confidence": 0.9, "reason": "scripted"}
         )
         tokens = self.tokens or (len(prompt) // 4, 40)  # about 4 characters per token
-        return Completion(raw, *tokens, self.latency + self.calls / 100)
+        return Completion(raw, *tokens, self.latency + self.calls / 100, self.finish_reason)
 
 
 @pytest.fixture
@@ -74,7 +76,7 @@ def test_second_run_is_served_from_cache_and_offline_replay_matches(tmp_path, it
 
     offline, _ = make(tmp_path, None)  # fresh Cache object reads the files on disk
     again = report.summarize(model, offline.run(model, items), PROBLEMS, PRODS)
-    assert again == first and provider.calls == 12 and offline.calls == 0
+    assert again == first and provider.calls == 12
 
 
 def test_offline_miss_for_a_changed_text_fails(tmp_path, items):
@@ -107,7 +109,7 @@ def test_budget_stops_calls_before_the_cap_and_spend_csv_shows_it(tmp_path, many
         runner.run(model, many)
     spent = Budget(REGISTRY, cache).spent("anthropic")
     assert 0 < spent <= cap
-    assert provider.calls < len(many) * 5
+    assert provider.calls < len(many)
     write_spend_csv(REGISTRY, cache, tmp_path / "spend.csv")
     rows = (tmp_path / "spend.csv").read_text().splitlines()
     total = next(r for r in rows if r.startswith("anthropic,TOTAL"))
@@ -129,7 +131,7 @@ def test_budget_survives_a_restart(tmp_path, many):
 def test_local_provider_has_no_budget(tmp_path, items):
     model = REGISTRY.models["local-open"]
     runner, _ = make(tmp_path, Scripted({i.text: i.label for i in items}))
-    assert [e for _, e in runner.run(model, items)]
+    assert all(e is not None for _, e in runner.run(model, items))
     assert REGISTRY.budgets_usd["local"] == 0.0 and model.cost(10**6, 10**6) == 0.0
 
 
@@ -151,3 +153,90 @@ def test_offline_check_fails_when_the_summary_names_answers_the_cache_lacks(
     monkeypatch.setattr(C, "CACHE_DIR", tmp_path / "empty-cache")
     assert cli.main(["run", "--offline", "--check"]) == 1
     assert "no cached answer" in capsys.readouterr().err
+
+
+def test_eight_workers_share_one_budget_without_errors(tmp_path, many):
+    provider = Scripted({i.text: i.label for i in many}, tokens=(500, 40))
+    model = REGISTRY.models["claude-haiku-5-5"]
+    runner, cache = make(tmp_path, provider, workers=8)
+    rows = runner.run(model, many)
+    assert all(e is not None for _, e in rows)
+    assert runner.calls == 40 == len(cache.entries())
+    assert Budget(REGISTRY, cache).spent("anthropic") == pytest.approx(
+        sum(e.cost_usd for e in cache.entries())
+    )
+
+
+def test_translation_cap_scales_with_the_complaint_and_triage_leaves_room_to_think():
+    from triage_copilot.evals.providers import TRIAGE_OUTPUT_CAP, output_cap
+
+    longest = 2837  # the longest gold candidate, in characters
+    assert output_cap(P.TRANSLATE_VERSION, "x" * longest) >= longest // 2
+    assert output_cap(P.TRANSLATE_VERSION, "x" * 100) < output_cap(
+        P.TRANSLATE_VERSION, "x" * longest
+    )
+    assert output_cap(P.PROMPT_VERSION, "short") == TRIAGE_OUTPUT_CAP >= 1000
+
+
+def test_cut_answer_is_billed_but_never_cached_or_scored(tmp_path, items):
+    from triage_copilot.evals.providers import TruncatedAnswer
+
+    provider = Scripted({i.text: i.label for i in items})
+    provider.finish_reason = "length"
+    model = REGISTRY.models["gemini-3.1-flash-lite"]
+    runner, cache = make(tmp_path, provider)
+    with pytest.raises(TruncatedAnswer):
+        runner.answer(model, items[0].text)
+    assert (
+        runner.cache.get(cache_key(model.name, runner._prompt_id(P.PROMPT_VERSION), items[0].text))
+        is None
+    )
+    assert Budget(REGISTRY, cache).spent("gemini") > 0  # the tokens were paid for
+    assert provider.max_tokens == [2000]
+    provider.finish_reason = "stop"
+    assert runner.answer(model, items[0].text).finish_reason == "stop"  # a rerun asks again
+
+
+def test_run_with_failed_calls_makes_no_table_and_exits_nonzero(tmp_path, monkeypatch, capsys):
+    from triage_copilot.evals import cli
+
+    def failing(model, prompt, max_tokens):
+        raise ConnectionError("provider down")
+
+    monkeypatch.setattr(cli, "litellm_provider", failing)
+    monkeypatch.setattr(C, "SUMMARY_JSON", tmp_path / "summary.json")
+    monkeypatch.setattr(C, "TABLE_MD", tmp_path / "table.md")
+    monkeypatch.setattr(C, "SPEND_CSV", tmp_path / "spend.csv")
+    monkeypatch.setattr(C, "CACHE_DIR", tmp_path / "cache")
+    rc = cli.main(
+        ["run", "--models", "claude-haiku-5-5", "--sets", "gold", "--sample", "5", "--workers", "1"]
+    )
+    assert rc == 1 and "5 of 5 complaints unanswered" in capsys.readouterr().err
+    assert not (tmp_path / "summary.json").exists() and not (tmp_path / "table.md").exists()
+    assert (tmp_path / "spend.csv").exists()
+
+
+def test_local_model_never_gets_the_openai_key(monkeypatch):
+    import litellm
+
+    from triage_copilot.evals.providers import LOCAL_PLACEHOLDER_KEY, litellm_provider
+
+    seen = {}
+
+    class Resp:
+        usage = type("U", (), {"prompt_tokens": 3, "completion_tokens": 2})
+        choices = [
+            type("C", (), {"message": type("M", (), {"content": "{}"}), "finish_reason": "stop"})
+        ]
+
+    def fake(**kwargs):
+        seen.update(kwargs)
+        return Resp
+
+    monkeypatch.setattr(litellm, "completion", fake)
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-real")
+    litellm_provider(REGISTRY.models["local-open"], "hi", 50)
+    assert seen["api_key"] == LOCAL_PLACEHOLDER_KEY and seen["api_base"].startswith("http://127.")
+    seen.clear()
+    litellm_provider(REGISTRY.models["claude-haiku-5-5"], "hi", 50)
+    assert "api_key" not in seen
