@@ -5,3 +5,5 @@ __pycache__/
 # Full corpus and downloaded archives are rebuilt by `make data`.
 data/raw/
 data/processed/
+# Local MLflow tracking store and artifacts; the registered model is also committed under models/.
+mlflow/

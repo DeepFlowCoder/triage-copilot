@@ -1,0 +1,87 @@
+{
+ "baseline": {
+  "coverage": 1.0,
+  "label_psi": 0.2106232063905485,
+  "local_accuracy": 0.4364364364364364,
+  "mean_confidence": 0.4715471031460556,
+  "model_accuracy": 0.4364364364364364,
+  "n": 999,
+  "period": "validation sample"
+ },
+ "months": [
+  {
+   "coverage": 1.0,
+   "label_psi": 0.2282131039106242,
+   "local_accuracy": 0.5025641025641026,
+   "mean_confidence": 0.4872856535351679,
+   "model_accuracy": 0.5025641025641026,
+   "n": 1755,
+   "period": "2026-01"
+  },
+  {
+   "coverage": 1.0,
+   "label_psi": 0.20814898463599757,
+   "local_accuracy": 0.5068205666316894,
+   "mean_confidence": 0.49188373587291867,
+   "model_accuracy": 0.5068205666316894,
+   "n": 953,
+   "period": "2026-02"
+  },
+  {
+   "coverage": 1.0,
+   "label_psi": 0.16881155886730106,
+   "local_accuracy": 0.5003076923076923,
+   "mean_confidence": 0.502749355355594,
+   "model_accuracy": 0.5003076923076923,
+   "n": 1625,
+   "period": "2026-03"
+  },
+  {
+   "coverage": 1.0,
+   "label_psi": 0.16015674837105406,
+   "local_accuracy": 0.5195592286501377,
+   "mean_confidence": 0.5170256999047299,
+   "model_accuracy": 0.5195592286501377,
+   "n": 1815,
+   "period": "2026-04"
+  },
+  {
+   "coverage": 1.0,
+   "label_psi": 0.14583630239121506,
+   "local_accuracy": 0.525686136523575,
+   "mean_confidence": 0.49594154701038273,
+   "model_accuracy": 0.525686136523575,
+   "n": 1421,
+   "period": "2026-05"
+  },
+  {
+   "coverage": 1.0,
+   "label_psi": 0.12044921835194645,
+   "local_accuracy": 0.5306585919757759,
+   "mean_confidence": 0.49252717303762156,
+   "model_accuracy": 0.5306585919757759,
+   "n": 1321,
+   "period": "2026-06"
+  },
+  {
+   "coverage": 1.0,
+   "label_psi": 0.16355715417695849,
+   "local_accuracy": 0.49870466321243523,
+   "mean_confidence": 0.49808004943703876,
+   "model_accuracy": 0.49870466321243523,
+   "n": 772,
+   "period": "2026-07"
+  },
+  {
+   "coverage": 1.0,
+   "label_psi": 0.16105986740794487,
+   "local_accuracy": 0.512730283585179,
+   "mean_confidence": 0.49877872097607967,
+   "model_accuracy": 0.512730283585179,
+   "n": 9662,
+   "period": "2026-01..07"
+  }
+ ],
+ "threshold": 0.0,
+ "train_n": 33791
+}

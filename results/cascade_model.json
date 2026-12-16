@@ -1,0 +1,29 @@
+{
+ "file": "models/cascade.joblib",
+ "held_out_validation_sample": {
+  "accuracy": 0.4364,
+  "ece": 0.0483,
+  "log_loss": 1.5237,
+  "mean_confidence": 0.4715
+ },
+ "mlflow": {
+  "experiment": "triage-cascade",
+  "registered_model": "triage-cascade-tfidf-logreg",
+  "version": 1
+ },
+ "params": {
+  "alpha": 1.0,
+  "calibration": "sigmoid",
+  "calibration_n": 17923,
+  "classes": 12,
+  "tfidf_max_features": 100000,
+  "tfidf_min_df": 3,
+  "tfidf_ngram_range": [
+   1,
+   2
+  ],
+  "tfidf_sublinear_tf": true,
+  "train_n": 33791
+ },
+ "sha256": "21b65521f7fdf816fe56b3c6264df60b05b8e7ee3e35ae15218186973e90e984"
+}

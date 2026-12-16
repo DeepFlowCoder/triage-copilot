@@ -18,3 +18,5 @@ jobs:
       - run: uv run pytest
       - name: Replay the evaluation cache without keys
         run: uv run triage-evals run --offline --check
+      - name: Replay the cascade sweep and test report without keys
+        run: uv run triage-cascade report --check

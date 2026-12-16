@@ -3,7 +3,7 @@
 Triage Copilot compares Gemini, Claude, GPT and a local open model on public CFPB complaint
 triage, with a calibrated cascade, a RAG drafting agent and an MCP server.
 
-**Status: piece 2 of 6 (multi-model evals).** The evaluation tables below are replayed from a committed response cache; no API key is needed to reproduce them.
+**Status: piece 3 of 6 (own model and cascade router).** The evaluation and cascade tables below are replayed from a committed response cache; no API key is needed to reproduce them.
 
 ## Data
 
@@ -150,5 +150,61 @@ Keys are read from the environment variables LiteLLM expects (`GEMINI_API_KEY`,
 | gpt-6-luna | 0.5 [-3.5, 4.5] | 200 |
 | qwen3-4b-instruct-q4 | 2.0 [-2.0, 6.5] | 200 |
 <!-- evals:end -->
+
+## Cascade
+
+A TF-IDF (word 1-2-grams) plus multinomial logistic regression is trained on the 2021-2024 train
+split and calibrated (sigmoid) on the 2025 validation split, minus the 999 complaints kept for
+the threshold. It is logged and registered in MLflow (`triage-cascade train`; local store under
+`mlflow/`, not committed) and the registered file is committed as `models/cascade.joblib`
+(`results/cascade_model.json` has its sha256 and held-out calibration).
+
+The router answers with the model when its calibrated confidence reaches the threshold and asks
+the best small LLM of the table above otherwise (`triage_copilot.cascade.router.Router`). The
+threshold is chosen on **validation**, never on test: `data/validation_sample.jsonl` holds
+999 uniformly drawn validation complaints (a uniform draw of 1,000, minus one near copy that
+part 1's MinHash had missed), the best small LLM answers them (US$0.23 per 1,000, through the same cache and
+spending brake), and the rule is the largest share answered without an LLM whose accuracy is
+at most 1 point below the LLM alone. Test is used once, for the report: the committed test bank,
+whose LLM answers are already in the cache. The bank is stratified by label, so its coverage
+and accuracy describe the bank, not the whole 2026 test split; the drift table below covers all of it.
+Invalid LLM answers count as wrong, as in the evals table.
+
+```
+uv run triage-cascade sample    # draw data/validation_sample.jsonl from data/processed (make data)
+uv run triage-cascade answer    # best small LLM answers it; needs its key, cached, resumable
+uv run triage-cascade train     # fit, calibrate, register in MLflow, write models/cascade.joblib
+uv run triage-cascade report    # sweep on validation, report on the test bank, curve, this README
+uv run triage-cascade drift     # monthly drift Jan-Jul 2026 on the full test split (make data)
+uv run triage-cascade report --check   # replay from the cache with no key; CI runs this
+```
+
+<!-- cascade:start -->
+Threshold chosen on 999 validation complaints answered by `gemini-3.1-flash-lite`: **0.00**. At that confidence the cascade answers 100.0% of them without an LLM and scores 43.6%, against 41.4% for the LLM alone (TF-IDF alone: 43.6%). Rule: largest coverage with accuracy within 1 point of the LLM alone.
+
+| Route (test bank, n=2,000) | Answered without an LLM % (95% CI) | Accuracy % (95% CI) | US$ per 1,000 |
+|---|---|---|---:|
+| gemini-3.1-flash-lite alone | 0.0 [0.0, 0.0] | 47.5 [45.1, 49.7] | 0.2323 |
+| Cascade at 0.00 | 100.0 [100.0, 100.0] | 51.0 [48.7, 53.2] | 0.0000 |
+| TF-IDF alone | 100.0 [100.0, 100.0] | 51.0 [48.7, 53.2] | 0.0000 |
+
+![Cost per 1,000 complaints against accuracy](results/cost_curve.png)
+
+| Period | n | Mean confidence | Answered locally % at 0.00 | Accuracy of local answers % | Model accuracy % | Label PSI vs train |
+|---|---:|---:|---:|---:|---:|---:|
+| validation sample | 999 | 0.472 | 100.0 | 43.6 | 43.6 | 0.211 |
+| 2026-01 | 1,755 | 0.487 | 100.0 | 50.3 | 50.3 | 0.228 |
+| 2026-02 | 953 | 0.492 | 100.0 | 50.7 | 50.7 | 0.208 |
+| 2026-03 | 1,625 | 0.503 | 100.0 | 50.0 | 50.0 | 0.169 |
+| 2026-04 | 1,815 | 0.517 | 100.0 | 52.0 | 52.0 | 0.160 |
+| 2026-05 | 1,421 | 0.496 | 100.0 | 52.6 | 52.6 | 0.146 |
+| 2026-06 | 1,321 | 0.493 | 100.0 | 53.1 | 53.1 | 0.120 |
+| 2026-07 | 772 | 0.498 | 100.0 | 49.9 | 49.9 | 0.164 |
+| 2026-01..07 | 9,662 | 0.499 | 100.0 | 51.3 | 51.3 | 0.161 |
+<!-- cascade:end -->
+
+Drift is reported for January to July 2026, the months with narratives. Label PSI compares each
+month's label mix with train (below 0.1 steady, above 0.25 a shift). `triage-cascade drift` needs
+the full test split from `make data`, so CI does not replay it.
 
 License: MIT.
