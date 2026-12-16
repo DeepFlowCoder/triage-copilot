@@ -1,0 +1,164 @@
+"""The public app: Probar, live-mode limits with fallback, and the HTTP smoke test."""
+
+import http.server
+import socket
+import threading
+from types import SimpleNamespace
+
+import pytest
+import uvicorn
+
+from triage_copilot.demo import app as A
+from triage_copilot.demo import smoke
+from triage_copilot.demo.limits import Limiter, MemoryUsage
+from triage_copilot.demo.live import LiveResult
+
+PASTE = (
+    "The company froze my wallet after I verified my identity and nobody answers my messages "
+    "about when I can withdraw my balance."
+)
+
+
+class FakeLive:
+    def __init__(self, fail=False):
+        self.calls, self.fail = 0, fail
+
+    def run(self, text):
+        self.calls += 1
+        if self.fail:
+            raise RuntimeError("quota")
+        return LiveResult(
+            "Other service problem",
+            "local",
+            0.5,
+            "Hello [complaint]",
+            [],
+            {},
+            [],
+            3,
+            300,
+            60,
+            0.0002,
+            1.5,
+        )
+
+
+def make(live_key=True, fail=False, per_visitor=10, total=200):
+    live = FakeLive(fail)
+    settings = A.Settings(
+        live_key=live_key,
+        limiter=Limiter(MemoryUsage(), per_visitor, total),
+        salt="s",
+        live_factory=lambda: live,
+    )
+    return A.Demo(settings), live
+
+
+def request(ip="203.0.113.7"):
+    return SimpleNamespace(headers={"x-forwarded-for": f"10.0.0.1, {ip}"}, client=None)
+
+
+def first(demo):
+    return demo.example_names()[0]
+
+
+def test_a_precomputed_example_shows_the_cascade_answer_the_reply_and_its_sources():
+    demo, live = make()
+    verdict, reply, sources, meter = demo.run(first(demo), "", A.PRECOMPUTED)
+    ex = demo.examples[0]
+    assert ex["cascade"]["label"] in verdict and ex["true_label"] in verdict
+    assert reply.startswith(ex["reply"]["greeting"]) and "[policy:" in reply
+    assert all(i in sources for i in ex["sources"]) and "no hizo llamadas" in meter
+    assert live.calls == 0
+
+
+def test_pasted_text_in_precomputed_mode_gets_only_the_local_cascade():
+    demo, live = make()
+    verdict, reply, _, _ = demo.run(first(demo), PASTE, A.PRECOMPUTED)
+    assert "Cascada:" in verdict and "modo en vivo" in reply and live.calls == 0
+
+
+@pytest.mark.parametrize("bad", ["short", "x" * 3001])
+def test_a_paste_outside_the_length_limits_is_refused_before_any_model(bad):
+    demo, live = make()
+    assert "entre 30 y 3000" in demo.run(first(demo), bad, A.LIVE, request())[0]
+    assert live.calls == 0
+
+
+def test_a_paste_with_personal_data_is_not_sent_to_a_model():
+    demo, live = make()
+    out = demo.run(first(demo), PASTE + " My email is ana.perez@example.com.", A.LIVE, request())
+    assert "datos personales" in out[0] and live.calls == 0
+
+
+def test_live_mode_returns_the_agents_reply_with_tokens_cost_and_latency():
+    demo, live = make()
+    verdict, reply, _, meter = demo.run(first(demo), PASTE, A.LIVE, request())
+    assert reply == "Hello [complaint]" and live.calls == 1
+    assert "3 llamadas" in meter and "300" in meter and "US$0.00020" in meter and "1.5 s" in meter
+
+
+def test_the_eleventh_live_request_of_a_visitor_falls_back_to_the_local_cascade():
+    demo, live = make()
+    for _ in range(10):
+        demo.run(first(demo), PASTE, A.LIVE, request())
+    verdict, reply, _, meter = demo.run(first(demo), PASTE, A.LIVE, request())
+    assert "límite de 10" in verdict and "Cascada:" in verdict and "modo en vivo" in reply
+    assert live.calls == 10
+    assert demo.run(first(demo), PASTE, A.LIVE, request("198.51.100.9"))[1] == "Hello [complaint]"
+
+
+def test_the_visitor_is_the_last_forwarded_address_so_a_client_cannot_pick_its_own():
+    demo, live = make(per_visitor=1)
+    spoof = SimpleNamespace(headers={"x-forwarded-for": "1.1.1.1, 203.0.113.7"}, client=None)
+    spoof2 = SimpleNamespace(headers={"x-forwarded-for": "2.2.2.2, 203.0.113.7"}, client=None)
+    demo.run(first(demo), PASTE, A.LIVE, spoof)
+    assert "límite" in demo.run(first(demo), PASTE, A.LIVE, spoof2)[0]
+
+
+def test_without_a_key_or_when_the_model_fails_the_visitor_gets_the_local_cascade():
+    for demo in (make(live_key=False)[0], make(fail=True)[0]):
+        verdict, reply, _, _ = demo.run(first(demo), PASTE, A.LIVE, request())
+        assert (
+            "Cascada:" in verdict
+            and "modo en vivo" in reply
+            and "solo el resultado del modelo local" in verdict
+        )
+
+
+@pytest.fixture(scope="module")
+def server():
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    app = A.create_app(A.Settings(live_key=False))
+    srv = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, log_level="error"))
+    thread = threading.Thread(target=srv.run, daemon=True)
+    thread.start()
+    while not srv.started:
+        thread.join(0.05)
+    yield f"http://127.0.0.1:{port}"
+    srv.should_exit = True
+    thread.join(10)
+
+
+def test_the_smoke_test_passes_against_a_healthy_app(server):
+    assert smoke.run(server) == []
+
+
+def test_the_smoke_test_fails_against_an_app_that_answers_500():
+    class Broken(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            self.send_response(500)
+            self.end_headers()
+
+        def log_message(self, *a):
+            pass
+
+    httpd = http.server.HTTPServer(("127.0.0.1", 0), Broken)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        problems = smoke.run(f"http://127.0.0.1:{httpd.server_port}")
+    finally:
+        httpd.shutdown()
+    assert len(problems) >= 4 and all("500" in p for p in problems)

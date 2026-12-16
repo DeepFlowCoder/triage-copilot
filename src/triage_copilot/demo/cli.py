@@ -1,0 +1,66 @@
+"""`triage-demo`: serve the app, rebuild examples, upload cases to BigQuery, smoke-test a URL."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+
+
+def cmd_serve(_args) -> int:
+    from triage_copilot.demo.app import main as serve
+
+    serve()
+    return 0
+
+
+def cmd_precompute(_args) -> int:
+    from triage_copilot.demo import examples
+
+    print(f"wrote {examples.write()} examples to {examples.EXAMPLES_JSONL}")
+    return 0
+
+
+def cmd_upload(args) -> int:
+    from google.cloud import bigquery
+
+    from triage_copilot.agent.index import load_index
+    from triage_copilot.demo.bigquery import upload_cases
+
+    rows = upload_cases(
+        bigquery.Client(project=args.project), args.project, args.dataset, load_index()
+    )
+    print(f"{args.project}.{args.dataset}.cases holds {rows} cases")
+    return 0
+
+
+def cmd_smoke(args) -> int:
+    from triage_copilot.demo import smoke
+
+    problems = smoke.run(args.url, args.timeout)
+    for p in problems:
+        print(f"FAIL {p}", file=sys.stderr)
+    print("smoke test passed" if not problems else f"{len(problems)} problems")
+    return 1 if problems else 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="triage-demo", description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    sub.add_parser("serve", help="run the app on $PORT").set_defaults(fn=cmd_serve)
+    sub.add_parser("precompute", help="rebuild data/demo_examples.jsonl").set_defaults(
+        fn=cmd_precompute
+    )
+    up = sub.add_parser("upload", help="load the index's cases and embeddings into BigQuery")
+    up.add_argument("--project", required=True)
+    up.add_argument("--dataset", required=True)
+    up.set_defaults(fn=cmd_upload)
+    sm = sub.add_parser("smoke", help="check a running app over HTTP")
+    sm.add_argument("url")
+    sm.add_argument("--timeout", type=float, default=30.0)
+    sm.set_defaults(fn=cmd_smoke)
+    args = ap.parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

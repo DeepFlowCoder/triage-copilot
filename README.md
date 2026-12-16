@@ -3,7 +3,7 @@
 Triage Copilot compares Gemini, Claude, GPT and a local open model on public CFPB complaint
 triage, with a calibrated cascade, a RAG drafting agent and an MCP server.
 
-**Status: piece 3 of 6 (own model and cascade router).** The evaluation and cascade tables below are replayed from a committed response cache; no API key is needed to reproduce them.
+**Status: piece 5 of 6 (public demo).** The evaluation and cascade tables below are replayed from a committed response cache; no API key is needed to reproduce them.
 
 ## Data
 
@@ -206,6 +206,56 @@ Threshold chosen on 999 validation complaints answered by `gemini-3.1-flash-lite
 Drift is reported for January to July 2026, the months with narratives. Label PSI compares each
 month's label mix with train (below 0.1 steady, above 0.25 a shift). `triage-cascade drift` needs
 the full test split from `make data`, so CI does not replay it.
+
+## Demo
+
+`triage-demo serve` runs one FastAPI app with a Gradio page (Spanish on screen) in a single
+container. Tabs: **Probar** (14 real complaints with the cascade's answer and the agent's cited
+reply, precomputed in `data/demo_examples.jsonl`, plus a box to paste one), **Evals** (the
+tables and curves above) and **ROI** (editable assumptions).
+
+```
+uv run triage-demo serve                 # http://localhost:8080, needs no key
+uv run triage-demo precompute            # rebuild data/demo_examples.jsonl from the committed results
+uv run triage-demo upload --project P --dataset triage   # cases + embeddings to BigQuery
+uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs it after each deploy
+```
+
+- **Cascade connected to the agent.** In live mode the cascade classifies the pasted complaint
+  and that answer is what the agent's `classify_complaint` tool returns. The agent then drafts a
+  cited reply with `gemini-3.1-flash-lite`.
+- **Search.** In the cloud the agent's case search is BigQuery `VECTOR_SEARCH` (cosine) over the
+  3,000 training complaints uploaded with their outcome and embeddings; Regulation E and the
+  policy are searched locally. CI and local runs use the committed local index (part 4). The
+  table has fewer rows than BigQuery's vector-index minimum, so the search is exact, not approximate.
+  `make data` loads no cloud table; only the embeddings and cases above go to BigQuery.
+- **Live mode** uses a free Gemini key from a project without billing: 10 requests a day per
+  visitor and 200 a day in total, counted in the BigQuery table `live_usage` so restarts and the
+  second instance share one count. A visitor is a salted hash of the client address. Past a
+  limit, without a key, or on a model error the page shows only the local cascade's answer for
+  the pasted text. Text that looks like a card number, email, phone or SSN is never sent to a
+  model, and the page warns not to paste personal data.
+- **Traces** are OpenTelemetry spans (`triage.request`, `cascade.route`, `agent.draft`,
+  `retrieval.search`, `llm.*`) with input and output tokens, cost in US dollars and latency,
+  exported to Cloud Trace. Embedding calls record tokens and a cost of 0, because
+  `config/prices.yaml` has no embedding price.
+- **Infrastructure** is in `infra/` (Terraform): Cloud Run (0 to 2 instances, public), BigQuery,
+  Secret Manager, Artifact Registry, Workload Identity Federation limited to this repository's
+  `main` branch, and a US$10 budget alert. A budget alert only emails; the instance cap and the
+  free key bound the cost.
+- **Deploy.** `.github/workflows/deploy.yml` runs on `main`: tests, image build and push, case
+  upload, Cloud Run rollout, then `triage-demo smoke` on the public URL. It is skipped until the
+  four repository variables printed by the bootstrap exist.
+
+One-time setup, run by the project owner on the existing Google Cloud project (needs `gcloud`
+signed in, and `terraform`):
+
+```
+GCP_PROJECT=<project id> BILLING_ACCOUNT=<billing account id> ALERT_EMAIL=<address> ./infra/bootstrap.sh
+```
+
+It creates the Terraform state bucket, applies `infra/`, asks for the Gemini key (read hidden,
+stored in Secret Manager, never on a command line) and prints the repository variables to set.
 
 License: MIT.
 

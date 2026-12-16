@@ -1,0 +1,14 @@
+.git
+.github
+.venv
+.pytest_cache
+.ruff_cache
+__pycache__
+infra
+tests
+mlflow
+# Rebuilt by `make data`, or replayed only by CI.
+data/raw
+data/processed
+results/cache
+results/agent/cache

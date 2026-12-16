@@ -7,6 +7,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field, replace
 
+from triage_copilot import telemetry
 from triage_copilot.evals import prompt as P
 from triage_copilot.evals.budget import Budget, BudgetExceeded
 from triage_copilot.evals.cache import Cache, CacheMiss, Entry, cache_key
@@ -48,12 +49,16 @@ class Runner:
         cap = output_cap(task, text)
         worst = worst_case_cost(model, rendered, cap)
         self.budget.reserve(model.provider, worst)
-        try:
-            done = self.provider(model, rendered, cap)
-        except BaseException:
-            self.budget.settle(model.provider, worst)
-            raise
-        cost = round(model.cost(done.input_tokens, done.output_tokens), 8)
+        with telemetry.llm_span(model.name, "triage") as span:
+            try:
+                done = self.provider(model, rendered, cap)
+            except BaseException:
+                self.budget.settle(model.provider, worst)
+                raise
+            cost = round(model.cost(done.input_tokens, done.output_tokens), 8)
+            telemetry.record_usage(
+                span, done.input_tokens, done.output_tokens, cost, done.latency_s
+            )
         self.budget.settle(model.provider, worst, cost)
         entry = Entry(
             key=key,
