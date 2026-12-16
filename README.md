@@ -78,6 +78,11 @@ it calls no model and touches no cloud account.
   `synthetic`; it measures the drop in Spanish and is not a Spanish test set.
 - Gold candidates where the CFPB label is not the majority of the three strong models are flagged
   (`results/gold_flags.jsonl`) and reviewed by a person before the gold numbers are final.
+  The gold rows in the table below were scored before that review and are provisional until it
+  is applied; step 5 below rescores every model at no cost.
+- Claude Sonnet 5.5 often writes a malformed JSON object, then "Wait..." and a corrected one. The
+  parser accepts one object only, so those answers count as invalid and wrong and cast no vote in the
+  gold flags; this is why its valid-JSON rate is far below the other models'.
 - Every answer is cached by model, prompt and complaint text in `results/cache/`. Each cache entry
   keeps the tokens, latency and cost of the original call, so tables are reproducible offline.
   `results/spend.csv` is derived from the cache; the budget brake reads the same entries, so a
@@ -133,6 +138,7 @@ Keys are read from the environment variables LiteLLM expects (`GEMINI_API_KEY`,
 | gemini-4-hydrogen | gold_es | 200 | 49.5 [42.5, 57.0] | 29.1 [23.1, 36.5] | 100.0 | 11.2447 | 5.64 | 13.20 |
 | gpt-6-2-sol | gold_es | 200 | 50.0 [43.0, 57.0] | 32.1 [23.9, 39.8] | 100.0 | 1.8402 | 2.01 | 3.24 |
 | gpt-6-luna | gold_es | 200 | 46.0 [39.5, 53.0] | 32.3 [23.1, 40.2] | 96.5 | 0.1621 | 2.35 | 4.38 |
+| qwen3-4b-instruct-q4 | gold_es | 200 | 39.0 [32.5, 45.5] | 16.1 [13.0, 20.3] | 99.5 | 0.0000 | 20.89 | 36.42 |
 
 | Model | Spanish drop, points (95% CI) | n |
 |---|---|---:|
@@ -142,6 +148,7 @@ Keys are read from the environment variables LiteLLM expects (`GEMINI_API_KEY`,
 | gemini-4-hydrogen | 2.0 [0.0, 4.5] | 200 |
 | gpt-6-2-sol | 0.0 [-3.5, 3.5] | 200 |
 | gpt-6-luna | 0.5 [-3.5, 4.5] | 200 |
+| qwen3-4b-instruct-q4 | 2.0 [-2.0, 6.5] | 200 |
 <!-- evals:end -->
 
 License: MIT.
