@@ -45,7 +45,9 @@ class Index:
         rows = self._rows[kind]
         if not rows:
             return []
-        scores = self.vectors[rows] @ query
+        # float64: float32 sums differ by platform and BLAS, and a score shown to the model at three
+        # decimals is part of the cached request key.
+        scores = self.vectors[rows].astype(np.float64) @ query.astype(np.float64)
         order = np.argsort(-scores, kind="stable")[:k]
         return [Hit(self.docs[rows[i]], float(scores[i])) for i in order]
 
