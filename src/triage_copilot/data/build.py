@@ -15,6 +15,14 @@ from collections import Counter
 from collections.abc import Iterable, Iterator
 from pathlib import Path
 
+from triage_copilot.data.dedupe import (
+    BANDS,
+    JACCARD_MIN,
+    PERMUTATIONS,
+    ROWS,
+    SHINGLE_WORDS,
+    drop_near_copies,
+)
 from triage_copilot.data.pii import find_pii
 
 PRODUCT = "Money transfer, virtual currency, or money service"
@@ -22,6 +30,11 @@ FALLBACK_PRODUCT = "Prepaid card"
 MIN_CORPUS = 20_000
 START, END = "2021-01-01", "2026-08-14"
 SPLIT_YEARS = {"train": (2021, 2024), "validation": (2025, 2025), "test": (2026, 2026)}
+# January 2025 holds 41,618 narratives (a normal month has 1,500 to 2,600): a wave of form
+# letters against Cash App and Zelle. Near copies are removed first; what is left of that month
+# is still 69% "Other transaction problem" (variants of those templates), so the whole month
+# stays out of validation.
+EXCLUDED_MONTHS = {"validation": ("2025-01",)}
 RARE_SHARE = 0.01
 BANK_SIZE, GOLD_SIZE = 2_000, 200
 # Sampled sets feed LLM prompts budgeted at ~1,500 input tokens, and very short narratives
@@ -66,6 +79,8 @@ def select_complaints(rows: Iterable[dict[str, str]], products: set[str]) -> lis
             "product": row["Product"],
             "sub_product": row["Sub-product"],
             "issue": row["Issue"],
+            "company": row["Company"],
+            "company_response": row["Company response to consumer"],
             "narrative": narrative,
         }
     return [seen[k] for k in sorted(seen)]
@@ -114,6 +129,16 @@ def stratified_sample(pool: list[dict], size: int) -> list[dict]:
     return sorted(picked, key=lambda c: c["id"])
 
 
+def drop_excluded_months(by_split: dict[str, list[dict]]) -> dict[str, dict[str, int]]:
+    """Remove EXCLUDED_MONTHS from their splits in place; return how many went per month."""
+    gone: dict[str, dict[str, int]] = {}
+    for name, months in EXCLUDED_MONTHS.items():
+        kept = [c for c in by_split[name] if c["date_received"][:7] not in months]
+        gone[name] = {m: sum(c["date_received"][:7] == m for c in by_split[name]) for m in months}
+        by_split[name] = kept
+    return gone
+
+
 def eligible(c: dict) -> bool:
     return MIN_CHARS <= len(c["narrative"]) <= MAX_CHARS and not find_pii(c["narrative"])
 
@@ -136,9 +161,20 @@ def load_sources(config: Path) -> list[dict]:
 def build(zip_paths: list[Path], root: Path, sources: list[dict]) -> dict:
     """Write splits and committed sets under `root`; return the manifest."""
     products, complaints = choose_products(lambda: iter_export_rows(zip_paths))
+    selected = {name: 0 for name in SPLIT_YEARS}
+    for c in complaints:
+        selected[split_of(c["date_received"])] += 1
+    # Copies are found across all three cuts at once, so a form letter received in 2024 cannot
+    # reappear in validation or test; the oldest complaint of each group is the one kept.
+    complaints, copies = drop_near_copies(complaints)
+    removed_copies = {name: 0 for name in SPLIT_YEARS}
+    for c in copies:
+        removed_copies[split_of(c["date_received"])] += 1
     by_split: dict[str, list[dict]] = {name: [] for name in SPLIT_YEARS}
     for c in complaints:
         by_split[split_of(c["date_received"])].append(c)
+    removed_months = drop_excluded_months(by_split)
+    complaints = [c for name in SPLIT_YEARS for c in by_split[name]]
     mapping = label_map(by_split["train"])
     apply_labels(complaints, mapping)
 
@@ -176,6 +212,27 @@ def build(zip_paths: list[Path], root: Path, sources: list[dict]) -> dict:
             "rare_label_share": RARE_SHARE,
             "narrative_chars": [MIN_CHARS, MAX_CHARS],
             "seed": SEED,
+        },
+        "dedup": {
+            "rule": (
+                "near copies across train, validation and test removed before anything else; "
+                "oldest complaint of each group kept; months in `excluded_months` then left "
+                "out of their split"
+            ),
+            "shingle_words": SHINGLE_WORDS,
+            "min_jaccard": JACCARD_MIN,
+            "minhash": {"permutations": PERMUTATIONS, "bands": BANDS, "rows_per_band": ROWS},
+            "normalization": "lowercase, runs of XX removed, non-alphanumerics to spaces",
+            "excluded_months": {k: list(v) for k, v in EXCLUDED_MONTHS.items()},
+            "removed": {
+                n: {
+                    "selected": selected[n],
+                    "near_copy": removed_copies[n],
+                    **{f"excluded_month_{m}": k for m, k in removed_months.get(n, {}).items()},
+                    "kept": len(by_split[n]),
+                }
+                for n in SPLIT_YEARS
+            },
         },
         "splits": {
             n: {"count": len(r), "sha256": split_hashes[n], "labels": label_counts(r)}
