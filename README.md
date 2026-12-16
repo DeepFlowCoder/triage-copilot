@@ -94,7 +94,7 @@ uv run triage-evals translate                  # 1. build data/gold_es.jsonl; ru
 uv run triage-evals run                        # 2. all models on their sets; writes results/ and the table below
 uv run triage-evals flags                      # 3. results/gold_flags.jsonl from the three strong models
 # 4. a person reviews the flagged candidates and writes data/gold_review.jsonl
-uv run triage-evals run --models gemini-4-hydrogen claude-sonnet-5-5 gpt-6-1-sol  # 5. rescore the gold sets
+uv run triage-evals run                        # 5. rescore every model on the reviewed gold; all cached, no cost
 uv run triage-evals run --offline --check      # replay the cache with no keys; CI runs this
 uv run triage-evals run --free-only --sample 300   # free-tier Gemini and the local model only
 ```
@@ -104,7 +104,7 @@ uv run triage-evals run --free-only --sample 300   # free-tier Gemini and the lo
 removes the complaint from both gold sets and `relabel` replaces the CFPB label as the truth.
 If any call fails, `run` prints how many complaints are unanswered, writes no table and exits 1;
 the answers already received stay cached, so rerunning fills the rest. An answer cut off at the
-output cap is never cached or scored.
+output cap is kept in the cache only for its cost; it is never replayed or scored.
 
 Keys are read from the environment variables LiteLLM expects (`GEMINI_API_KEY`,
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) and are never committed.

@@ -25,10 +25,12 @@ EXPENSIVE = replace(REGISTRY.models["claude-sonnet-5-5"], input_per_mtok=2000.0)
 class Scripted:
     """Answers with the CFPB label for every complaint, except it misses every 4th one."""
 
-    def __init__(self, truth_by_text, tokens=(400, 40), latency=0.5):
+    def __init__(
+        self, truth_by_text, tokens=(400, 40), latency=0.5
+    ):  # tokens None: from prompt size
         self.truth = truth_by_text
         self.tokens, self.latency, self.calls, self.max_tokens = tokens, latency, 0, []
-        self.finish_reason = "stop"  # tokens None: from prompt size
+        self.finish_reason = "stop"
 
     def __call__(self, model, prompt, max_tokens):
         self.calls += 1
@@ -162,9 +164,8 @@ def test_eight_workers_share_one_budget_without_errors(tmp_path, many):
     rows = runner.run(model, many)
     assert all(e is not None for _, e in rows)
     assert runner.calls == 40 == len(cache.entries())
-    assert Budget(REGISTRY, cache).spent("anthropic") == pytest.approx(
-        sum(e.cost_usd for e in cache.entries())
-    )
+    # 40 calls at 500 input and 40 output tokens, Haiku at 0.10 and 0.50 per 1M tokens.
+    assert runner.budget.spent("anthropic") == pytest.approx(40 * (500 * 0.10 + 40 * 0.50) / 1e6)
 
 
 def test_translation_cap_scales_with_the_complaint_and_triage_leaves_room_to_think():
