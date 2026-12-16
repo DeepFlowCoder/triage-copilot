@@ -1,12 +1,18 @@
-"""Intent: the committed datasets are clean, date-split and match MANIFEST.json (plan, piece 1)."""
+"""Intent: the committed datasets are clean, date-split, free of copies and match MANIFEST.json.
+
+Sources: plan piece 1 (clean, date-split, manifest) and the captain's answer in the replan
+(no near copies among committed records, each record carries its company and outcome).
+"""
 
 import hashlib
+import itertools
 import json
 from pathlib import Path
 
 import pytest
 
 from triage_copilot.data.build import END, MAX_CHARS, MIN_CHARS, read_jsonl, split_of
+from triage_copilot.data.dedupe import JACCARD_MIN, jaccard, shingles
 from triage_copilot.data.pii import find_pii
 
 DATA = Path(__file__).resolve().parents[1] / "data"
@@ -61,8 +67,34 @@ def test_manifest_hashes_match_the_committed_files():
 def test_manifest_split_counts_follow_the_date_cuts():
     splits = MANIFEST["splits"]
     assert {n: s["count"] for n, s in splits.items()} == {
-        "train": 34_562,
-        "validation": 64_863,
-        "test": 9_807,
+        "train": 33_791,
+        "validation": 18_922,
+        "test": 9_662,
     }
     assert MANIFEST["parameters"]["window"] == ["2021-01-01", END]
+
+
+def test_manifest_accounts_for_every_complaint_removed_from_each_split():
+    for name, row in MANIFEST["dedup"]["removed"].items():
+        months = sum(v for k, v in row.items() if k.startswith("excluded_month_"))
+        assert row["selected"] - row["near_copy"] - months == row["kept"]
+        assert row["kept"] == MANIFEST["splits"][name]["count"]
+    assert MANIFEST["dedup"]["removed"]["validation"]["excluded_month_2025-01"] > 0
+    assert MANIFEST["dedup"]["min_jaccard"] == JACCARD_MIN
+
+
+def test_every_record_carries_its_company_and_outcome(dataset):
+    _, records = dataset
+    assert all(r["company"] and r["company_response"] for r in records)
+
+
+def test_no_two_committed_records_are_near_copies_of_each_other():
+    """Checks every pair exactly; the build's MinHash pass is not trusted to prove its own work."""
+    records = read_jsonl(DATA / "bank.jsonl") + read_jsonl(DATA / "gold_candidates.jsonl")
+    sets = [(r["id"], shingles(r["narrative"])) for r in records]
+    copies = [
+        (a, b)
+        for (a, sa), (b, sb) in itertools.combinations(sets, 2)
+        if jaccard(sa, sb) >= JACCARD_MIN
+    ]
+    assert copies == []

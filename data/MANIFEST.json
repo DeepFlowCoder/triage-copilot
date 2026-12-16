@@ -53,59 +53,93 @@
     ],
     "seed": 20260814
   },
+  "dedup": {
+    "rule": "near copies across train, validation and test removed before anything else; oldest complaint of each group kept; months in `excluded_months` then left out of their split",
+    "shingle_words": 5,
+    "min_jaccard": 0.8,
+    "minhash": {
+      "permutations": 64,
+      "bands": 16,
+      "rows_per_band": 4
+    },
+    "normalization": "lowercase, runs of XX removed, non-alphanumerics to spaces",
+    "excluded_months": {
+      "validation": [
+        "2025-01"
+      ]
+    },
+    "removed": {
+      "train": {
+        "selected": 34562,
+        "near_copy": 771,
+        "kept": 33791
+      },
+      "validation": {
+        "selected": 64863,
+        "near_copy": 33541,
+        "excluded_month_2025-01": 12400,
+        "kept": 18922
+      },
+      "test": {
+        "selected": 9807,
+        "near_copy": 145,
+        "kept": 9662
+      }
+    }
+  },
   "splits": {
     "train": {
-      "count": 34562,
-      "sha256": "e646e05478ea84f9d1ccb65cc4acd03b9daed3003e32d2e4c7646f18c8c688da",
+      "count": 33791,
+      "sha256": "7c8d140ef9e98c9803d6b5d1746859da5a715dba64cd39f25ff902f84b7e3810",
       "labels": {
-        "Fraud or scam": 12916,
-        "Other transaction problem": 5598,
-        "Managing, opening, or closing your mobile wallet account": 3445,
-        "Unauthorized transactions or other transaction problem": 3331,
-        "Money was not available when promised": 3151,
-        "Trouble accessing funds in your mobile or digital wallet": 1268,
-        "Other service problem": 1057,
-        "Confusing or missing disclosures": 964,
-        "Other": 924,
-        "Problem with customer service": 743,
-        "Unexpected or other fees": 742,
-        "Wrong amount charged or received": 423
+        "Fraud or scam": 12712,
+        "Other transaction problem": 5559,
+        "Unauthorized transactions or other transaction problem": 3319,
+        "Money was not available when promised": 3132,
+        "Managing, opening, or closing your mobile wallet account": 2992,
+        "Trouble accessing funds in your mobile or digital wallet": 1250,
+        "Other service problem": 1052,
+        "Confusing or missing disclosures": 956,
+        "Other": 919,
+        "Problem with customer service": 741,
+        "Unexpected or other fees": 738,
+        "Wrong amount charged or received": 421
       }
     },
     "validation": {
-      "count": 64863,
-      "sha256": "828ee876cd6d82862bc0d4fb0f4711d85a4bca923cdb825a79afe184f4dec989",
+      "count": 18922,
+      "sha256": "6812f3733e7aee687bac1ba3823694e6414154c095c778bd7c08da0e6d7ea195",
       "labels": {
-        "Other transaction problem": 45406,
-        "Fraud or scam": 6898,
-        "Unauthorized transactions or other transaction problem": 3633,
-        "Trouble accessing funds in your mobile or digital wallet": 2041,
-        "Money was not available when promised": 1586,
-        "Other service problem": 1522,
-        "Confusing or missing disclosures": 1165,
-        "Managing, opening, or closing your mobile wallet account": 978,
-        "Other": 556,
-        "Unexpected or other fees": 438,
-        "Problem with customer service": 355,
-        "Wrong amount charged or received": 285
+        "Fraud or scam": 5321,
+        "Other transaction problem": 4380,
+        "Unauthorized transactions or other transaction problem": 2774,
+        "Trouble accessing funds in your mobile or digital wallet": 1856,
+        "Money was not available when promised": 1371,
+        "Managing, opening, or closing your mobile wallet account": 874,
+        "Confusing or missing disclosures": 548,
+        "Other service problem": 536,
+        "Other": 427,
+        "Unexpected or other fees": 342,
+        "Problem with customer service": 320,
+        "Wrong amount charged or received": 173
       }
     },
     "test": {
-      "count": 9807,
-      "sha256": "c0b1656450b3212c411443df596af34d48df3d1af4f0fcc30730e96da30b2722",
+      "count": 9662,
+      "sha256": "be254f49ca4743fe698dc52e76868c045ade1abaa48351c8cb2e1997794df88f",
       "labels": {
-        "Fraud or scam": 3022,
-        "Unauthorized transactions or other transaction problem": 1735,
-        "Other transaction problem": 1554,
-        "Trouble accessing funds in your mobile or digital wallet": 1058,
+        "Fraud or scam": 3002,
+        "Unauthorized transactions or other transaction problem": 1720,
+        "Other transaction problem": 1461,
+        "Trouble accessing funds in your mobile or digital wallet": 1045,
         "Money was not available when promised": 747,
-        "Managing, opening, or closing your mobile wallet account": 549,
-        "Confusing or missing disclosures": 261,
+        "Managing, opening, or closing your mobile wallet account": 547,
+        "Confusing or missing disclosures": 260,
         "Other": 236,
         "Other service problem": 234,
         "Problem with customer service": 161,
         "Unexpected or other fees": 142,
-        "Wrong amount charged or received": 108
+        "Wrong amount charged or received": 107
       }
     }
   },
@@ -113,16 +147,16 @@
     "bank": {
       "count": 2000,
       "labels": {
-        "Fraud or scam": 611,
-        "Unauthorized transactions or other transaction problem": 347,
-        "Other transaction problem": 316,
-        "Trouble accessing funds in your mobile or digital wallet": 220,
-        "Money was not available when promised": 156,
-        "Managing, opening, or closing your mobile wallet account": 115,
-        "Confusing or missing disclosures": 51,
-        "Other": 50,
-        "Other service problem": 48,
-        "Problem with customer service": 33,
+        "Fraud or scam": 617,
+        "Unauthorized transactions or other transaction problem": 349,
+        "Other transaction problem": 300,
+        "Trouble accessing funds in your mobile or digital wallet": 221,
+        "Money was not available when promised": 158,
+        "Managing, opening, or closing your mobile wallet account": 116,
+        "Confusing or missing disclosures": 52,
+        "Other": 51,
+        "Other service problem": 49,
+        "Problem with customer service": 34,
         "Unexpected or other fees": 30,
         "Wrong amount charged or received": 23
       }
@@ -130,12 +164,12 @@
     "gold_candidates": {
       "count": 200,
       "labels": {
-        "Fraud or scam": 61,
+        "Fraud or scam": 62,
         "Unauthorized transactions or other transaction problem": 35,
-        "Other transaction problem": 32,
+        "Other transaction problem": 30,
         "Trouble accessing funds in your mobile or digital wallet": 22,
         "Money was not available when promised": 16,
-        "Managing, opening, or closing your mobile wallet account": 11,
+        "Managing, opening, or closing your mobile wallet account": 12,
         "Confusing or missing disclosures": 5,
         "Other": 5,
         "Other service problem": 5,
@@ -144,11 +178,11 @@
         "Wrong amount charged or received": 2
       }
     },
-    "test_pool_after_filters": 8983
+    "test_pool_after_filters": 8840
   },
   "committed_files": {
-    "data/bank.jsonl": "19e24713606a2a08d75b3646864eeedc62e4d2ad49e2b440dffe9b605bde4981",
-    "data/gold_candidates.jsonl": "13a732962f342592bc983b0c3b54fe461c3625facdf68a9b2977d31d0388bc33",
+    "data/bank.jsonl": "5f60f76c0ddba5cc2f64d9af46a2be08e0b4737193601bfa2cd898430f390148",
+    "data/gold_candidates.jsonl": "7a04cd5b9222a27965164f0e4b6330b43cf9619757c0030ce93f13c517e7855c",
     "data/labels.json": "0969e9c8b5f5305f3c4d9c90d4d4a4024ac86da87dfff30d8c1b9ea861dc7a60"
   }
 }
