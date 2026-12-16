@@ -46,6 +46,8 @@ class CachedClient(LiteLLMClient):
         self.model, self.cache, self.budget, self.offline = model, cache, budget, offline
 
     def _key(self, messages, tools, kwargs) -> str:
+        # Tool descriptions come from docstrings, whose indentation Python 3.13 strips: the
+        # recorded keys hold for the interpreter pinned in .python-version (3.12) only.
         body = json.dumps(
             {"messages": messages, "tools": tools, "options": kwargs}, sort_keys=True, default=str
         )
