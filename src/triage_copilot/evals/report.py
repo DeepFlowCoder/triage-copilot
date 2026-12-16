@@ -83,3 +83,13 @@ def table(summary: dict) -> str:
     for name, d in summary["spanish_drop"].items():
         lines.append(f"| {name} | {d['value']:.1f} [{d['low']:.1f}, {d['high']:.1f}] | {d['n']} |")
     return "\n".join(lines) + "\n"
+
+
+README_START, README_END = "<!-- evals:start -->", "<!-- evals:end -->"
+
+
+def with_table(readme: str, table_md: str) -> str:
+    """The README with the block between the evals markers replaced by `table_md`."""
+    head, rest = readme.split(README_START, 1)
+    _, tail = rest.split(README_END, 1)
+    return f"{head}{README_START}\n{table_md}{README_END}{tail}"

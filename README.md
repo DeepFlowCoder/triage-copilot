@@ -3,7 +3,7 @@
 Triage Copilot compares Gemini, Claude, GPT and a local open model on public CFPB complaint
 triage, with a calibrated cascade, a RAG drafting agent and an MCP server.
 
-**Status: piece 1 of 6 (repo, data, date splits, copy removal).** No model is called yet and no API key is needed.
+**Status: piece 2 of 6 (multi-model evals).** The evaluation tables below are replayed from a committed response cache; no API key is needed to reproduce them.
 
 ## Data
 
@@ -62,5 +62,44 @@ The full splits land in `data/processed/` (not committed). It only downloads the
 it calls no model and touches no cloud account.
 
 [archive]: https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/
+
+## Evals
+
+`triage-evals` sends each complaint to several models with one versioned prompt
+(`prompts/triage_v1.md`) and scores the JSON answers (`problem`, `product`, `confidence`,
+`reason`) against the CFPB `issue` label.
+
+- Providers go through [LiteLLM](https://github.com/BerriAI/litellm), pinned by `uv.lock`. Models,
+  provider spending caps (US$30 in total) and dated prices live in `config/prices.yaml`.
+- Small models and the local open model answer the 2,400 complaints (bank 2,000, gold candidates
+  200, Spanish mirror 200); the stronger models answer the 400 gold and Spanish complaints.
+- The Spanish mirror (`data/gold_es.jsonl`) is a machine translation of the gold candidates, marked
+  `synthetic`; it measures the drop in Spanish and is not a Spanish test set.
+- Gold candidates where the CFPB label is not the majority of the three strong models are flagged
+  (`results/gold_flags.jsonl`) and reviewed by a person before the gold numbers are final.
+- Every answer is cached by model, prompt and complaint text in `results/cache/`. Each cache entry
+  keeps the tokens, latency and cost of the original call, so tables are reproducible offline.
+  `results/spend.csv` is derived from the cache; the budget brake reads the same entries, so a
+  restart never forgets what was spent.
+- Metrics: accuracy and macro F1 with 95% percentile bootstrap intervals (1,000 resamples, fixed
+  seed), share of valid JSON, cost per 1,000 complaints from the token counts and the dated prices,
+  latency p50 and p95 (nearest rank), and the accuracy drop from English gold to Spanish mirror
+  on the same complaints.
+
+```
+uv run triage-evals run --offline --check   # replay the cache, no keys; CI runs this
+uv run triage-evals run --free-only --sample 300   # free-tier Gemini and the local model only
+```
+
+Keys are read from the environment variables LiteLLM expects (`GEMINI_API_KEY`,
+`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) and are never committed.
+
+<!-- evals:start -->
+| Model | Set | n | Accuracy % (95% CI) | Macro F1 % (95% CI) | Valid JSON % | US$ per 1,000 | p50 s | p95 s |
+|---|---|---:|---|---|---:|---:|---:|---:|
+
+| Model | Spanish drop, points (95% CI) | n |
+|---|---|---:|
+<!-- evals:end -->
 
 License: MIT.

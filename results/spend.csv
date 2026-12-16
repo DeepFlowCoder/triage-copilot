@@ -1,0 +1,12 @@
+provider,model,calls,input_tokens,output_tokens,spent_usd,cap_usd,price_as_of
+gemini,gemini-3.1-flash-lite,0,0,0,0.000000,,2026-12-16
+anthropic,claude-haiku-5-5,0,0,0,0.000000,,2026-12-16
+openai,gpt-6-luna,0,0,0,0.000000,,2026-12-16
+gemini,gemini-4-hydrogen,0,0,0,0.000000,,2026-12-16
+anthropic,claude-sonnet-5-5,0,0,0,0.000000,,2026-12-16
+openai,gpt-6-1-sol,0,0,0,0.000000,,2026-12-16
+local,local-open,0,0,0,0.000000,,2026-12-16
+gemini,TOTAL,,,,0.000000,8.00,
+anthropic,TOTAL,,,,0.000000,11.00,
+openai,TOTAL,,,,0.000000,11.00,
+local,TOTAL,,,,0.000000,0.00,

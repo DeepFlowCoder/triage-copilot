@@ -16,3 +16,5 @@ jobs:
       - run: uv run ruff check .
       - run: uv run ruff format --check .
       - run: uv run pytest
+      - name: Replay the evaluation cache without keys
+        run: uv run triage-evals run --offline --check

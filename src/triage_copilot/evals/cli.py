@@ -55,7 +55,10 @@ def _write(summary: dict, cache: Cache, registry: C.Registry) -> None:
     C.SUMMARY_JSON.write_text(
         json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8"
     )
-    C.TABLE_MD.write_text(report.table(summary), encoding="utf-8")
+    table_md = report.table(summary)
+    C.TABLE_MD.write_text(table_md, encoding="utf-8")
+    readme = C.ROOT / "README.md"
+    readme.write_text(report.with_table(readme.read_text(encoding="utf-8"), table_md), "utf-8")
     write_spend_csv(registry, cache, C.SPEND_CSV)
 
 
@@ -105,8 +108,11 @@ def cmd_run(args) -> int:
         if runner.calls:
             sys.exit("offline replay made provider calls")
         if args.check:
-            if fresh != summary:
-                print("replay differs from results/summary.json", file=sys.stderr)
+            readme = (C.ROOT / "README.md").read_text(encoding="utf-8")
+            if fresh != summary or report.with_table(readme, report.table(fresh)) != readme:
+                print(
+                    "replay differs from results/summary.json or the README table", file=sys.stderr
+                )
                 return 1
             print("replay matches results/summary.json")
             return 0

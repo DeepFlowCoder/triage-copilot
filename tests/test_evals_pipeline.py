@@ -131,3 +131,23 @@ def test_local_provider_has_no_budget(tmp_path, items):
     runner, _ = make(tmp_path, Scripted({i.text: i.label for i in items}))
     assert [e for _, e in runner.run(model, items)]
     assert REGISTRY.budgets_usd["local"] == 0.0 and model.cost(10**6, 10**6) == 0.0
+
+
+def test_readme_table_replaces_only_the_marked_block():
+    readme = "intro\n<!-- evals:start -->\nold\n<!-- evals:end -->\noutro\n"
+    out = report.with_table(readme, "| new |\n")
+    assert out == "intro\n<!-- evals:start -->\n| new |\n<!-- evals:end -->\noutro\n"
+
+
+def test_offline_check_fails_when_the_summary_names_answers_the_cache_lacks(
+    tmp_path, monkeypatch, capsys
+):
+    from triage_copilot.evals import cli
+
+    summary = {"models": {"claude-haiku-5-5": {"bank": {"sample": 5}}}, "spanish_drop": {}}
+    path = tmp_path / "summary.json"
+    path.write_text(json.dumps(summary))
+    monkeypatch.setattr(C, "SUMMARY_JSON", path)
+    monkeypatch.setattr(C, "CACHE_DIR", tmp_path / "empty-cache")
+    assert cli.main(["run", "--offline", "--check"]) == 1
+    assert "no cached answer" in capsys.readouterr().err
