@@ -70,3 +70,16 @@ def spanish_drop(truth: list[str], en: list[str | None], es: list[str | None]) -
 
     lo, hi = bootstrap(drop, len(truth))
     return Interval(drop(range(len(truth))), lo, hi)
+
+
+def expected_calibration_error(confidence: list[float], correct: list[bool], bins: int = 10):
+    """Weighted mean gap between confidence and accuracy over equal-width confidence bins."""
+    total, gap = len(confidence), 0.0
+    for b in range(bins):
+        lo, hi = b / bins, (b + 1) / bins
+        idx = [i for i, c in enumerate(confidence) if lo <= c < hi or (b == bins - 1 and c == 1)]
+        if idx:
+            acc = sum(correct[i] for i in idx) / len(idx)
+            conf = sum(confidence[i] for i in idx) / len(idx)
+            gap += len(idx) / total * abs(acc - conf)
+    return gap

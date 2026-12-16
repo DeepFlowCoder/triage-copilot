@@ -8,16 +8,22 @@ license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "litellm>=1.113.5",
+    "mlflow>=3.18.1",
     "pyyaml>=6.0.5",
+    "scikit-learn>=1.10.0",
     "tenacity>=9.2.1",
 ]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
+report = [
+    "matplotlib>=3.11.2",
+]
 
 [project.scripts]
 triage-data = "triage_copilot.data.cli:main"
 triage-evals = "triage_copilot.evals.cli:main"
+triage-cascade = "triage_copilot.cascade.cli:main"
 
 [build-system]
 requires = ["hatchling"]
