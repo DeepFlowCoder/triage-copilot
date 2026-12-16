@@ -1,4 +1,5 @@
-"""`triage-data`: download the archive, rebuild the splits and check them against the manifest."""
+"""`triage-data`: download the archive, rebuild the splits, check them against the manifest and
+load them to BigQuery when a project is configured."""
 
 import argparse
 import hashlib
@@ -8,6 +9,7 @@ import sys
 import urllib.request
 from pathlib import Path
 
+from triage_copilot.data import bigquery
 from triage_copilot.data.build import build, load_sources
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -58,6 +60,7 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument(
         "--write-manifest", action="store_true", help="record the result as the manifest"
     )
+    p.add_argument("--no-bigquery", action="store_true", help="skip the BigQuery load")
     args = p.parse_args(argv)
 
     sources = load_sources(args.root / "config/sources.toml")
@@ -73,3 +76,9 @@ def main(argv: list[str] | None = None) -> None:
     if json.loads(path.read_text(encoding="utf-8")) != manifest:
         sys.exit(f"MISMATCH: rebuilt data differs from {MANIFEST}")
     print(f"OK: counts and hashes match {MANIFEST}")
+    if args.no_bigquery:
+        return
+    if bigquery.load(args.root):
+        print("OK: loaded the tables into BigQuery")
+    else:
+        print("BigQuery load skipped: set TRIAGE_BQ_PROJECT to load (see README)")

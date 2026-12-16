@@ -35,6 +35,21 @@ make check   # ruff + pytest
 `make data` prints the same counts and hashes as `data/MANIFEST.json` and fails if they differ.
 The full splits land in `data/processed/` (not committed).
 
+### BigQuery (Cloud Run demo)
+
+After the manifest check, `make data` loads five tables (`train`, `validation`, `test`, `bank`,
+`gold_candidates`) into BigQuery with the `bq` CLI, replacing them on each run. It writes to Google
+Cloud only when you name a project, using your own `gcloud auth login`; the repository stores no
+credentials. Without a project it prints a notice and skips the load.
+
+```
+TRIAGE_BQ_PROJECT=my-project make data         # dataset triage_copilot, location US
+TRIAGE_BQ_DATASET=... TRIAGE_BQ_LOCATION=...   # optional overrides
+uv run triage-data --no-bigquery               # never load
+```
+
+The load has not been run against a real project; tests check the exact `bq` commands only.
+
 [archive]: https://www.consumerfinance.gov/foia-requests/foia-electronic-reading-room/cfpb-consumer-complaint-database-narratives-archive/
 
 License: MIT.
