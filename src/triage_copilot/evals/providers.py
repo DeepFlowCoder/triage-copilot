@@ -11,7 +11,7 @@ from triage_copilot.evals.config import Model
 
 # Triage answers are short, but reasoning models bill their thinking as output and can spend a
 # small cap before writing the JSON, so the cap leaves room for it.
-TRIAGE_OUTPUT_CAP = 2000
+TRIAGE_OUTPUT_CAP = 4000
 # A Spanish translation is at most about one token per 2 characters of the English text.
 TRANSLATE_CHARS_PER_TOKEN = 2
 TRANSLATE_HEADROOM = 400
