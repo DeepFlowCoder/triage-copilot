@@ -99,6 +99,8 @@ uv run triage-evals run --offline --check      # replay the cache with no keys; 
 uv run triage-evals run --free-only --sample 300   # free-tier Gemini and the local model only
 ```
 
+`--min-interval SECONDS` (on `translate`, default 4.5, and on `run`, default 0) spaces provider calls apart; Gemini's free tier allows 15 requests a minute, so run its models with `--workers 1 --min-interval 4.5`.
+
 `data/gold_review.jsonl` holds one JSON object per reviewed candidate: `{"id": <complaint id>,
 "decision": "keep" | "drop" | "relabel", "label": <problem label, only for relabel>}`. `drop`
 removes the complaint from both gold sets and `relabel` replaces the CFPB label as the truth.

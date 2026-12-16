@@ -6,6 +6,8 @@ import argparse
 import json
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 from triage_copilot.evals import config as C
@@ -79,7 +81,7 @@ def cmd_run(args) -> int:
     runner = Runner(
         cache,
         Budget(registry, cache),
-        None if args.offline else litellm_provider,
+        None if args.offline else _paced(litellm_provider, args.min_interval),
         C.labels(),
         P.products(),
         workers=args.workers,
@@ -155,12 +157,35 @@ def cmd_flags(args) -> int:
 def cmd_translate(args) -> int:
     registry = C.load_registry()
     cache = Cache(C.CACHE_DIR)
-    runner = Runner(cache, Budget(registry, cache), litellm_provider, C.labels(), P.products())
+    runner = Runner(
+        cache,
+        Budget(registry, cache),
+        _paced(litellm_provider, args.min_interval),
+        C.labels(),
+        P.products(),
+        workers=1,
+    )
     rows = gold.translate_gold(runner, registry.models[args.model])
     gold.write_jsonl(C.DATA / "gold_es.jsonl", rows)
     write_spend_csv(registry, cache, C.SPEND_CSV)
     print(f"wrote {len(rows)} synthetic Spanish records to data/gold_es.jsonl")
     return 0
+
+
+def _paced(provider, min_interval: float):
+    """Space calls out: the Gemini free tier allows 15 a minute and retries cannot absorb that."""
+    last = [0.0]
+    lock = threading.Lock()
+
+    def call(model, prompt, max_tokens):
+        with lock:
+            wait = last[0] + min_interval - time.monotonic()
+            if wait > 0:
+                time.sleep(wait)
+            last[0] = time.monotonic()
+        return provider(model, prompt, max_tokens)
+
+    return call
 
 
 def _redact(text: str) -> str:
@@ -182,11 +207,13 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--offline", action="store_true", help="no provider calls; cache misses fail")
     r.add_argument("--check", action="store_true", help="with --offline: fail if summary differs")
     r.add_argument("--workers", type=int, default=8)
+    r.add_argument("--min-interval", type=float, default=0.0, help="seconds between calls")
     r.set_defaults(fn=cmd_run)
     f = sub.add_parser("flags", help="flag gold candidates the CFPB label disagrees on")
     f.set_defaults(fn=cmd_flags)
     t = sub.add_parser("translate", help="build the synthetic Spanish mirror of the gold set")
     t.add_argument("--model", default="gemini-3.1-flash-lite")
+    t.add_argument("--min-interval", type=float, default=4.5, help="seconds between calls")
     t.set_defaults(fn=cmd_translate)
     args = ap.parse_args(argv)
     try:
