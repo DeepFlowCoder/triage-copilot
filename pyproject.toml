@@ -9,6 +9,7 @@ requires-python = ">=3.12"
 dependencies = [
     "litellm>=1.113.5",
     "pyyaml>=6.0.5",
+    "tenacity>=9.2.1",
 ]
 
 [dependency-groups]
