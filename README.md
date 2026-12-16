@@ -77,9 +77,10 @@ it calls no model and touches no cloud account.
 - The Spanish mirror (`data/gold_es.jsonl`) is a machine translation of the gold candidates, marked
   `synthetic`; it measures the drop in Spanish and is not a Spanish test set.
 - Gold candidates where the CFPB label is not the majority of the three strong models are flagged
-  (`results/gold_flags.jsonl`) and reviewed by a person before the gold numbers are final.
-  The gold rows in the table below were scored before that review and are provisional until it
-  is applied; step 5 below rescores every model at no cost.
+  (`results/gold_flags.jsonl`, 102 of 200) for a manual review by a person, described in
+  [`docs/gold-review.md`](docs/gold-review.md). That review has not been done yet, so the gold rows
+  in the table below use the CFPB labels and are provisional; step 5 below rescores every model at
+  no cost once it is.
 - Claude Sonnet 5.5 often writes a malformed JSON object, then "Wait..." and a corrected one. The
   parser accepts one object only, so those answers count as invalid and wrong and cast no vote in the
   gold flags; this is why its valid-JSON rate is far below the other models'.
@@ -98,8 +99,8 @@ Order of commands for a full run (each is cached, so a stopped run resumes where
 uv run triage-evals translate                  # 1. build data/gold_es.jsonl; run is blocked without it
 uv run triage-evals run                        # 2. all models on their sets; writes results/ and the table below
 uv run triage-evals flags                      # 3. results/gold_flags.jsonl from the three strong models
-# 4. a person reviews the flagged candidates and writes data/gold_review.jsonl
-uv run triage-evals run                        # 5. rescore every model on the reviewed gold; all cached, no cost
+# 4. a person reviews the flagged candidates and writes data/gold_review.jsonl (docs/gold-review.md)
+uv run triage-evals run --offline              # 5. rescore every model on the reviewed gold; no calls, no cost
 uv run triage-evals run --offline --check      # replay the cache with no keys; CI runs this
 uv run triage-evals run --free-only --sample 300   # free-tier Gemini and the local model only
 ```
@@ -108,12 +109,11 @@ Gemini and the local model answer at temperature 0; the Claude and GPT-6 models 
 
 `--min-interval SECONDS` (on `translate`, default 4.5, and on `run`, default 0) spaces provider calls apart; Gemini's free tier allows 15 requests a minute, so run its models with `--workers 1 --min-interval 4.5`.
 
-`data/gold_review.jsonl` holds one JSON object per reviewed candidate: `{"id": <complaint id>,
-"decision": "keep" | "drop" | "relabel", "label": <problem label, only for relabel>}`. `drop`
-removes the complaint from both gold sets and `relabel` replaces the CFPB label as the truth.
-If any call fails, `run` prints how many complaints are unanswered, writes no table and exits 1;
-the answers already received stay cached, so rerunning fills the rest. An answer cut off at the
-output cap is kept in the cache only for its cost; it is never replayed or scored.
+`docs/gold-review.md` describes `data/gold_review.jsonl` and the rules for writing it;
+`triage-evals` refuses a review that breaks them. If any call fails, `run` prints how many
+complaints are unanswered, writes no table and exits 1; the answers already received stay cached,
+so rerunning fills the rest. An answer cut off at the output cap is kept in the cache only for its
+cost; it is never replayed or scored.
 
 Keys are read from the environment variables LiteLLM expects (`GEMINI_API_KEY`,
 `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`) and are never committed.
