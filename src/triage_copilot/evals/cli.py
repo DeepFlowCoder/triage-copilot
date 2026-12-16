@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -162,6 +163,14 @@ def cmd_translate(args) -> int:
     return 0
 
 
+def _redact(text: str) -> str:
+    """Provider errors can echo request details; never let a key reach a log."""
+    for name, value in os.environ.items():
+        if name.endswith("_API_KEY") and len(value) >= 8:
+            text = text.replace(value, "[redacted]")
+    return text
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="triage-evals")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -180,7 +189,11 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("--model", default="gemini-3.1-flash-lite")
     t.set_defaults(fn=cmd_translate)
     args = ap.parse_args(argv)
-    return args.fn(args)
+    try:
+        return args.fn(args)
+    except Exception as e:  # noqa: BLE001 - report the cause without leaking a key
+        print(f"failed: {type(e).__name__}: {_redact(str(e))[:600]}", file=sys.stderr)
+        return 1
 
 
 if __name__ == "__main__":
