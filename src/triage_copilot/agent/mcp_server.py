@@ -1,0 +1,122 @@
+"""Local MCP server: classify a complaint, search similar cases, draft a cited reply.
+
+Every tool is read-only: nothing is sent anywhere but the model provider and the embedding
+service, and nothing is written to the repository. Calls it makes are cached under the user's
+cache folder (TRIAGE_MCP_CACHE) so the committed evaluation files stay untouched.
+"""
+
+from __future__ import annotations
+
+import os
+from functools import lru_cache
+from pathlib import Path
+from typing import Any
+
+from mcp.server.mcpserver import MCPServer
+from mcp.types import ToolAnnotations
+
+from triage_copilot.agent import pipeline as PL
+from triage_copilot.evals import prompt as P
+
+DEFAULT_MODEL = "claude-haiku-5-5"
+READ_ONLY = ToolAnnotations(
+    readOnlyHint=True, destructiveHint=False, idempotentHint=False, openWorldHint=True
+)
+MAX_COMPLAINT_CHARS = 6000
+
+mcp = MCPServer("triage-copilot")
+
+
+def cache_root() -> Path:
+    default = Path.home() / ".cache" / "triage-copilot"
+    return Path(os.environ.get("TRIAGE_MCP_CACHE", default))
+
+
+@lru_cache(maxsize=1)
+def context() -> PL.Context:
+    root = cache_root()
+    return PL.make_context(
+        offline=False,
+        eval_cache_dir=root / "evals",
+        agent_cache_dir=root / "agent",
+        query_cache=root / "queries.jsonl",
+    )
+
+
+def model_name() -> str:
+    return os.environ.get("TRIAGE_MCP_MODEL", DEFAULT_MODEL)
+
+
+def _complaint(text: str) -> str:
+    text = text.strip()
+    if not text:
+        raise ValueError("the complaint is empty")
+    if len(text) > MAX_COMPLAINT_CHARS:
+        raise ValueError(f"the complaint is over {MAX_COMPLAINT_CHARS} characters")
+    return text
+
+
+@mcp.tool(annotations=READ_ONLY)
+def classify_complaint(complaint: str) -> dict[str, Any]:
+    """Classify a consumer complaint into a problem label and a product label with a confidence."""
+    ctx = context()
+    runner = ctx.triage()
+    entry = runner.answer(ctx.registry.models[model_name()], _complaint(complaint))
+    answer = P.parse_answer(entry.raw, runner.problems, runner.prods)
+    if answer is None:
+        raise ValueError("the model returned no valid classification")
+    return {
+        "problem": answer.problem,
+        "product": answer.product,
+        "confidence": answer.confidence,
+        "reason": answer.reason,
+    }
+
+
+@mcp.tool(annotations=READ_ONLY)
+def search_cases(query: str, top_k: int = 4) -> list[dict]:
+    """Find past CFPB complaints similar to a description, with how the company responded."""
+    from triage_copilot.agent import corpus as C
+
+    ctx = context()
+    hits = ctx.index.search(ctx.embed(query), C.CASE, max(1, min(top_k, 6)))
+    return [
+        {
+            "id": h.doc.id,
+            "problem": h.doc.meta["label"],
+            "company_response": h.doc.meta["company_response"],
+            "score": round(h.score, 3),
+            "excerpt": h.doc.text[:700],
+        }
+        for h in hits
+    ]
+
+
+@mcp.tool(annotations=READ_ONLY)
+def draft_reply(complaint: str) -> dict[str, Any]:
+    """Draft a reply in the complaint's language where every claim cites a retrieved source.
+
+    Sources are similar past cases, Regulation E (12 CFR 1005) and the synthetic PayCo support
+    policy. A draft that fails the citation checks is not returned.
+    """
+    ctx = context()
+    text = _complaint(complaint)
+    res = ctx.drafter(model_name()).draft(text)
+    if not res.delivered or res.check.draft is None:
+        raise ValueError("no draft passed the citation checks: " + "; ".join(res.check.errors))
+    d = res.check.draft
+    sources = {i: ctx.index.by_id[i].title for c in d.claims for i in c.cites if i in ctx.index}
+    return {
+        "language": d.language,
+        "reply": d.text(),
+        "claims": [{"text": c.text, "cites": list(c.cites)} for c in d.claims],
+        "sources": sources,
+    }
+
+
+def main() -> None:
+    mcp.run("stdio")
+
+
+if __name__ == "__main__":
+    main()

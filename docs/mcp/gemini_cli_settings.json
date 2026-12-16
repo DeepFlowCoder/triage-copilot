@@ -1,0 +1,14 @@
+{
+  "mcpServers": {
+    "triage-copilot": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/triage-copilot", "run", "triage-mcp"],
+      "env": {
+        "GEMINI_API_KEY": "$GEMINI_API_KEY",
+        "TRIAGE_MCP_MODEL": "gemini-3.1-flash-lite"
+      },
+      "timeout": 120000,
+      "trust": false
+    }
+  }
+}
