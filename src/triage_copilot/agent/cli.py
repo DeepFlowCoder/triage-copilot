@@ -144,6 +144,9 @@ def agreement(rows: list[dict], ratings: dict[tuple[int, str], bool]) -> dict:
 
 
 def cmd_agreement(args) -> int:
+    if not PL.RATINGS_JSONL.exists():
+        print("no ratings yet: follow docs/judge-review.md and write data/judge_ratings.jsonl")
+        return 1
     rows = PL._rows(PL.DRAFTS_JSONL)
     ratings = {(r["id"], r["model"]): r["faithful"] for r in PL._rows(PL.RATINGS_JSONL)}
     result = agreement(rows, ratings)

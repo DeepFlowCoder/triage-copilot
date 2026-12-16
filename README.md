@@ -216,3 +216,8 @@ License: MIT.
 | gpt-6-luna | claude-sonnet-5-5 | 100/100 | 100.0% | 10 | 83/100 (74% to 89%) | 441/458 |
 | gemini-3.1-flash-lite | gpt-6-2-sol | 98/100 | 95.1% | 26 | 14/98 (9% to 23%) | 332/494 |
 <!-- agent-table:end -->
+
+The faithfulness judge has not yet been checked against a person's ratings of 30 drafts, so the
+faithful rates above are provisional; see [`docs/judge-review.md`](docs/judge-review.md). The two
+judges differ in strictness (Sol marked 8/100 Haiku drafts faithful, Sonnet 83/100 for Luna), so
+the rates should not be compared across draft models until that review is done.
