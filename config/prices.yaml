@@ -62,8 +62,8 @@ models:
     input_per_mtok: 2.00
     output_per_mtok: 10.00
     as_of: 2026-12-16
-    source: https://www.morphllm.com/openai-api-pricing
-    verified: secondary
+    source: https://developers.openai.com/api/docs/pricing
+    verified: provider
   local-open:
     litellm: openai/local-open
     api_base: http://127.0.0.1:8080/v1
