@@ -180,7 +180,7 @@ def test_translation_cap_scales_with_the_complaint_and_triage_leaves_room_to_thi
 
 
 def test_cut_answer_is_billed_but_never_cached_or_scored(tmp_path, items):
-    from triage_copilot.evals.providers import TruncatedAnswer
+    from triage_copilot.evals.providers import TruncatedAnswer, output_cap
 
     provider = Scripted({i.text: i.label for i in items})
     provider.finish_reason = "length"
@@ -193,7 +193,7 @@ def test_cut_answer_is_billed_but_never_cached_or_scored(tmp_path, items):
         is None
     )
     assert Budget(REGISTRY, cache).spent("gemini") > 0  # the tokens were paid for
-    assert provider.max_tokens == [2000]
+    assert provider.max_tokens == [output_cap(P.PROMPT_VERSION, items[0].text)]
     provider.finish_reason = "stop"
     assert runner.answer(model, items[0].text).finish_reason == "stop"  # a rerun asks again
 
