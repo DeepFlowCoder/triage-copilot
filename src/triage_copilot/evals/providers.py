@@ -54,6 +54,8 @@ def litellm_provider(model: Model, prompt: str, max_tokens: int) -> Completion:
         model=model.litellm,
         messages=[{"role": "user", "content": prompt}],
         temperature=0,
+        # Claude and GPT-6 reasoning models reject temperature=0; they run at their own default.
+        drop_params=True,
         max_tokens=max_tokens,
         num_retries=3,
         timeout=120,
