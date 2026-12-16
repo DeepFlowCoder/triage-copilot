@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "triage-copilot": {
+      "command": "uv",
+      "args": ["--directory", "/absolute/path/to/triage-copilot", "run", "triage-mcp"],
+      "env": {
+        "ANTHROPIC_API_KEY": "<your key>",
+        "GEMINI_API_KEY": "<your key>",
+        "TRIAGE_MCP_MODEL": "claude-haiku-5-5"
+      }
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+ "claude-haiku-5-5": {
+  "agent_calls_cost_usd": 0.219948,
+  "claims": 585,
+  "delivered": 100,
+  "delivered_cite_validity": 1.0,
+  "faithful_drafts": 8,
+  "faithful_drafts_ci95": [
+   0.04109296948581091,
+   0.14998266879403072
+  ],
+  "first_try_cite_validity": 0.9680696661828737,
+  "first_try_clean": 86,
+  "judge": "gpt-6-2-sol",
+  "judged": 100,
+  "n": 100,
+  "supported_claims": 380
+ },
+ "gemini-3.1-flash-lite": {
+  "agent_calls_cost_usd": 0.379774,
+  "claims": 494,
+  "delivered": 98,
+  "delivered_cite_validity": 1.0,
+  "faithful_drafts": 14,
+  "faithful_drafts_ci95": [
+   0.0870439104644005,
+   0.2256141781752124
+  ],
+  "first_try_cite_validity": 0.951310861423221,
+  "first_try_clean": 74,
+  "judge": "gpt-6-2-sol",
+  "judged": 98,
+  "n": 100,
+  "supported_claims": 332
+ },
+ "gpt-6-luna": {
+  "agent_calls_cost_usd": 0.129004,
+  "claims": 458,
+  "delivered": 100,
+  "delivered_cite_validity": 1.0,
+  "faithful_drafts": 83,
+  "faithful_drafts_ci95": [
+   0.7445181876635703,
+   0.8910652394022684
+  ],
+  "first_try_cite_validity": 1.0,
+  "first_try_clean": 90,
+  "judge": "claude-sonnet-5-5",
+  "judged": 100,
+  "n": 100,
+  "supported_claims": 441
+ }
+}

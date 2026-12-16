@@ -7,8 +7,11 @@ license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
+    "google-adk>=1.4.2",
     "litellm>=1.113.5",
     "mlflow>=3.18.1",
+    "mcp>=2.3.0",
+    "numpy>=2.5.5",
     "pyyaml>=6.0.5",
     "scikit-learn>=1.10.0",
     "tenacity>=9.2.1",
@@ -24,6 +27,8 @@ report = [
 triage-data = "triage_copilot.data.cli:main"
 triage-evals = "triage_copilot.evals.cli:main"
 triage-cascade = "triage_copilot.cascade.cli:main"
+triage-agent = "triage_copilot.agent.cli:main"
+triage-mcp = "triage_copilot.agent.mcp_server:main"
 
 [build-system]
 requires = ["hatchling"]
