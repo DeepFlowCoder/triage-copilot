@@ -131,7 +131,7 @@ def test_budget_survives_a_restart(tmp_path, many):
 
 
 def test_local_provider_has_no_budget(tmp_path, items):
-    model = REGISTRY.models["local-open"]
+    model = REGISTRY.models["qwen3-4b-instruct-q4"]
     runner, _ = make(tmp_path, Scripted({i.text: i.label for i in items}))
     assert all(e is not None for _, e in runner.run(model, items))
     assert REGISTRY.budgets_usd["local"] == 0.0 and model.cost(10**6, 10**6) == 0.0
@@ -236,7 +236,7 @@ def test_local_model_never_gets_the_openai_key(monkeypatch):
 
     monkeypatch.setattr(litellm, "completion", fake)
     monkeypatch.setenv("OPENAI_API_KEY", "sk-real")
-    litellm_provider(REGISTRY.models["local-open"], "hi", 50)
+    litellm_provider(REGISTRY.models["qwen3-4b-instruct-q4"], "hi", 50)
     assert seen["api_key"] == LOCAL_PLACEHOLDER_KEY and seen["api_base"].startswith("http://127.")
     seen.clear()
     litellm_provider(REGISTRY.models["claude-haiku-5-5"], "hi", 50)

@@ -108,7 +108,7 @@ def cmd_run(args) -> int:
             for n in names
         }
     try:
-        fresh = {"models": {}, "spanish_drop": {}} if args.offline else summary
+        fresh = {"models": {}, "spanish_drop": {}}
         _evaluate(runner, registry, selection, fresh)
     except (BudgetExceeded, CacheMiss, Unanswered) as e:
         print(f"stopped: {e}", file=sys.stderr)
@@ -125,7 +125,13 @@ def cmd_run(args) -> int:
                 return 1
             print("replay matches results/summary.json")
             return 0
-    _write(fresh, cache, registry)
+    # Reread the summary now: another run may have finished while this one worked, and only the
+    # models this run answered are replaced.
+    merged = _load_summary(C.SUMMARY_JSON)
+    for name, sets in fresh["models"].items():
+        merged["models"].setdefault(name, {}).update(sets)
+    merged["spanish_drop"] = _spanish(merged, registry)
+    _write(merged, cache, registry)
     print(f"provider calls this run: {runner.calls}")
     return 0
 

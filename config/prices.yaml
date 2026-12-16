@@ -64,13 +64,13 @@ models:
     as_of: 2026-12-16
     source: https://developers.openai.com/api/docs/pricing
     verified: provider
-  local-open:
-    litellm: openai/local-open
+  qwen3-4b-instruct-q4:
+    litellm: openai/qwen3-4b-instruct-q4
     api_base: http://127.0.0.1:8080/v1
     provider: local
     tier: local
     input_per_mtok: 0.0
     output_per_mtok: 0.0
     as_of: 2026-12-16
-    source: runs on this computer, no charge
+    source: Qwen3-4B-Instruct-2507, Q4_K_M GGUF, served by llama.cpp b13361 on this computer; no charge
     verified: provider
