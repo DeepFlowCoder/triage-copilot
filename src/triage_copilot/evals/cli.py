@@ -1,0 +1,166 @@
+"""`triage-evals`: run models, replay the cache offline, flag gold candidates, translate gold."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from triage_copilot.evals import config as C
+from triage_copilot.evals import gold, report
+from triage_copilot.evals import prompt as P
+from triage_copilot.evals.budget import Budget, BudgetExceeded, write_spend_csv
+from triage_copilot.evals.cache import Cache, CacheMiss
+from triage_copilot.evals.providers import litellm_provider
+from triage_copilot.evals.runner import Runner
+from triage_copilot.evals.sets import load_set, sample
+
+STRONG_VOTERS = ("gemini-4-hydrogen", "claude-sonnet-5-5", "gpt-6-1-sol")
+
+
+def _load_summary(path: Path) -> dict:
+    if path.exists():
+        return json.loads(path.read_text(encoding="utf-8"))
+    return {"models": {}, "spanish_drop": {}}
+
+
+def _spanish(summary: dict, registry: C.Registry) -> dict:
+    gold_truth = {i.id: i.label for i in load_set("gold")}
+    out = {}
+    for name, sets in summary["models"].items():
+        if "gold" in sets and "gold_es" in sets:
+            d = report.spanish_drop(sets["gold"], sets["gold_es"], gold_truth)
+            if d:
+                out[name] = d
+    return out
+
+
+def _evaluate(runner, registry, selection: dict[str, dict[str, int | None]], summary: dict):
+    problems, prods = runner.problems, runner.prods
+    for name, sets in selection.items():
+        model = registry.models[name]
+        for set_name, n in sets.items():
+            items = sample(load_set(set_name), n)
+            rows = runner.run(model, items)
+            s = report.summarize(model, rows, problems, prods)
+            s["sample"] = n
+            summary["models"].setdefault(name, {})[set_name] = s
+            print(f"{name} {set_name}: n={s['n']} acc={s['accuracy']['value']:.3f}", flush=True)
+    summary["spanish_drop"] = _spanish(summary, registry)
+
+
+def _write(summary: dict, cache: Cache, registry: C.Registry) -> None:
+    C.RESULTS.mkdir(exist_ok=True)
+    C.SUMMARY_JSON.write_text(
+        json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8"
+    )
+    C.TABLE_MD.write_text(report.table(summary), encoding="utf-8")
+    write_spend_csv(registry, cache, C.SPEND_CSV)
+
+
+def cmd_run(args) -> int:
+    registry = C.load_registry()
+    cache = Cache(C.CACHE_DIR)
+    runner = Runner(
+        cache,
+        Budget(registry, cache),
+        None if args.offline else litellm_provider,
+        C.labels(),
+        P.products(),
+        workers=args.workers,
+    )
+    summary = _load_summary(C.SUMMARY_JSON)
+    if args.offline:
+        # Replay: exactly the model/set/sample combinations in the committed summary.
+        selection = {
+            m: {s: v.get("sample") for s, v in sets.items()}
+            for m, sets in summary["models"].items()
+        }
+    else:
+        names = args.models or [
+            n
+            for n, m in registry.models.items()
+            if not args.free_only or m.provider in registry.free_tier_providers
+        ]
+        for n in names:
+            if args.free_only and registry.models[n].provider not in registry.free_tier_providers:
+                sys.exit(f"{n} is not free: --free-only allows {registry.free_tier_providers}")
+        selection = {
+            n: {
+                s: args.sample
+                for s in C.SETS_BY_TIER[registry.models[n].tier]
+                if not args.sets or s in args.sets
+            }
+            for n in names
+        }
+    try:
+        fresh = {"models": {}, "spanish_drop": {}} if args.offline else summary
+        _evaluate(runner, registry, selection, fresh)
+    except (BudgetExceeded, CacheMiss) as e:
+        print(f"stopped: {e}", file=sys.stderr)
+        _write(summary, cache, registry) if not args.offline else None
+        return 1
+    if args.offline:
+        if runner.calls:
+            sys.exit("offline replay made provider calls")
+        if args.check:
+            if fresh != summary:
+                print("replay differs from results/summary.json", file=sys.stderr)
+                return 1
+            print("replay matches results/summary.json")
+            return 0
+    _write(fresh, cache, registry)
+    print(f"provider calls this run: {runner.calls}")
+    return 0
+
+
+def cmd_flags(args) -> int:
+    summary = _load_summary(C.SUMMARY_JSON)
+    preds = {
+        m: summary["models"][m]["gold"]["predictions"]
+        for m in STRONG_VOTERS
+        if m in summary["models"] and "gold" in summary["models"][m]
+    }
+    if len(preds) != 3:
+        sys.exit(f"need gold answers from all of {STRONG_VOTERS}; have {sorted(preds)}")
+    flags = gold.flag_candidates(load_set("gold"), preds)
+    gold.write_jsonl(C.RESULTS / "gold_flags.jsonl", flags)
+    print(f"{len(flags)} of 200 gold candidates flagged -> results/gold_flags.jsonl")
+    return 0
+
+
+def cmd_translate(args) -> int:
+    registry = C.load_registry()
+    cache = Cache(C.CACHE_DIR)
+    runner = Runner(cache, Budget(registry, cache), litellm_provider, C.labels(), P.products())
+    rows = gold.translate_gold(runner, registry.models[args.model])
+    gold.write_jsonl(C.DATA / "gold_es.jsonl", rows)
+    write_spend_csv(registry, cache, C.SPEND_CSV)
+    print(f"wrote {len(rows)} synthetic Spanish records to data/gold_es.jsonl")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="triage-evals")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    r = sub.add_parser("run", help="evaluate models, or replay the cache with --offline")
+    r.add_argument("--models", nargs="*")
+    r.add_argument("--sets", nargs="*", choices=["bank", "gold", "gold_es"])
+    r.add_argument("--sample", type=int, help="evaluate a reproducible subset of this size")
+    r.add_argument("--free-only", action="store_true", help="only providers with a free tier")
+    r.add_argument("--offline", action="store_true", help="no provider calls; cache misses fail")
+    r.add_argument("--check", action="store_true", help="with --offline: fail if summary differs")
+    r.add_argument("--workers", type=int, default=8)
+    r.set_defaults(fn=cmd_run)
+    f = sub.add_parser("flags", help="flag gold candidates the CFPB label disagrees on")
+    f.set_defaults(fn=cmd_flags)
+    t = sub.add_parser("translate", help="build the synthetic Spanish mirror of the gold set")
+    t.add_argument("--model", default="gemini-3.1-flash-lite")
+    t.set_defaults(fn=cmd_translate)
+    args = ap.parse_args(argv)
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

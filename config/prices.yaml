@@ -1,0 +1,76 @@
+# Model registry and dated prices, US dollars per 1,000,000 tokens.
+# Every price carries the day it was read and where. Cost per 1,000 complaints is computed from
+# these prices and the tokens a provider reported; spend caps below bound real spend per provider.
+# `verified: secondary` means the price came from a third-party listing and not the provider's own
+# page; treat it as an estimate until a provider page confirms it.
+budgets_usd:        # per provider, sums to the US$30 cap the captain chose
+  gemini: 8.0
+  anthropic: 11.0
+  openai: 11.0
+  local: 0.0
+free_tier_providers: [gemini, local]
+models:
+  gemini-3.1-flash-lite:
+    litellm: gemini/gemini-3.1-flash-lite
+    provider: gemini
+    tier: small
+    input_per_mtok: 0.25
+    output_per_mtok: 1.50
+    as_of: 2026-12-16
+    source: https://ai.google.dev/pricing
+    verified: secondary
+  claude-haiku-5-5:
+    litellm: anthropic/claude-haiku-5-5
+    provider: anthropic
+    tier: small
+    input_per_mtok: 0.10
+    output_per_mtok: 0.50
+    as_of: 2026-12-16
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    verified: provider
+  gpt-6-luna:
+    litellm: openai/gpt-6-luna
+    provider: openai
+    tier: small
+    input_per_mtok: 0.10
+    output_per_mtok: 0.50
+    as_of: 2026-12-16
+    source: https://www.morphllm.com/openai-api-pricing
+    verified: secondary
+  gemini-4-hydrogen:
+    litellm: gemini/gemini-4-hydrogen
+    provider: gemini
+    tier: strong
+    input_per_mtok: 1.50
+    output_per_mtok: 7.50
+    as_of: 2026-12-16
+    source: https://apidog.com/blog/gemini-4-hydrogen-pricing/
+    verified: secondary
+  claude-sonnet-5-5:
+    litellm: anthropic/claude-sonnet-5-5
+    provider: anthropic
+    tier: strong
+    input_per_mtok: 2.00
+    output_per_mtok: 10.00
+    as_of: 2026-12-16
+    source: https://platform.claude.com/docs/en/about-claude/pricing
+    verified: provider
+  gpt-6-1-sol:
+    litellm: openai/gpt-6.1-sol
+    provider: openai
+    tier: strong
+    input_per_mtok: 2.00
+    output_per_mtok: 10.00
+    as_of: 2026-12-16
+    source: https://www.morphllm.com/openai-api-pricing
+    verified: secondary
+  local-open:
+    litellm: openai/local-open
+    api_base: http://127.0.0.1:8080/v1
+    provider: local
+    tier: local
+    input_per_mtok: 0.0
+    output_per_mtok: 0.0
+    as_of: 2026-12-16
+    source: runs on this computer, no charge
+    verified: provider
