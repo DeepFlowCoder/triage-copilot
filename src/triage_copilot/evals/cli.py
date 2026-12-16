@@ -72,7 +72,8 @@ def _write(summary: dict, cache: Cache, registry: C.Registry) -> None:
     C.TABLE_MD.write_text(table_md, encoding="utf-8")
     readme = C.ROOT / "README.md"
     readme.write_text(report.with_table(readme.read_text(encoding="utf-8"), table_md), "utf-8")
-    write_spend_csv(registry, cache, C.SPEND_CSV)
+    # Reread the cache from disk: runs that overlapped may have spent since this one loaded it.
+    write_spend_csv(registry, Cache(C.CACHE_DIR), C.SPEND_CSV)
 
 
 def cmd_run(args) -> int:
@@ -116,7 +117,9 @@ def cmd_run(args) -> int:
     except (BudgetExceeded, CacheMiss, Unanswered) as e:
         print(f"stopped: {e}", file=sys.stderr)
         if not args.offline:
-            write_spend_csv(registry, cache, C.SPEND_CSV)  # real spend, even without a table
+            write_spend_csv(
+                registry, Cache(C.CACHE_DIR), C.SPEND_CSV
+            )  # real spend, even without a table
         return 1
     if args.offline:
         if args.check:
