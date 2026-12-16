@@ -16,7 +16,7 @@ from triage_copilot.evals.providers import litellm_provider
 from triage_copilot.evals.runner import Runner
 from triage_copilot.evals.sets import load_set, sample
 
-STRONG_VOTERS = ("gemini-4-hydrogen", "claude-sonnet-5-5", "gpt-6-1-sol")
+STRONG_VOTERS = ("gemini-4-hydrogen", "claude-sonnet-5-5", "gpt-6-2-sol")
 
 
 def _load_summary(path: Path) -> dict:

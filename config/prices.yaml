@@ -55,8 +55,8 @@ models:
     as_of: 2026-12-16
     source: https://platform.claude.com/docs/en/about-claude/pricing
     verified: provider
-  gpt-6-1-sol:
-    litellm: openai/gpt-6.1-sol
+  gpt-6-2-sol:
+    litellm: openai/gpt-6.2-sol
     provider: openai
     tier: strong
     input_per_mtok: 2.00
