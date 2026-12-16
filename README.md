@@ -99,6 +99,8 @@ uv run triage-evals run --offline --check      # replay the cache with no keys; 
 uv run triage-evals run --free-only --sample 300   # free-tier Gemini and the local model only
 ```
 
+Gemini and the local model answer at temperature 0; the Claude and GPT-6 models reject that setting, so they answer at the only temperature they support (their default, 1) and a rerun without the cache may not repeat their answers exactly.
+
 `--min-interval SECONDS` (on `translate`, default 4.5, and on `run`, default 0) spaces provider calls apart; Gemini's free tier allows 15 requests a minute, so run its models with `--workers 1 --min-interval 4.5`.
 
 `data/gold_review.jsonl` holds one JSON object per reviewed candidate: `{"id": <complaint id>,
