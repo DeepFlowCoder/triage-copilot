@@ -6,13 +6,18 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.12"
-dependencies = []
+dependencies = [
+    "litellm>=1.113.5",
+    "pyyaml>=6.0.5",
+    "tenacity>=9.2.1",
+]
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
 
 [project.scripts]
 triage-data = "triage_copilot.data.cli:main"
+triage-evals = "triage_copilot.evals.cli:main"
 
 [build-system]
 requires = ["hatchling"]
