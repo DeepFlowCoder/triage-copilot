@@ -3,6 +3,7 @@
 import http.server
 import socket
 import threading
+import urllib.request
 from types import SimpleNamespace
 
 import pytest
@@ -144,6 +145,32 @@ def server():
 
 def test_the_smoke_test_passes_against_a_healthy_app(server):
     assert smoke.run(server) == []
+
+
+def test_the_smoke_test_passes_behind_a_front_end_that_keeps_paths_ending_in_z(server):
+    # Cloud Run's front end answers some paths ending in z, such as /healthz, with its own 404.
+    class CloudRunFront(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.split("?")[0].endswith("z"):
+                self.send_response(404)
+                self.end_headers()
+                return
+            with urllib.request.urlopen(server + self.path) as resp:
+                status, body = resp.status, resp.read()
+            self.send_response(status)
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a):
+            pass
+
+    httpd = http.server.HTTPServer(("127.0.0.1", 0), CloudRunFront)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    try:
+        problems = smoke.run(f"http://127.0.0.1:{httpd.server_port}")
+    finally:
+        httpd.shutdown()
+    assert problems == []
 
 
 def test_the_smoke_test_fails_against_an_app_that_answers_500():

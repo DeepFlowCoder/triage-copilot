@@ -281,8 +281,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     demo = Demo(settings)
     app = FastAPI(title="Triage Copilot", docs_url=None, redoc_url=None)
 
-    @app.get("/healthz")
-    def healthz() -> dict:
+    # Not /healthz: Cloud Run's front end answers some paths ending in z with its own 404 and
+    # never passes them to the container.
+    @app.get("/api/health")
+    def health() -> dict:
         return {"status": "ok", "examples": len(demo.examples), "live": settings.live_key}
 
     @app.get("/api/examples")

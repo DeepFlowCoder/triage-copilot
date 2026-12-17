@@ -76,7 +76,7 @@ jobs:
       - name: Wait for the app, then smoke-test it
         run: |
           for i in $(seq 1 60); do
-            curl -fs http://localhost:8080/healthz >/dev/null && break
+            curl -fs http://localhost:8080/api/health >/dev/null && break
             sleep 2
           done
           uv run triage-demo smoke http://localhost:8080 --timeout 60
