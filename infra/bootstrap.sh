@@ -89,6 +89,39 @@ if ! gcloud storage buckets describe "gs://${BUCKET}" --project "$GCP_PROJECT" >
   gcloud storage buckets update "gs://${BUCKET}" --versioning
 fi
 
+# Cloud Shell does not ship Terraform and has no sudo for apt, so without one on the PATH a
+# release zip is fetched into ~/.local/share/triage-terraform and checked against HashiCorp's
+# SHA256SUMS before use. The pinned version satisfies required_version in versions.tf.
+TERRAFORM_VERSION=1.9.8
+if ! command -v terraform >/dev/null 2>&1; then
+  TF_DIR="${HOME}/.local/share/triage-terraform/${TERRAFORM_VERSION}"
+  if [ ! -x "${TF_DIR}/terraform" ]; then
+    case "$(uname -m)" in
+      x86_64) TF_ARCH=amd64 ;;
+      aarch64 | arm64) TF_ARCH=arm64 ;;
+      *)
+        echo "No Terraform release for $(uname -m); install terraform and run again." >&2
+        exit 1
+        ;;
+    esac
+    TF_ZIP="terraform_${TERRAFORM_VERSION}_linux_${TF_ARCH}.zip"
+    TF_URL="https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}"
+    TF_TMP="$(mktemp -d)"
+    echo "Fetching Terraform ${TERRAFORM_VERSION} into ${TF_DIR}"
+    curl -sS --fail -o "${TF_TMP}/${TF_ZIP}" "${TF_URL}/${TF_ZIP}"
+    curl -sS --fail -o "${TF_TMP}/SHA256SUMS" "${TF_URL}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
+    (cd "$TF_TMP" && grep -F " ${TF_ZIP}" SHA256SUMS | sha256sum -c - >/dev/null) || {
+      echo "The Terraform download did not match HashiCorp's checksum; nothing was installed." >&2
+      rm -rf "$TF_TMP"
+      exit 1
+    }
+    mkdir -p "$TF_DIR"
+    unzip -qo "${TF_TMP}/${TF_ZIP}" terraform -d "$TF_DIR"
+    rm -rf "$TF_TMP"
+  fi
+  export PATH="${TF_DIR}:${PATH}"
+fi
+
 terraform init -input=false -reconfigure \
   -backend-config="bucket=${BUCKET}" -backend-config="prefix=triage-copilot"
 # On a new project, Eventarc grants its own service agent a role on first use; if the apply
