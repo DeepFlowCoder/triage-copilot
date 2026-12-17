@@ -302,7 +302,17 @@ resource "google_monitoring_notification_channel" "email" {
 # delete some of its resources; bootstrap.sh and a deploy rebuild them.
 
 resource "google_pubsub_topic" "billing" {
-  name       = "billing-stop"
+  name = "billing-stop"
+
+  # Drops notices below the budget before they start the workflow: Workflows bills every
+  # condition and function call as a step, and a notice comes about every 20 minutes.
+  message_transforms {
+    javascript_udf {
+      function_name = "keepNoticesAtBudget"
+      code          = file("${path.module}/billing_stop_filter.js")
+    }
+  }
+
   depends_on = [google_project_service.api]
 }
 
