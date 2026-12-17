@@ -59,6 +59,7 @@ Each one has a page with the context, the choice and what it gives up.
 4. [Choose the cascade threshold on validation, never on test](docs/decisions/0004-cascade-threshold-on-validation.md)
 5. [A drafting agent whose every claim cites a source, checked by a judge from another provider](docs/decisions/0005-cited-agent-and-independent-judge.md)
 6. [A public demo with hard usage limits](docs/decisions/0006-public-demo-with-hard-limits.md)
+7. [Keep the public demo inside the always-free tier, with two stops](docs/decisions/0007-free-tier-with-two-stops.md)
 
 ## Results, cost and ROI
 
