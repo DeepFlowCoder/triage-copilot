@@ -15,6 +15,7 @@ SERVICES = [
     "cloudresourcemanager.googleapis.com",
     "iam.googleapis.com",
     "cloudbilling.googleapis.com",
+    "secretmanager.googleapis.com",
 ]
 RATE_LIMIT = (
     "ERROR: (gcloud.services.enable) HttpError ... status 429 ... "
@@ -79,8 +80,9 @@ def test_enables_each_service_in_its_own_call(tmp_path):
 
 
 def test_skips_services_already_enabled(tmp_path):
-    _, enables, _ = run(tmp_path, enabled="iam.googleapis.com cloudbilling.googleapis.com")
-    assert enables == SERVICES[:2]
+    already = ["iam.googleapis.com", "cloudbilling.googleapis.com"]
+    _, enables, _ = run(tmp_path, enabled=" ".join(already))
+    assert enables == [service for service in SERVICES if service not in already]
 
 
 def test_retries_a_429_with_doubling_waits(tmp_path):
