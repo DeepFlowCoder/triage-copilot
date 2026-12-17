@@ -50,7 +50,10 @@ def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False):
         "sleep": "#!/usr/bin/env bash\n",
     }
     if with_terraform:
-        scripts["terraform"] = '#!/usr/bin/env bash\n[ "$1" = version ] && echo "Terraform v1.9.8" && exit 0\necho system >> "$STUB_DIR/tf"\nexit 42\n'
+        scripts["terraform"] = (
+            '#!/usr/bin/env bash\n[ "$1" = version ] && echo "Terraform v1.9.8" && exit 0\n'
+            'echo system >> "$STUB_DIR/tf"\nexit 42\n'
+        )
     for name, body in scripts.items():
         (bindir / name).write_text(body)
         (bindir / name).chmod(0o755)
@@ -113,7 +116,7 @@ def test_rerun_with_existing_state_bucket_does_not_create_it(tmp_path):
 
 # Source: the captain's Cloud Shell run printed the terraform not-found hint twice (init and
 # apply), went on to the Gemini key prompt, and failed on a secret that was never created.
-HOOK_TERRAFORM = '#!/usr/bin/env bash\necho "Command \'terraform\' not found" >&2\nexit 0\n'
+HOOK_TERRAFORM = "#!/usr/bin/env bash\necho \"Command 'terraform' not found\" >&2\nexit 0\n"
 
 
 def run_key_step(tmp_path, terraform, secret_exists, offline=False):
@@ -130,7 +133,11 @@ case "$1 $2" in
   "secrets versions") [ "$3" = add ] && echo projects/1/secrets/gemini-api-key/versions/2 ;;
 esac
 """
-    stubs = {"gcloud": gcloud, "terraform": terraform, "uname": "#!/usr/bin/env bash\necho x86_64\n"}
+    stubs = {
+        "gcloud": gcloud,
+        "terraform": terraform,
+        "uname": "#!/usr/bin/env bash\necho x86_64\n",
+    }
     if offline:
         stubs["curl"] = "#!/usr/bin/env bash\nexit 22\n"
     for name, body in stubs.items():
@@ -146,8 +153,12 @@ esac
         "GITHUB_REPO": "owner/repo",
     }
     return subprocess.run(
-        ["bash", str(SCRIPT)], env=env, input="y\nnot-a-real-key\n",
-        capture_output=True, text=True, cwd=tmp_path,
+        ["bash", str(SCRIPT)],
+        env=env,
+        input="y\nnot-a-real-key\n",
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
     )
 
 
