@@ -16,7 +16,22 @@ from opentelemetry import trace
 TRACER_NAME = "triage_copilot"
 
 
+_provider = None
+
+
+def use_provider(provider) -> None:
+    """Record this app's spans with `provider` without making it the global provider.
+
+    A global provider would also export google-adk's own spans, whose attributes carry the
+    complaint, the prompt and the draft; only the spans created here are exported.
+    """
+    global _provider
+    _provider = provider
+
+
 def tracer() -> trace.Tracer:
+    if _provider is not None:
+        return _provider.get_tracer(TRACER_NAME)
     return trace.get_tracer(TRACER_NAME)
 
 

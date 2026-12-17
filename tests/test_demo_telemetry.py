@@ -152,6 +152,25 @@ def test_a_failed_model_call_still_closes_its_span_with_the_error(tmp_path, monk
     assert call.status.status_code.name == "ERROR"
 
 
+@pytest.fixture(autouse=True)
+def _no_provider_left_behind():
+    yield
+    telemetry.use_provider(None)
+
+
+def test_configured_the_way_the_app_does_no_span_carries_the_complaint_text(tmp_path, monkeypatch):
+    scripted_model(monkeypatch)
+    exporter = InMemorySpanExporter()
+    tracing.configure("memory", exporter)
+    result = service(tmp_path).run(COMPLAINT)
+    assert result.reply
+    spans = exporter.get_finished_spans()
+    # google-adk's own spans (call_llm, execute_tool) hold the prompt, complaint and draft.
+    assert {s.name for s in spans} >= {"triage.request", "llm.agent_step", "retrieval.search"}
+    assert COMPLAINT not in json.dumps([dict(s.attributes) for s in spans], default=str)
+    assert not any(s.name in ("call_llm", "execute_tool") for s in spans)
+
+
 def test_tracing_configure_installs_a_provider_that_exports_to_the_given_exporter():
     exporter = InMemorySpanExporter()
     provider = tracing.configure("memory", exporter)

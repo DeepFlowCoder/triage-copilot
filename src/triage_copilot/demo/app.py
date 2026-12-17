@@ -35,8 +35,13 @@ class Settings:
     @classmethod
     def from_environment(cls) -> Settings:
         project, dataset = os.environ.get("TRIAGE_BQ_PROJECT"), os.environ.get("TRIAGE_BQ_DATASET")
+        salt = os.environ.get("VISITOR_SALT", "")
         limiter = Limiter(MemoryUsage())
         if project and dataset:
+            if not salt:
+                # A per-process salt would give a returning visitor a new id after every cold
+                # start and on the second instance, and the BigQuery count would never apply.
+                raise RuntimeError("VISITOR_SALT must be set when the usage store is BigQuery")
             from google.cloud import bigquery
 
             from triage_copilot.demo.bigquery import USAGE_TABLE, table_id
@@ -50,7 +55,7 @@ class Settings:
         return cls(
             live_key=os.environ.get("GEMINI_API_KEY", "") not in ("", UNSET_KEY),
             limiter=limiter,
-            salt=os.environ.get("VISITOR_SALT") or secrets.token_hex(8),
+            salt=salt or secrets.token_hex(8),
             live_factory=_cloud_live_factory(project, dataset),
         )
 

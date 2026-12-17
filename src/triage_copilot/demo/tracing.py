@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from opentelemetry import trace
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import (
@@ -11,12 +10,15 @@ from opentelemetry.sdk.trace.export import (
     SimpleSpanProcessor,
 )
 
+from triage_copilot import telemetry
+
 SERVICE = "triage-copilot-demo"
 
 
 def configure(kind: str, exporter=None) -> TracerProvider | None:
     """`kind` is gcp, console, memory (pass `exporter`) or none. Returns the provider installed."""
     if kind == "none":
+        telemetry.use_provider(None)
         return None
     provider = TracerProvider(resource=Resource.create({"service.name": SERVICE}))
     if kind == "gcp":
@@ -29,5 +31,5 @@ def configure(kind: str, exporter=None) -> TracerProvider | None:
         provider.add_span_processor(SimpleSpanProcessor(exporter))
     else:
         raise ValueError(f"unknown trace exporter {kind!r}")
-    trace.set_tracer_provider(provider)
+    telemetry.use_provider(provider)
     return provider

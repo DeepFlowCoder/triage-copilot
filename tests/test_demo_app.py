@@ -10,7 +10,7 @@ import uvicorn
 
 from triage_copilot.demo import app as A
 from triage_copilot.demo import smoke
-from triage_copilot.demo.limits import Limiter, MemoryUsage
+from triage_copilot.demo.limits import Limiter, MemoryUsage, visitor_id
 from triage_copilot.demo.live import LiveResult
 
 PASTE = (
@@ -162,3 +162,27 @@ def test_the_smoke_test_fails_against_an_app_that_answers_500():
     finally:
         httpd.shutdown()
     assert len(problems) >= 4 and all("500" in p for p in problems)
+
+
+def test_two_instances_started_from_the_same_environment_count_one_visitor_together(monkeypatch):
+    from bq_fake import FakeBigQuery
+
+    shared = FakeBigQuery()
+    monkeypatch.setattr("google.cloud.bigquery.Client", lambda project=None: shared)
+    monkeypatch.setenv("TRIAGE_BQ_PROJECT", "proj")
+    monkeypatch.setenv("TRIAGE_BQ_DATASET", "triage")
+    monkeypatch.setenv("VISITOR_SALT", "stable")
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    first, second = A.Settings.from_environment(), A.Settings.from_environment()
+    ip = "203.0.113.7"
+    for _ in range(10):
+        assert first.limiter.take(visitor_id(ip, first.salt)).allowed
+    assert not second.limiter.take(visitor_id(ip, second.salt)).allowed
+
+
+def test_a_cloud_start_without_a_visitor_salt_is_refused(monkeypatch):
+    monkeypatch.setenv("TRIAGE_BQ_PROJECT", "proj")
+    monkeypatch.setenv("TRIAGE_BQ_DATASET", "triage")
+    monkeypatch.delenv("VISITOR_SALT", raising=False)
+    with pytest.raises(RuntimeError, match="VISITOR_SALT"):
+        A.Settings.from_environment()

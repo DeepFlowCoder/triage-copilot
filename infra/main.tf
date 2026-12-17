@@ -17,6 +17,11 @@ locals {
   unset_key = "unset"
 }
 
+# Salts the hash of a visitor's address; it must survive restarts and be shared by instances.
+resource "random_id" "visitor_salt" {
+  byte_length = 16
+}
+
 resource "google_project_service" "api" {
   for_each           = toset(local.apis)
   service            = each.value
@@ -201,6 +206,10 @@ resource "google_cloud_run_v2_service" "app" {
       env {
         name  = "TRIAGE_BQ_DATASET"
         value = google_bigquery_dataset.triage.dataset_id
+      }
+      env {
+        name  = "VISITOR_SALT"
+        value = random_id.visitor_salt.hex
       }
       env {
         name  = "TRIAGE_TRACE"

@@ -67,3 +67,16 @@ def test_a_visitor_id_hides_the_address_and_depends_on_the_salt():
     a = visitor_id("203.0.113.7", "s1")
     assert "203" not in a and len(a) == 16
     assert a == visitor_id("203.0.113.7", "s1") and a != visitor_id("203.0.113.7", "s2")
+
+
+def test_refused_attempts_cost_no_bigquery_query_once_a_limit_is_known():
+    client = FakeBigQuery()
+    lim = limiter(BigQueryUsage(client, "p.d.live_usage"), per_visitor=2, total=3)
+    assert lim.take("ana").allowed and lim.take("ana").allowed
+    before = len(client.queries)
+    assert not any(lim.take("ana").allowed for _ in range(20))
+    assert len(client.queries) == before  # the visitor's limit is remembered in the process
+    assert lim.take("beto").allowed  # the third and last request of the day
+    before = len(client.queries)
+    assert not any(lim.take(f"v{i}").allowed for i in range(20))
+    assert len(client.queries) == before  # so is the total

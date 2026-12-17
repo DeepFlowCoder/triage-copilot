@@ -231,13 +231,16 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   `make data` loads no cloud table; only the embeddings and cases above go to BigQuery.
 - **Live mode** uses a free Gemini key from a project without billing: 10 requests a day per
   visitor and 200 a day in total, counted in the BigQuery table `live_usage` so restarts and the
-  second instance share one count. A visitor is a salted hash of the client address. Past a
+  second instance share one count. A visitor is a salted hash of the client address; Terraform generates the salt once so every
+  instance and restart hashes an address the same way. A limit already reached is remembered in
+  the process, so refused requests cost no BigQuery query. Past a
   limit, without a key, or on a model error the page shows only the local cascade's answer for
   the pasted text. Text that looks like a card number, email, phone or SSN is never sent to a
   model, and the page warns not to paste personal data.
 - **Traces** are OpenTelemetry spans (`triage.request`, `cascade.route`, `agent.draft`,
   `retrieval.search`, `llm.*`) with input and output tokens, cost in US dollars and latency,
-  exported to Cloud Trace. Embedding calls record tokens and a cost of 0, because
+  exported to Cloud Trace. Only the app's own spans are exported: google-adk's spans carry the
+  complaint, prompt and draft, so they are kept out. Embedding calls record tokens and a cost of 0, because
   `config/prices.yaml` has no embedding price.
 - **Infrastructure** is in `infra/` (Terraform): Cloud Run (0 to 2 instances, public), BigQuery,
   Secret Manager, Artifact Registry, Workload Identity Federation limited to this repository's
@@ -247,15 +250,18 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   upload, Cloud Run rollout, then `triage-demo smoke` on the public URL. It is skipped until the
   four repository variables printed by the bootstrap exist.
 
-One-time setup, run by the project owner on the existing Google Cloud project (needs `gcloud`
-signed in, and `terraform`):
+One-time setup, run by the project owner on the existing Google Cloud project. Open Google Cloud
+Shell (it has `gcloud`, `terraform` and your sign-in), clone this repository there and run:
 
 ```
 GCP_PROJECT=<project id> BILLING_ACCOUNT=<billing account id> ALERT_EMAIL=<address> ./infra/bootstrap.sh
 ```
 
-It creates the Terraform state bucket, applies `infra/`, asks for the Gemini key (read hidden,
-stored in Secret Manager, never on a command line) and prints the repository variables to set.
+It creates the Terraform state bucket, applies `infra/` (Terraform shows its plan and waits for
+you to type yes), asks for the Gemini key (read hidden, stored in Secret Manager, never on a
+command line) and sets the four repository variables when `gh` is signed in, or prints them. On
+another computer, run `gcloud auth login` and `gcloud auth application-default login` first.
+The Terraform budget is a second US$10 alert if you already made one by hand for the project.
 
 License: MIT.
 

@@ -46,6 +46,5 @@ def run(base: str, timeout: float = 30.0) -> list[str]:
         missing = [t for t in TABS if f'"{t}"' not in config]
         if missing:
             problems.append(f"/config: tabs missing {missing}")
-    if check("/") is None:
-        pass
+    check("/")
     return problems

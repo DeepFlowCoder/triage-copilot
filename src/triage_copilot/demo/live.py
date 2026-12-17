@@ -12,7 +12,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from triage_copilot import telemetry
-from triage_copilot.agent import pipeline as PL
 from triage_copilot.agent.drafter import Drafter, triage_runner
 from triage_copilot.agent.embed import QueryEmbedder
 from triage_copilot.agent.index import Index
@@ -120,7 +119,3 @@ class LiveService:
         else:
             result.errors = list(res.check.errors)
         return result
-
-
-def default_index() -> Index:
-    return PL.load_index()

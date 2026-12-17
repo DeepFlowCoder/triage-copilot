@@ -5,8 +5,11 @@
 #   GCP_PROJECT=my-project BILLING_ACCOUNT=ABCDEF-123456-ABCDEF ALERT_EMAIL=me@example.com \
 #     ./infra/bootstrap.sh
 #
-# Needs: gcloud (signed in with `gcloud auth login` and `gcloud auth application-default login`)
-# and terraform on this computer. The Gemini key is read from the terminal, never from an argument.
+# Runs in Google Cloud Shell, which has gcloud, terraform and your sign-in: clone the repository
+# there and run this script from its checkout. On another computer sign in first with
+# `gcloud auth login` and `gcloud auth application-default login`.
+# Terraform shows its plan and waits for you to type yes. The Gemini key is read from the
+# terminal, never from an argument.
 set -euo pipefail
 
 : "${GCP_PROJECT:?set GCP_PROJECT to the project id}"
@@ -33,7 +36,7 @@ fi
 
 terraform init -input=false -reconfigure \
   -backend-config="bucket=${BUCKET}" -backend-config="prefix=triage-copilot"
-terraform apply -input=false \
+terraform apply \
   -var "project_id=${GCP_PROJECT}" -var "region=${REGION}" -var "github_repo=${GITHUB_REPO}" \
   -var "billing_account_id=${BILLING_ACCOUNT}" -var "alert_email=${ALERT_EMAIL}"
 
@@ -49,14 +52,15 @@ PROVIDER="$(terraform output -raw workload_identity_provider)"
 DEPLOYER="$(terraform output -raw deployer_service_account)"
 cat <<EOF
 
-Set these GitHub Actions repository variables (Settings, Secrets and variables, Variables):
+GitHub Actions repository variables (set below when gh is signed in; otherwise add them under
+Settings, Secrets and variables, Variables):
   GCP_PROJECT_ID                   ${GCP_PROJECT}
   GCP_REGION                       ${REGION}
   GCP_WORKLOAD_IDENTITY_PROVIDER   ${PROVIDER}
   GCP_DEPLOYER_SERVICE_ACCOUNT     ${DEPLOYER}
 The next push to main then builds, deploys and tests the public URL.
 EOF
-if command -v gh >/dev/null 2>&1 && [ "${SET_GITHUB_VARIABLES:-}" = "yes" ]; then
+if command -v gh >/dev/null 2>&1 && gh auth status >/dev/null 2>&1; then
   gh variable set GCP_PROJECT_ID --repo "$GITHUB_REPO" --body "$GCP_PROJECT"
   gh variable set GCP_REGION --repo "$GITHUB_REPO" --body "$REGION"
   gh variable set GCP_WORKLOAD_IDENTITY_PROVIDER --repo "$GITHUB_REPO" --body "$PROVIDER"
