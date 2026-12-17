@@ -6,6 +6,7 @@ import functools
 
 from google.adk.tools import ToolContext
 
+from triage_copilot import telemetry
 from triage_copilot.agent import corpus as C
 from triage_copilot.agent.embed import EmbedMiss, QueryEmbedder
 from triage_copilot.agent.index import Index
@@ -54,11 +55,22 @@ def _view(hit) -> dict:
     return out
 
 
-def make_tools(index: Index, embed: QueryEmbedder, runner: Runner, model: Model) -> list:
-    """Tool functions closed over one index and one classifier; ADK reads their docstrings."""
+def make_tools(
+    index: Index, embed: QueryEmbedder, runner: Runner, model: Model, classify=None
+) -> list:
+    """Tool functions closed over one index and one classifier; ADK reads their docstrings.
+
+    `classify(complaint) -> dict` replaces the LLM classifier, so the demo can answer with the
+    cascade; the tool's name and docstring stay the same, which keeps recorded requests valid.
+    """
 
     def search(kind: str, query: str, k: int, tool_context: ToolContext) -> dict:
-        hits = index.search(embed(query), kind, k)
+        with telemetry.tracer().start_as_current_span("retrieval.search") as span:
+            span.set_attribute("triage.source", kind)
+            span.set_attribute("triage.top_k", k)
+            span.set_attribute("triage.backend", type(index).__name__)
+            hits = index.search(embed(query), kind, k)
+            span.set_attribute("triage.hits", len(hits))
         _remember(tool_context, [h.doc.id for h in hits])
         return {"results": [_view(h) for h in hits]}
 
@@ -67,6 +79,8 @@ def make_tools(index: Index, embed: QueryEmbedder, runner: Runner, model: Model)
 
         Returns the labels, a confidence from 0 to 1 and a one-sentence reason.
         """
+        if classify is not None:
+            return classify(tool_context.state["complaint"])
         entry = runner.answer(model, tool_context.state["complaint"])
         answer = P.parse_answer(entry.raw, runner.problems, runner.prods)
         if answer is None:

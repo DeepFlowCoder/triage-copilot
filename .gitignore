@@ -9,3 +9,6 @@ data/processed/
 mlflow/
 # Local run logs
 .run/
+# Terraform working files; the provider lock file is committed.
+infra/.terraform/
+*.tfstate*

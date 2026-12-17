@@ -9,6 +9,7 @@ import time
 import litellm
 from google.adk.models.lite_llm import LiteLLMClient
 
+from triage_copilot import telemetry
 from triage_copilot.evals.budget import Budget
 from triage_copilot.evals.cache import Cache, CacheMiss, Entry, cache_key
 from triage_copilot.evals.config import Model
@@ -65,23 +66,27 @@ class CachedClient(LiteLLMClient):
         self.budget.reserve(self.model.provider, worst)
         _pace(self.model.provider)
         started = time.perf_counter()
-        try:
-            resp = await litellm.acompletion(
-                model=model,
-                messages=messages,
-                tools=tools or None,
-                max_tokens=OUTPUT_CAP,
-                drop_params=True,
-                num_retries=3,
-                timeout=180,
-                **kwargs,
+        with telemetry.llm_span(self.model.name, "agent_step") as span:
+            try:
+                resp = await litellm.acompletion(
+                    model=model,
+                    messages=messages,
+                    tools=tools or None,
+                    max_tokens=OUTPUT_CAP,
+                    drop_params=True,
+                    num_retries=3,
+                    timeout=180,
+                    **kwargs,
+                )
+            except BaseException:
+                self.budget.settle(self.model.provider, worst)
+                raise
+            latency = time.perf_counter() - started
+            usage = resp.usage
+            cost = round(self.model.cost(int(usage.prompt_tokens), int(usage.completion_tokens)), 8)
+            telemetry.record_usage(
+                span, int(usage.prompt_tokens), int(usage.completion_tokens), cost, latency
             )
-        except BaseException:
-            self.budget.settle(self.model.provider, worst)
-            raise
-        latency = time.perf_counter() - started
-        usage = resp.usage
-        cost = round(self.model.cost(int(usage.prompt_tokens), int(usage.completion_tokens)), 8)
         self.budget.settle(self.model.provider, worst, cost)
         finish = str(resp.choices[0].finish_reason)
         truncated = finish in ("length", "max_tokens")

@@ -14,6 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
+from triage_copilot import telemetry
 from triage_copilot.evals.config import DATA
 
 EMBED_MODEL = "gemini/gemini-embedding-001"
@@ -42,9 +43,15 @@ def _key(text: str) -> str:
 def _call(texts: list[str]) -> np.ndarray:
     import litellm
 
-    resp = litellm.embedding(
-        model=EMBED_MODEL, input=texts, dimensions=DIMENSIONS, num_retries=4, timeout=120
-    )
+    started = time.perf_counter()
+    with telemetry.llm_span(EMBED_MODEL, "embedding") as span:
+        resp = litellm.embedding(
+            model=EMBED_MODEL, input=texts, dimensions=DIMENSIONS, num_retries=4, timeout=120
+        )
+        # Embedding prices are not in config/prices.yaml, so the cost is recorded as 0.
+        telemetry.record_usage(
+            span, int(resp.usage.prompt_tokens), 0, 0.0, time.perf_counter() - started
+        )
     return _normalize(np.array([d["embedding"] for d in resp.data], dtype=np.float32))
 
 

@@ -58,10 +58,11 @@ class Drafter:
         triage_runner: Runner,
         budget: Budget,
         offline: bool,
+        classify=None,
     ):
         self.model, self.index = model, index
         client = CachedClient(model, agent_cache, budget, offline)
-        tools = make_tools(index, embed, triage_runner, model)
+        tools = make_tools(index, embed, triage_runner, model, classify)
         self.agent = LlmAgent(
             name="complaint_drafter",
             model=LiteLlm(model=model.litellm, llm_client=client),

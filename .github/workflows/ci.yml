@@ -22,3 +22,38 @@ jobs:
         run: uv run triage-cascade report --check
       - name: Replay the drafting agent and judge without keys
         run: uv run triage-agent run --offline --check
+
+  infra:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.9.8
+      - run: terraform fmt -check -recursive
+      - run: terraform init -backend=false -input=false
+      - run: terraform validate
+
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: docker build -t triage-copilot .
+      # Traces go nowhere here: Cloud Trace needs credentials this job does not have.
+      - run: docker run -d --name demo -p 8080:8080 -e TRIAGE_TRACE=none triage-copilot
+      - name: Wait for the app, then smoke-test it
+        run: |
+          for i in $(seq 1 60); do
+            curl -fs http://localhost:8080/healthz >/dev/null && break
+            sleep 2
+          done
+          uv run triage-demo smoke http://localhost:8080 --timeout 60
+      - if: failure()
+        run: docker logs demo

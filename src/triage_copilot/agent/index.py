@@ -7,6 +7,7 @@ import random
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Protocol
 
 import numpy as np
 
@@ -53,6 +54,36 @@ class Index:
 
     def __contains__(self, doc_id: str) -> bool:
         return doc_id in self.by_id
+
+
+class RemoteCases(Protocol):
+    """Case search that runs outside the process, such as BigQuery VECTOR_SEARCH."""
+
+    def search(self, query: np.ndarray, k: int) -> list[tuple[str, float]]:
+        """Ids of the `k` nearest cases with their cosine similarity, best first."""
+        ...
+
+
+class HybridIndex(Index):
+    """The local index with case search sent to `remote`; Regulation E and policy stay local.
+
+    Documents still come from the committed corpus files, so the ids the remote returns must be
+    among them; a draft may cite only ids that exist here.
+    """
+
+    def __init__(self, local: Index, remote: RemoteCases):
+        super().__init__(local.docs, local.vectors)
+        self.remote = remote
+
+    def search(self, query: np.ndarray, kind: str, k: int = 5) -> list[Hit]:
+        if kind != C.CASE:
+            return super().search(query, kind, k)
+        hits = []
+        for doc_id, score in self.remote.search(query, k):
+            if doc_id not in self.by_id:
+                raise ValueError(f"the remote index returned {doc_id}, which is not in the corpus")
+            hits.append(Hit(self.by_id[doc_id], score))
+        return hits
 
 
 def load_docs() -> list[C.Doc]:
