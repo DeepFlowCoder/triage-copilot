@@ -4457,6 +4457,7 @@ wheels = [
 name = "triage-copilot"
 version = "0.1.0"
 source = { editable = "." }
+default-groups = ["dev", "train"]
 dependencies = [
     { name = "fastapi" },
     { name = "google-adk" },
@@ -4464,7 +4465,6 @@ dependencies = [
     { name = "gradio" },
     { name = "litellm" },
     { name = "mcp" },
-    { name = "mlflow" },
     { name = "numpy" },
     { name = "opentelemetry-exporter-gcp-trace" },
     { name = "opentelemetry-sdk" },
@@ -4482,6 +4482,9 @@ dev = [
 report = [
     { name = "matplotlib" },
 ]
+train = [
+    { name = "mlflow" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -4491,7 +4494,6 @@ requires-dist = [
     { name = "gradio", specifier = ">=6.33.1" },
     { name = "litellm", specifier = ">=1.113.5" },
     { name = "mcp", specifier = ">=2.3.0" },
-    { name = "mlflow", specifier = ">=3.18.1" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "opentelemetry-exporter-gcp-trace", specifier = ">=1.15.0" },
     { name = "opentelemetry-sdk", specifier = ">=1.46.1" },
@@ -4507,6 +4509,7 @@ dev = [
     { name = "ruff", specifier = ">=0.8" },
 ]
 report = [{ name = "matplotlib", specifier = ">=3.11.2" }]
+train = [{ name = "mlflow", specifier = ">=3.18.1" }]
 
 [[package]]
 name = "truststore"
