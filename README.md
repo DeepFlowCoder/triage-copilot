@@ -421,7 +421,7 @@ the same billing account, so other free-tier use on that account leaves less for
 | Secret Manager | 6 active secret versions, 10,000 access operations | Two versions (the placeholder and the key); the bootstrap destroys older keys. An instance reads the key once when it starts. |
 | Cloud Trace | 2.5 million spans ([pricing](https://cloud.google.com/products/observability/pricing)) | Spans only for live requests: about 12 each (the recorded agent runs average 5.8 model calls), so about 75,000 a month at the daily limit. |
 | Cloud Logging | 50 GiB per project ([pricing](https://cloud.google.com/products/observability/pricing)) | A request log entry and an access log line per request, about 2 KB; the spend cap pauses Cloud Run long before 50 GiB. |
-| Pub/Sub, Eventarc, Workflows | 10 GiB of messages; Pub/Sub events free ([pricing](https://cloud.google.com/eventarc/pricing)); 5,000 internal steps | The billing stop: a budget message of about 1 KB several times a day, each running one workflow step. |
+| Pub/Sub, Eventarc, Workflows | 10 GiB of messages; Pub/Sub events free ([pricing](https://cloud.google.com/eventarc/pricing)); 5,000 internal steps ([pricing](https://cloud.google.com/workflows/pricing)) | The billing stop: a budget message of about 1 KB every 20 to 25 minutes, so at most about 2,200 a month. In a live run, Google's `internal_step_count` metric counted one workflow step per message (two once it unlinks billing), although the execution history lists nine entries for it. |
 | Cloud Storage | 5 GB-months in us-central1, us-east1 or us-west1 | The Terraform state, a few kilobytes; the bootstrap refuses other regions. |
 | Gemini API | Free tier of a key from a project without billing | The bootstrap asks for such a key; its project has no billing to charge. A key from a project with billing is billed from the first request, and the billing stop would then turn the demo off. |
 
@@ -433,7 +433,7 @@ Two stops act if usage still goes past the free tier:
   Google pauses new requests until the first of the next month; nothing is deleted. Set
   `CLOUD_RUN_CAP` to change it: a cap below US$0.80 stays under every Cloud Run free allowance.
 - **Billing stop.** A budget on the project's cost after free-tier credits sends its state to
-  Pub/Sub several times a day, and the `billing-stop` workflow unlinks the project from its
+  Pub/Sub every 20 to 25 minutes, and the `billing-stop` workflow unlinks the project from its
   billing account once that cost reaches one cent (`billing_stop_amount`), as in Google's
   [guide](https://docs.cloud.google.com/billing/docs/how-to/disable-billing-with-notifications).
   Free-trial credits are not subtracted, so the stop also acts on usage a trial would pay for.
