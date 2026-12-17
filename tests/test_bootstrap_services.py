@@ -44,7 +44,7 @@ def run(tmp_path, enabled="", failures=0, error=RATE_LIMIT):
     bindir.mkdir()
     for name, body in {
         "gcloud": GCLOUD,
-        "terraform": "#!/usr/bin/env bash\nexit 42\n",
+        "terraform": '#!/usr/bin/env bash\n[ "$1" = version ] && echo "Terraform v1.9.8" && exit 0\nexit 42\n',
         "sleep": '#!/usr/bin/env bash\necho "$1" >> "$STUB_DIR/sleeps"\n',
     }.items():
         (bindir / name).write_text(body)
