@@ -1,7 +1,10 @@
-# Started by every billing stop budget notification, several times a day. The month's cost, net
-# of free-tier credits, is compared with the budget amount; at or past it, the project is
-# unlinked from its billing account. The usual path is this one switch step, so a month of
-# notifications stays inside the 5,000 always-free workflow steps.
+# Started by every billing stop budget notification, every 20 to 25 minutes, so at most about
+# 2,200 a month. The month's cost, net of free-tier credits, is compared with the budget amount;
+# at or past it, the project is unlinked from its billing account. Workflows counts that check
+# as one billed internal step, as its internal_step_count metric showed in a live run, although
+# the execution history lists nine entries for it, six of them the calls in the condition.
+# Keep the check in this one switch step: each step added to the no-action path costs about
+# 2,200 steps a month, so a third step would pass the 5,000 always-free steps.
 main:
   params: [event]
   steps:

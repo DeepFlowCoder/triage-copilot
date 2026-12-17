@@ -297,7 +297,7 @@ resource "google_monitoring_notification_channel" "email" {
 }
 
 # The billing stop: a budget on this project's cost after free-tier credits publishes its state
-# to Pub/Sub several times a day, and a workflow unlinks the project from its billing account
+# to Pub/Sub every 20 to 25 minutes, and a workflow unlinks the project from its billing account
 # once that cost reaches the budget. Nothing can charge the project after that, and Google may
 # delete some of its resources; bootstrap.sh and a deploy rebuild them.
 
