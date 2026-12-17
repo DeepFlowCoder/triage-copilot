@@ -12,6 +12,12 @@ locals {
     "cloudtrace.googleapis.com",
     "monitoring.googleapis.com",
     "billingbudgets.googleapis.com",
+    "cloudbilling.googleapis.com",
+    "pubsub.googleapis.com",
+    "eventarc.googleapis.com",
+    "eventarcpublishing.googleapis.com",
+    "workflows.googleapis.com",
+    "workflowexecutions.googleapis.com",
   ]
   # What the secret holds until the owner stores the real key; the app treats it as no key.
   unset_key = "unset"
@@ -28,11 +34,37 @@ resource "google_project_service" "api" {
   disable_on_destroy = false
 }
 
+# Artifact Registry stores 0.5 GB a month for free, about one image of the demo. The deploy
+# workflow deletes older images once a new one serves; these policies catch what it leaves,
+# such as an image pushed by a deploy that failed later. A serving revision keeps its own copy.
 resource "google_artifact_registry_repository" "app" {
-  repository_id = "triage-copilot"
-  location      = var.region
-  format        = "DOCKER"
-  depends_on    = [google_project_service.api]
+  repository_id          = "triage-copilot"
+  location               = var.region
+  format                 = "DOCKER"
+  cleanup_policy_dry_run = false
+
+  cleanup_policies {
+    id     = "delete-all"
+    action = "DELETE"
+    condition {
+      tag_state = "ANY"
+    }
+  }
+  # A keep policy wins over a delete policy.
+  cleanup_policies {
+    id     = "keep-newest"
+    action = "KEEP"
+    most_recent_versions {
+      keep_count = 1
+    }
+  }
+
+  # Scanning is billed per image whenever the Container Scanning API gets enabled.
+  vulnerability_scanning_config {
+    enablement_config = "DISABLED"
+  }
+
+  depends_on = [google_project_service.api]
 }
 
 resource "google_bigquery_dataset" "triage" {
@@ -118,8 +150,8 @@ resource "google_secret_manager_secret_iam_member" "runtime" {
   member    = "serviceAccount:${google_service_account.runtime.email}"
 }
 
-# The deployer pushes an image, rolls out a revision and reloads the cases table; it cannot
-# change infrastructure, which only bootstrap.sh applies.
+# The deployer pushes an image, rolls out a revision, deletes the older images and reloads the
+# cases table; it cannot change infrastructure, which only bootstrap.sh applies.
 resource "google_project_iam_member" "deployer" {
   for_each = toset(["roles/run.developer", "roles/bigquery.jobUser"])
   project  = var.project_id
@@ -130,7 +162,7 @@ resource "google_project_iam_member" "deployer" {
 resource "google_artifact_registry_repository_iam_member" "deployer" {
   repository = google_artifact_registry_repository.app.name
   location   = var.region
-  role       = "roles/artifactregistry.writer"
+  role       = "roles/artifactregistry.repoAdmin"
   member     = "serviceAccount:${google_service_account.deployer.email}"
 }
 
@@ -183,9 +215,12 @@ resource "google_cloud_run_v2_service" "app" {
     max_instance_request_concurrency = 20
     timeout                          = "120s"
 
+    # One instance, idle at zero, billed only while it handles requests: the always-free tier
+    # covers 50 hours a month of this instance size, and the Cloud Run spend cap that
+    # bootstrap.sh sets pauses the service before its list cost passes the free tier's value.
     scaling {
       min_instance_count = 0
-      max_instance_count = 2
+      max_instance_count = 1
     }
 
     containers {
@@ -198,6 +233,8 @@ resource "google_cloud_run_v2_service" "app" {
           cpu    = "1"
           memory = "2Gi"
         }
+        cpu_idle          = true
+        startup_cpu_boost = false
       }
       env {
         name  = "TRIAGE_BQ_PROJECT"
@@ -251,7 +288,7 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 }
 
 resource "google_monitoring_notification_channel" "email" {
-  display_name = "Triage Copilot budget"
+  display_name = "Triage Copilot billing stop"
   type         = "email"
   labels = {
     email_address = var.alert_email
@@ -259,37 +296,103 @@ resource "google_monitoring_notification_channel" "email" {
   depends_on = [google_project_service.api]
 }
 
-# A budget only notifies: it does not stop spending. The instance cap and the free Gemini key
-# are what bound the cost.
-resource "google_billing_budget" "demo" {
+# The billing stop: a budget on this project's cost after free-tier credits publishes its state
+# to Pub/Sub several times a day, and a workflow unlinks the project from its billing account
+# once that cost reaches the budget. Nothing can charge the project after that, and Google may
+# delete some of its resources; bootstrap.sh and a deploy rebuild them.
+
+resource "google_pubsub_topic" "billing" {
+  name       = "billing-stop"
+  depends_on = [google_project_service.api]
+}
+
+resource "google_billing_budget" "stop" {
   billing_account = var.billing_account_id
-  display_name    = "Triage Copilot demo"
+  display_name    = "Triage Copilot billing stop"
 
   budget_filter {
     projects = ["projects/${data.google_project.this.number}"]
+    # Free-tier usage arrives as cost plus an equal credit, and Cloud Run describes its free
+    # tier as a spending-based discount. Promotional credits such as a free trial's are left
+    # out: they pay for usage, so the stop acts on usage that a trial would otherwise hide.
+    credit_types_treatment = "INCLUDE_SPECIFIED_CREDITS"
+    credit_types           = ["FREE_TIER", "DISCOUNT"]
   }
 
+  # In the billing account's currency, which a budget may not override.
   amount {
     specified_amount {
-      currency_code = "USD"
-      units         = tostring(var.budget_usd)
+      units = tostring(floor(var.billing_stop_amount))
+      nanos = floor((var.billing_stop_amount - floor(var.billing_stop_amount)) * 1e9 + 0.5)
     }
   }
 
-  threshold_rules {
-    threshold_percent = 0.5
-  }
-  threshold_rules {
-    threshold_percent = 0.9
-  }
   threshold_rules {
     threshold_percent = 1.0
   }
 
   all_updates_rule {
+    pubsub_topic                     = google_pubsub_topic.billing.id
+    schema_version                   = "1.0"
     monitoring_notification_channels = [google_monitoring_notification_channel.email.id]
     disable_default_iam_recipients   = false
   }
 
   depends_on = [google_project_service.api]
+}
+
+resource "google_service_account" "billing_stop" {
+  account_id   = "triage-billing-stop"
+  display_name = "Triage Copilot billing stop (unlinks billing)"
+}
+
+# Project Billing Manager may unlink this project from its billing account and nothing else.
+resource "google_project_iam_member" "billing_stop" {
+  project = var.project_id
+  role    = "roles/billing.projectManager"
+  member  = "serviceAccount:${google_service_account.billing_stop.email}"
+}
+
+resource "google_workflows_workflow" "billing_stop" {
+  name                = "billing-stop"
+  region              = var.region
+  description         = "Unlinks billing from the project once the billing stop budget is reached."
+  service_account     = google_service_account.billing_stop.id
+  source_contents     = file("${path.module}/billing_stop.yaml")
+  deletion_protection = false
+  depends_on          = [google_project_service.api]
+}
+
+resource "google_service_account" "billing_trigger" {
+  account_id   = "triage-billing-trigger"
+  display_name = "Triage Copilot billing stop (starts the workflow)"
+}
+
+resource "google_project_iam_member" "billing_trigger" {
+  project = var.project_id
+  role    = "roles/workflows.invoker"
+  member  = "serviceAccount:${google_service_account.billing_trigger.email}"
+}
+
+resource "google_eventarc_trigger" "billing_stop" {
+  name            = "billing-stop"
+  location        = var.region
+  service_account = google_service_account.billing_trigger.email
+
+  matching_criteria {
+    attribute = "type"
+    value     = "google.cloud.pubsub.topic.v1.messagePublished"
+  }
+
+  transport {
+    pubsub {
+      topic = google_pubsub_topic.billing.id
+    }
+  }
+
+  destination {
+    workflow = google_workflows_workflow.billing_stop.id
+  }
+
+  depends_on = [google_project_iam_member.billing_trigger]
 }
