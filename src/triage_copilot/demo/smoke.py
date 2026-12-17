@@ -30,9 +30,9 @@ def run(base: str, timeout: float = 30.0) -> list[str]:
             return None
         return body
 
-    health = check("/healthz")
+    health = check("/api/health")
     if health is not None and json.loads(health).get("status") != "ok":
-        problems.append("/healthz: status is not ok")
+        problems.append("/api/health: status is not ok")
     listing = check("/api/examples")
     if listing is not None and len(json.loads(listing)) < MIN_EXAMPLES:
         problems.append(f"/api/examples: fewer than {MIN_EXAMPLES} examples")
