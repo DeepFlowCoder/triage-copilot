@@ -81,7 +81,7 @@ enable_services() {
   done
 }
 enable_services serviceusage.googleapis.com cloudresourcemanager.googleapis.com \
-  iam.googleapis.com cloudbilling.googleapis.com
+  iam.googleapis.com cloudbilling.googleapis.com secretmanager.googleapis.com
 
 if ! gcloud storage buckets describe "gs://${BUCKET}" --project "$GCP_PROJECT" >/dev/null 2>&1; then
   gcloud storage buckets create "gs://${BUCKET}" --project "$GCP_PROJECT" \
