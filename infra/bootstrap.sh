@@ -93,7 +93,9 @@ fi
 # release zip is fetched into ~/.local/share/triage-terraform and checked against HashiCorp's
 # SHA256SUMS before use. The pinned version satisfies required_version in versions.tf.
 TERRAFORM_VERSION=1.9.8
-if ! command -v terraform >/dev/null 2>&1; then
+# Cloud Shell's command-not-found hook can print its apt hint and still exit 0, so "terraform
+# exists" means that it reports its version, not that the name resolves.
+if ! terraform version 2>/dev/null | grep -q '^Terraform v'; then
   TF_DIR="${HOME}/.local/share/triage-terraform/${TERRAFORM_VERSION}"
   if [ ! -x "${TF_DIR}/terraform" ]; then
     case "$(uname -m)" in
@@ -129,6 +131,11 @@ terraform init -input=false -reconfigure \
 terraform apply \
   -var "project_id=${GCP_PROJECT}" -var "region=${REGION}" -var "github_repo=${GITHUB_REPO}" \
   -var "billing_account_id=${BILLING_ACCOUNT}" -var "alert_email=${ALERT_EMAIL}"
+PLACEHOLDER_VERSION="$(terraform output -raw gemini_placeholder_version 2>/dev/null || true)"
+if [ -z "$PLACEHOLDER_VERSION" ]; then
+  echo "Terraform did not apply: its state has no Gemini key placeholder. Run again." >&2
+  exit 1
+fi
 
 # Cloud Run's spend cap pauses the service until the next month once its cost at list price,
 # before free-tier credits, reaches the cap; the free tier is worth more than the default cap.
@@ -175,12 +182,15 @@ read -r -p "Store a Gemini API key now (from a project without billing)? [y/N] "
 if [ "${answer}" = "y" ]; then
   read -r -s -p "Gemini API key (hidden): " key
   echo
+  if ! gcloud secrets describe gemini-api-key --project "$GCP_PROJECT" >/dev/null 2>&1; then
+    gcloud secrets create gemini-api-key --project "$GCP_PROJECT" --replication-policy=automatic
+  fi
   NEW_VERSION="$(printf '%s' "$key" | gcloud secrets versions add gemini-api-key \
     --project "$GCP_PROJECT" --data-file=- --format='value(name)')"
   unset key
   # Secret Manager stores six active versions for free. Older keys are destroyed; the
   # placeholder stays, since Terraform would add it again as the latest version.
-  KEEP=("${NEW_VERSION##*/}" "$(terraform output -raw gemini_placeholder_version)")
+  KEEP=("${NEW_VERSION##*/}" "$PLACEHOLDER_VERSION")
   for version in $(gcloud secrets versions list gemini-api-key --project "$GCP_PROJECT" \
     --filter='state!=DESTROYED' --format='value(name)'); do
     version="${version##*/}"

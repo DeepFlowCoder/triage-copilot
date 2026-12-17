@@ -21,6 +21,11 @@ RATE_LIMIT = (
     "Quota exceeded for quota metric 'Mutate requests' ... RESOURCE_EXHAUSTED"
 )
 
+# Answers `terraform version` like the real one, then fails at init.
+TERRAFORM = (
+    '#!/usr/bin/env bash\n[ "$1" = version ] && echo "Terraform v1.9.8" && exit 0\nexit 42\n'
+)
+
 # `billing accounts describe` answers USD; `services list` prints $ENABLED; `services enable X`
 # fails with $FAIL_<n> times (counted in a file per service) before succeeding. Every call is
 # logged. The script stops at `terraform init`, after the step under test.
@@ -44,7 +49,7 @@ def run(tmp_path, enabled="", failures=0, error=RATE_LIMIT):
     bindir.mkdir()
     for name, body in {
         "gcloud": GCLOUD,
-        "terraform": "#!/usr/bin/env bash\nexit 42\n",
+        "terraform": TERRAFORM,
         "sleep": '#!/usr/bin/env bash\necho "$1" >> "$STUB_DIR/sleeps"\n',
     }.items():
         (bindir / name).write_text(body)

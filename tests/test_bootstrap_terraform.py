@@ -50,7 +50,10 @@ def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False):
         "sleep": "#!/usr/bin/env bash\n",
     }
     if with_terraform:
-        scripts["terraform"] = '#!/usr/bin/env bash\necho system >> "$STUB_DIR/tf"\nexit 42\n'
+        scripts["terraform"] = (
+            '#!/usr/bin/env bash\n[ "$1" = version ] && echo "Terraform v1.9.8" && exit 0\n'
+            'echo system >> "$STUB_DIR/tf"\nexit 42\n'
+        )
     for name, body in scripts.items():
         (bindir / name).write_text(body)
         (bindir / name).chmod(0o755)
@@ -109,3 +112,85 @@ def test_rerun_with_existing_state_bucket_does_not_create_it(tmp_path):
     calls = (tmp_path / "calls").read_text()
     assert "storage buckets describe" in calls
     assert "storage buckets create" not in calls
+
+
+# Source: the captain's Cloud Shell run printed the terraform not-found hint twice (init and
+# apply), went on to the Gemini key prompt, and failed on a secret that was never created.
+HOOK_TERRAFORM = "#!/usr/bin/env bash\necho \"Command 'terraform' not found\" >&2\nexit 0\n"
+
+
+def run_key_step(tmp_path, terraform, secret_exists, offline=False):
+    bindir = tmp_path / "bin"
+    bindir.mkdir()
+    gcloud = f"""#!/usr/bin/env bash
+echo "$*" >> "{tmp_path}/calls"
+case "$1 $2" in
+  "billing accounts") echo USD ;;
+  "services list") printf '%s\\n' serviceusage.googleapis.com cloudresourcemanager.googleapis.com \\
+    iam.googleapis.com cloudbilling.googleapis.com ;;
+  "billing budgets") echo "Triage Copilot Cloud Run spend cap" ;;
+  "secrets describe") [ "{int(secret_exists)}" = 1 ] ;;
+  "secrets versions") [ "$3" = add ] && echo projects/1/secrets/gemini-api-key/versions/2 ;;
+esac
+"""
+    stubs = {
+        "gcloud": gcloud,
+        "terraform": terraform,
+        "uname": "#!/usr/bin/env bash\necho x86_64\n",
+    }
+    if offline:
+        stubs["curl"] = "#!/usr/bin/env bash\nexit 22\n"
+    for name, body in stubs.items():
+        (bindir / name).write_text(body)
+        (bindir / name).chmod(0o755)
+    env = {
+        **os.environ,
+        "PATH": f"{bindir}:/usr/bin:/bin:/sbin",
+        "HOME": str(tmp_path / "home"),
+        "GCP_PROJECT": "triage-copilot-demo",
+        "BILLING_ACCOUNT": "013353-E4B0CB-77C3EF",
+        "ALERT_EMAIL": "me@example.com",
+        "GITHUB_REPO": "owner/repo",
+    }
+    return subprocess.run(
+        ["bash", str(SCRIPT)],
+        env=env,
+        input="y\nnot-a-real-key\n",
+        capture_output=True,
+        text=True,
+        cwd=tmp_path,
+    )
+
+
+WORKING_TERRAFORM = """#!/usr/bin/env bash
+case "$1" in
+  version) echo "Terraform v1.9.8" ;;
+  output) echo placeholder-1 ;;
+esac
+"""
+
+
+def test_a_terraform_that_only_prints_the_hint_is_not_used(tmp_path):
+    result = run_key_step(tmp_path, HOOK_TERRAFORM, secret_exists=True, offline=True)
+    assert result.returncode != 0
+    assert "Fetching Terraform" in result.stdout
+
+
+def test_stops_when_apply_left_no_state(tmp_path):
+    silent = WORKING_TERRAFORM.replace("output) echo placeholder-1", "output) exit 1")
+    result = run_key_step(tmp_path, silent, secret_exists=True)
+    assert result.returncode == 1
+    assert "did not apply" in result.stderr
+    assert "versions add" not in (tmp_path / "calls").read_text()
+
+
+def test_creates_the_secret_before_adding_a_version_when_missing(tmp_path):
+    result = run_key_step(tmp_path, WORKING_TERRAFORM, secret_exists=False)
+    assert result.returncode == 0, result.stderr
+    calls = (tmp_path / "calls").read_text()
+    assert calls.index("secrets create gemini-api-key") < calls.index("secrets versions add")
+
+
+def test_does_not_recreate_an_existing_secret(tmp_path):
+    run_key_step(tmp_path, WORKING_TERRAFORM, secret_exists=True)
+    assert "secrets create" not in (tmp_path / "calls").read_text()
