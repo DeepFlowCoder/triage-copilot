@@ -14,12 +14,12 @@ variable "github_repo" {
 }
 
 variable "billing_account_id" {
-  description = "Billing account of the project, for the US$10 budget alert."
+  description = "Billing account of the project, for the billing stop budget."
   type        = string
 }
 
 variable "alert_email" {
-  description = "Where the budget alert is sent."
+  description = "Where the billing stop's email is sent when it acts."
   type        = string
 }
 
@@ -34,7 +34,12 @@ variable "dataset_id" {
   default = "triage"
 }
 
-variable "budget_usd" {
-  type    = number
-  default = 10
+variable "billing_stop_amount" {
+  description = "Net cost this month, in the billing account's currency, at which billing is unlinked from the project. One cent is the smallest amount an invoice shows."
+  type        = number
+  default     = 0.01
+  validation {
+    condition     = var.billing_stop_amount > 0
+    error_message = "The billing stop needs an amount above zero."
+  }
 }

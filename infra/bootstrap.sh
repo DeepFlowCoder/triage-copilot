@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
 # One-time setup of the demo on an existing Google Cloud project, run by its owner.
-# Safe to run again: it applies the same Terraform and adds a new Gemini key version only if asked.
+# Safe to run again: it applies the same Terraform, keeps an existing Cloud Run spend cap and
+# adds a new Gemini key version only if asked.
 #
 #   GCP_PROJECT=my-project BILLING_ACCOUNT=ABCDEF-123456-ABCDEF ALERT_EMAIL=me@example.com \
 #     ./infra/bootstrap.sh
+#
+# The demo is meant to stay inside Google Cloud's always-free tier, and two stops back that up:
+# a Cloud Run spend cap of CLOUD_RUN_CAP (default 0.50, in US dollars) a month at list price,
+# which pauses the service, and the Terraform billing stop, which unlinks billing from the
+# project once its cost after free-tier credits reaches one cent. A billing account in another
+# currency must set CLOUD_RUN_CAP in that currency.
 #
 # Runs in Google Cloud Shell, which has gcloud, terraform and your sign-in: clone the repository
 # there and run this script from its checkout. On another computer sign in first with
@@ -14,9 +21,32 @@ set -euo pipefail
 
 : "${GCP_PROJECT:?set GCP_PROJECT to the project id}"
 : "${BILLING_ACCOUNT:?set BILLING_ACCOUNT to the billing account id}"
-: "${ALERT_EMAIL:?set ALERT_EMAIL to the address for the US\$10 budget alert}"
+: "${ALERT_EMAIL:?set ALERT_EMAIL to the address the billing stop writes to}"
 REGION="${REGION:-us-central1}"
 cd "$(dirname "$0")"
+
+# The state bucket lives in REGION, and Cloud Storage's always-free tier covers only these.
+case "$REGION" in
+  us-central1 | us-east1 | us-west1) ;;
+  *)
+    echo "REGION must be us-central1, us-east1 or us-west1 to stay in the free tier." >&2
+    exit 1
+    ;;
+esac
+
+CURRENCY="$(gcloud billing accounts describe "$BILLING_ACCOUNT" --format='value(currencyCode)')"
+if [ -z "${CLOUD_RUN_CAP:-}" ]; then
+  if [ "$CURRENCY" != "USD" ]; then
+    echo "The billing account is billed in ${CURRENCY:-a currency gcloud did not report}." >&2
+    echo "Set CLOUD_RUN_CAP to about 0.50 US dollars in that currency and run again." >&2
+    exit 1
+  fi
+  CLOUD_RUN_CAP=0.50
+fi
+if ! [[ "$CLOUD_RUN_CAP" =~ ^[0-9]+(\.[0-9]{1,2})?$ ]]; then
+  echo "CLOUD_RUN_CAP must be an amount such as 0.50." >&2
+  exit 1
+fi
 
 if [ -z "${GITHUB_REPO:-}" ]; then
   GITHUB_REPO="$(git remote get-url origin | sed -E 's#(git@github.com:|https://github.com/)##; s#\.git$##')"
@@ -36,16 +66,71 @@ fi
 
 terraform init -input=false -reconfigure \
   -backend-config="bucket=${BUCKET}" -backend-config="prefix=triage-copilot"
+# On a new project, Eventarc grants its own service agent a role on first use; if the apply
+# stops at the billing stop trigger with a permission error, run this script again.
 terraform apply \
   -var "project_id=${GCP_PROJECT}" -var "region=${REGION}" -var "github_repo=${GITHUB_REPO}" \
   -var "billing_account_id=${BILLING_ACCOUNT}" -var "alert_email=${ALERT_EMAIL}"
+
+# Cloud Run's spend cap pauses the service until the next month once its cost at list price,
+# before free-tier credits, reaches the cap; the free tier is worth more than the default cap.
+# The Terraform Google provider cannot set a spend cap, so the Budget API is called directly.
+CAP_NAME="Triage Copilot Cloud Run spend cap"
+BUDGETS="$(gcloud billing budgets list --billing-account "$BILLING_ACCOUNT" \
+  --billing-project "$GCP_PROJECT" --format='value(displayName)')"
+if grep -Fxq "$CAP_NAME" <<<"$BUDGETS"; then
+  echo "The Cloud Run spend cap exists; change its amount in the console's Budgets & alerts."
+else
+  read -r CAP_UNITS CAP_NANOS < <(awk -v a="$CLOUD_RUN_CAP" \
+    'BEGIN { u = int(a); printf "%d %d\n", u, int((a - u) * 1e9 + 0.5) }')
+  body="$(mktemp)"
+  cat >"$body" <<JSON
+{
+  "displayName": "${CAP_NAME}",
+  "budgetFilter": {
+    "projects": ["projects/${GCP_PROJECT}"],
+    "services": ["services/152E-C115-5142"],
+    "creditTypesTreatment": "EXCLUDE_ALL_CREDITS",
+    "calendarPeriod": "MONTH"
+  },
+  "amount": {"specifiedAmount": {"units": "${CAP_UNITS}", "nanos": ${CAP_NANOS}}},
+  "thresholdRules": [
+    {"thresholdPercent": 0.5}, {"thresholdPercent": 0.8}, {"thresholdPercent": 1.0}
+  ],
+  "notificationsRule": {"enableProjectLevelRecipients": true},
+  "spendCap": {"inputState": "CONFIGURED"}
+}
+JSON
+  # The access token goes in through standard input, so it never shows in the process list.
+  printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" |
+    curl -sS --fail-with-body -X POST -H @- \
+      -H "x-goog-user-project: ${GCP_PROJECT}" \
+      -H "Content-Type: application/json; charset=utf-8" \
+      --data-binary @"$body" \
+      "https://billingbudgets.googleapis.com/v1/billingAccounts/${BILLING_ACCOUNT}/budgets" \
+      >/dev/null
+  rm -f "$body"
+  echo "Set a Cloud Run spend cap of ${CLOUD_RUN_CAP} ${CURRENCY} a month."
+fi
 
 read -r -p "Store a Gemini API key now (from a project without billing)? [y/N] " answer
 if [ "${answer}" = "y" ]; then
   read -r -s -p "Gemini API key (hidden): " key
   echo
-  printf '%s' "$key" | gcloud secrets versions add gemini-api-key --project "$GCP_PROJECT" --data-file=-
+  NEW_VERSION="$(printf '%s' "$key" | gcloud secrets versions add gemini-api-key \
+    --project "$GCP_PROJECT" --data-file=- --format='value(name)')"
   unset key
+  # Secret Manager stores six active versions for free. Older keys are destroyed; the
+  # placeholder stays, since Terraform would add it again as the latest version.
+  KEEP=("${NEW_VERSION##*/}" "$(terraform output -raw gemini_placeholder_version)")
+  for version in $(gcloud secrets versions list gemini-api-key --project "$GCP_PROJECT" \
+    --filter='state!=DESTROYED' --format='value(name)'); do
+    version="${version##*/}"
+    if [ "$version" != "${KEEP[0]}" ] && [ "$version" != "${KEEP[1]}" ]; then
+      gcloud secrets versions destroy "$version" --secret gemini-api-key \
+        --project "$GCP_PROJECT" --quiet
+    fi
+  done
 fi
 
 PROVIDER="$(terraform output -raw workload_identity_provider)"

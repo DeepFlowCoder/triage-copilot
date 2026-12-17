@@ -9,7 +9,6 @@ requires-python = ">=3.12"
 dependencies = [
     "google-adk>=1.4.2",
     "litellm>=1.113.5",
-    "mlflow>=3.18.1",
     "mcp>=2.3.0",
     "numpy>=2.5.5",
     "pyyaml>=6.0.5",
@@ -25,6 +24,8 @@ dependencies = [
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.8"]
+# Training-only tracking; kept out of the container image, whose size the free tier bounds.
+train = ["mlflow>=3.18.1"]
 report = [
     "matplotlib>=3.11.2",
 ]
@@ -37,6 +38,9 @@ triage-agent = "triage_copilot.agent.cli:main"
 triage-mcp = "triage_copilot.agent.mcp_server:main"
 triage-demo = "triage_copilot.demo.cli:main"
 triage-case = "triage_copilot.case.cli:main"
+
+[tool.uv]
+default-groups = ["dev", "train"]
 
 [build-system]
 requires = ["hatchling"]

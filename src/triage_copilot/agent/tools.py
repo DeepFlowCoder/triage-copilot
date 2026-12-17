@@ -56,12 +56,19 @@ def _view(hit) -> dict:
 
 
 def make_tools(
-    index: Index, embed: QueryEmbedder, runner: Runner, model: Model, classify=None
+    index: Index,
+    embed: QueryEmbedder,
+    runner: Runner,
+    model: Model,
+    classify=None,
+    max_case_searches: int | None = None,
 ) -> list:
     """Tool functions closed over one index and one classifier; ADK reads their docstrings.
 
     `classify(complaint) -> dict` replaces the LLM classifier, so the demo can answer with the
     cascade; the tool's name and docstring stay the same, which keeps recorded requests valid.
+    `max_case_searches` bounds the case searches of one complaint, since each one is a billed
+    query when cases live in BigQuery; past it the model gets an error instead of results.
     """
 
     def search(kind: str, query: str, k: int, tool_context: ToolContext) -> dict:
@@ -98,6 +105,13 @@ def make_tools(
         Args:
             query: a short description of the problem, in English or Spanish.
         """
+        done = tool_context.state.get("case_searches", 0)
+        if max_case_searches is not None and done >= max_case_searches:
+            return {
+                "error": f"only {max_case_searches} case searches are allowed per complaint; "
+                "answer with the cases already found"
+            }
+        tool_context.state["case_searches"] = done + 1
         return search(C.CASE, query, 4, tool_context)
 
     def lookup_regulation(query: str, tool_context: ToolContext) -> dict:

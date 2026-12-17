@@ -64,6 +64,13 @@ jobs:
           enable-cache: true
       - run: uv sync --locked
       - run: docker build -t triage-copilot .
+      # Artifact Registry keeps the image gzip-compressed and stores 0.5 GB a month for free;
+      # deploys keep one image, and the margin covers the minutes two exist during a deploy.
+      - name: Check the compressed image size
+        run: |
+          bytes=$(docker save triage-copilot | gzip | wc -c)
+          echo "compressed image: $((bytes / 1048576)) MiB, limit 450 MiB"
+          test "$bytes" -le $((450 * 1048576))
       # Traces go nowhere here: Cloud Trace needs credentials this job does not have.
       - run: docker run -d --name demo -p 8080:8080 -e TRIAGE_TRACE=none triage-copilot
       - name: Wait for the app, then smoke-test it

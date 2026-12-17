@@ -55,3 +55,15 @@ jobs:
 
       - name: Test the public URL
         run: uv run triage-demo smoke "${{ steps.deploy.outputs.url }}" --timeout 120
+
+      # Artifact Registry stores 0.5 GB a month for free, about one image. The serving revision
+      # keeps its own copy of its image, so the older ones go once the new one passes its test.
+      - name: Delete older images
+        run: |
+          repo="${REGION}-docker.pkg.dev/${PROJECT}/triage-copilot/app"
+          keep="$(gcloud artifacts docker images describe "$IMAGE" --format='value(image_summary.digest)')"
+          for digest in $(gcloud artifacts docker images list "$repo" --format='value(version)'); do
+            if [ "$digest" != "$keep" ]; then
+              gcloud artifacts docker images delete "${repo}@${digest}" --delete-tags --quiet
+            fi
+          done

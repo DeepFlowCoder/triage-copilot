@@ -1,7 +1,7 @@
 """Live-mode quotas: a few requests a day per visitor and a daily total, kept outside the process.
 
-Cloud Run may run two instances and restarts them at will, so an in-memory count would reset and
-split. The deployed app keeps one row per allowed request in BigQuery and counts those rows.
+Cloud Run stops and starts the demo's instance at will, so an in-memory count would reset. The
+deployed app keeps one row per allowed request in BigQuery and counts those rows.
 """
 
 from __future__ import annotations
@@ -17,6 +17,8 @@ MSG_TOTAL = "La demo alcanzó hoy su límite de {} solicitudes en vivo."
 MSG_BROKEN = "No pude verificar el límite de uso; el modo en vivo está en pausa."
 PER_VISITOR_PER_DAY = 10
 TOTAL_PER_DAY = 200
+# BigQuery bills every query at least 10 MB; a usage job reads one day's rows, far less.
+USAGE_MAX_BYTES = 16 * 2**20
 
 
 class UsageStore(Protocol):
@@ -43,40 +45,47 @@ class MemoryUsage:
 
 
 class BigQueryUsage:
-    """One row per allowed request in the `live_usage` table (day, visitor, requested_at)."""
+    """One row per allowed request in the `live_usage` table (day, visitor, requested_at).
+
+    Rows are added with an INSERT query, which counts against BigQuery's free query tier; a
+    streaming insert (`insert_rows_json`) has no free tier and is billed from its first row.
+    """
 
     def __init__(self, client, table: str):
         self.client, self.table = client, table
 
+    def _run(self, sql: str, *params):
+        from google.cloud import bigquery
+
+        return self.client.query(
+            sql,
+            job_config=bigquery.QueryJobConfig(
+                query_parameters=list(params), maximum_bytes_billed=USAGE_MAX_BYTES
+            ),
+        ).result()
+
     def counts(self, visitor: str, day: dt.date) -> tuple[int, int]:
         from google.cloud import bigquery
 
-        job = self.client.query(
+        rows = self._run(
             f"SELECT COUNTIF(visitor = @visitor) AS mine, COUNT(*) AS total "
             f"FROM `{self.table}` WHERE day = @day",
-            job_config=bigquery.QueryJobConfig(
-                query_parameters=[
-                    bigquery.ScalarQueryParameter("visitor", "STRING", visitor),
-                    bigquery.ScalarQueryParameter("day", "DATE", day),
-                ]
-            ),
+            bigquery.ScalarQueryParameter("visitor", "STRING", visitor),
+            bigquery.ScalarQueryParameter("day", "DATE", day),
         )
-        row = next(iter(job.result()))
+        row = next(iter(rows))
         return int(row["mine"]), int(row["total"])
 
     def add(self, visitor: str, day: dt.date) -> None:
-        errors = self.client.insert_rows_json(
-            self.table,
-            [
-                {
-                    "day": day.isoformat(),
-                    "visitor": visitor,
-                    "requested_at": dt.datetime.now(dt.UTC).isoformat(),
-                }
-            ],
+        from google.cloud import bigquery
+
+        self._run(
+            f"INSERT INTO `{self.table}` (day, visitor, requested_at) "
+            "VALUES (@day, @visitor, @requested_at)",
+            bigquery.ScalarQueryParameter("day", "DATE", day),
+            bigquery.ScalarQueryParameter("visitor", "STRING", visitor),
+            bigquery.ScalarQueryParameter("requested_at", "TIMESTAMP", dt.datetime.now(dt.UTC)),
         )
-        if errors:
-            raise RuntimeError(f"could not record the live request: {errors}")
 
 
 def visitor_id(ip: str, salt: str) -> str:

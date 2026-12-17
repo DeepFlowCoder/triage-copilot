@@ -59,6 +59,7 @@ Each one has a page with the context, the choice and what it gives up.
 4. [Choose the cascade threshold on validation, never on test](docs/decisions/0004-cascade-threshold-on-validation.md)
 5. [A drafting agent whose every claim cites a source, checked by a judge from another provider](docs/decisions/0005-cited-agent-and-independent-judge.md)
 6. [A public demo with hard usage limits](docs/decisions/0006-public-demo-with-hard-limits.md)
+7. [Keep the public demo inside the always-free tier, with two stops](docs/decisions/0007-free-tier-with-two-stops.md)
 
 ## Results, cost and ROI
 
@@ -372,9 +373,10 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   table has fewer rows than BigQuery's vector-index minimum, so the search is exact, not approximate.
   `make data` loads no cloud table; only the embeddings and cases above go to BigQuery.
 - **Live mode** uses a free Gemini key from a project without billing: 10 requests a day per
-  visitor and 200 a day in total, counted in the BigQuery table `live_usage` so restarts and the
-  second instance share one count. A visitor is a salted hash of the client address; Terraform generates the salt once so every
-  instance and restart hashes an address the same way. A limit already reached is remembered in
+  visitor and 200 a day in total, counted in the BigQuery table `live_usage` so restarts share
+  one count. A visitor is a salted hash of the client address; Terraform generates the salt once so every
+  instance and restart hashes an address the same way. A live request runs at most four case
+  searches. A limit already reached is remembered in
   the process, so refused requests cost no BigQuery query. Past a
   limit, without a key, or on a model error the page shows only the local cascade's answer for
   the pasted text. Text that looks like a card number, email, phone or SSN is never sent to a
@@ -384,13 +386,12 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   exported to Cloud Trace. Only the app's own spans are exported: google-adk's spans carry the
   complaint, prompt and draft, so they are kept out. Embedding calls record tokens and a cost of 0, because
   `config/prices.yaml` has no embedding price.
-- **Infrastructure** is in `infra/` (Terraform): Cloud Run (0 to 2 instances, public), BigQuery,
+- **Infrastructure** is in `infra/` (Terraform): Cloud Run (0 to 1 instance, public), BigQuery,
   Secret Manager, Artifact Registry, Workload Identity Federation limited to this repository's
-  `main` branch, and a US$10 budget alert. A budget alert only emails; the instance cap and the
-  free key bound the cost.
+  `main` branch, and the billing stop described below.
 - **Deploy.** `.github/workflows/deploy.yml` runs on `main`: tests, image build and push, case
-  upload, Cloud Run rollout, then `triage-demo smoke` on the public URL. It is skipped until the
-  four repository variables printed by the bootstrap exist.
+  upload, Cloud Run rollout, `triage-demo smoke` on the public URL, then removal of the older
+  images. It is skipped until the four repository variables printed by the bootstrap exist.
 
 One-time setup, run by the project owner on the existing Google Cloud project. Open Google Cloud
 Shell (it has `gcloud`, `terraform` and your sign-in), clone this repository there and run:
@@ -400,10 +401,49 @@ GCP_PROJECT=<project id> BILLING_ACCOUNT=<billing account id> ALERT_EMAIL=<addre
 ```
 
 It creates the Terraform state bucket, applies `infra/` (Terraform shows its plan and waits for
-you to type yes), asks for the Gemini key (read hidden, stored in Secret Manager, never on a
-command line) and sets the four repository variables when `gh` is signed in, or prints them. On
-another computer, run `gcloud auth login` and `gcloud auth application-default login` first.
-The Terraform budget is a second US$10 alert if you already made one by hand for the project.
+you to type yes), sets the Cloud Run spend cap, asks for the Gemini key (read hidden, stored in
+Secret Manager, never on a command line) and sets the four repository variables when `gh` is
+signed in, or prints them. A billing account billed in another currency than US dollars needs
+`CLOUD_RUN_CAP` set in that currency. On another computer, run `gcloud auth login` and
+`gcloud auth application-default login` first.
+
+### Cost: the always-free tier and two stops
+
+The demo is sized to fit Google Cloud's [always-free tier](https://docs.cloud.google.com/free/docs/free-cloud-features) (the
+limits below were read on 2026-12-17). Those limits are monthly and shared by every project on
+the same billing account, so other free-tier use on that account leaves less for the demo.
+
+| Service | Always-free limit a month | What keeps the demo inside it |
+|---|---|---|
+| Cloud Run | 180,000 vCPU-seconds, 360,000 GB-seconds, 2 million requests, 1 GB outbound from North America | One instance of 1 vCPU and 2 GiB, scaled to zero and billed only while it handles requests: 50 hours of busy time are free. The Cloud Run spend cap pauses the service once its list cost, before free-tier credits, reaches US$0.50 (about 4.8 busy hours, or 1.25 million requests), below the value of each free allowance. A first visit downloads about 0.44 MB, so about 2,300 first visits fit in the free 1 GB. |
+| BigQuery | 1 TiB of queries, 10 GiB of storage | At most 200 live requests a day, each with one count and one INSERT (at most 16 MiB billed each) and at most four case searches (at most 24 MiB each): under 800 GiB in a month at the daily limit. Rows are added with INSERT queries, not streaming inserts, which have no free tier. Loads are free; the tables hold about 22 MB. |
+| Artifact Registry | 0.5 GB of storage | One image of at most 450 MiB compressed, which CI checks. Deploys delete the older images and a cleanup policy keeps only the newest. Vulnerability scanning, billed per image, is off. |
+| Secret Manager | 6 active secret versions, 10,000 access operations | Two versions (the placeholder and the key); the bootstrap destroys older keys. An instance reads the key once when it starts. |
+| Cloud Trace | 2.5 million spans ([pricing](https://cloud.google.com/products/observability/pricing)) | Spans only for live requests: about 12 each (the recorded agent runs average 5.8 model calls), so about 75,000 a month at the daily limit. |
+| Cloud Logging | 50 GiB per project ([pricing](https://cloud.google.com/products/observability/pricing)) | A request log entry and an access log line per request, about 2 KB; the spend cap pauses Cloud Run long before 50 GiB. |
+| Pub/Sub, Eventarc, Workflows | 10 GiB of messages; Pub/Sub events free ([pricing](https://cloud.google.com/eventarc/pricing)); 5,000 internal steps | The billing stop: a budget message of about 1 KB several times a day, each running one workflow step. |
+| Cloud Storage | 5 GB-months in us-central1, us-east1 or us-west1 | The Terraform state, a few kilobytes; the bootstrap refuses other regions. |
+| Gemini API | Free tier of a key from a project without billing | The bootstrap asks for such a key; its project has no billing to charge. A key from a project with billing is billed from the first request, and the billing stop would then turn the demo off. |
+
+Two stops act if usage still goes past the free tier:
+
+- **Cloud Run spend cap.** `bootstrap.sh` sets a Google Cloud
+  [spend cap](https://docs.cloud.google.com/billing/docs/how-to/budgets-spend-caps) on Cloud Run
+  for this project. When the service's estimated list cost for the month reaches the cap,
+  Google pauses new requests until the first of the next month; nothing is deleted. Set
+  `CLOUD_RUN_CAP` to change it: a cap below US$0.80 stays under every Cloud Run free allowance.
+- **Billing stop.** A budget on the project's cost after free-tier credits sends its state to
+  Pub/Sub several times a day, and the `billing-stop` workflow unlinks the project from its
+  billing account once that cost reaches one cent (`billing_stop_amount`), as in Google's
+  [guide](https://docs.cloud.google.com/billing/docs/how-to/disable-billing-with-notifications).
+  Free-trial credits are not subtracted, so the stop also acts on usage a trial would pay for.
+  With billing unlinked nothing in the project can be charged, everything in it stops, and
+  Google may delete some resources. To bring the demo back, link the billing account again in
+  the console, run `bootstrap.sh` and push to `main`.
+
+Neither stop is instant: Google says spend caps act on estimates faster than the billing
+reports but not immediately, and the cost a budget reports can lag by a day. A deliberate flood
+of requests could therefore leave a small charge before the stops catch up.
 
 License: MIT.
 
