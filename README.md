@@ -137,8 +137,8 @@ What the numbers say:
 
 ## Try it
 
-- Public demo: not deployed yet. After the owner runs the one-time cloud setup below and the
-  deploy workflow succeeds, its address goes here.
+- Public demo: <https://triage-copilot-vakaxedora-uc.a.run.app>. It scales to zero, so the first
+  visit after a quiet period waits while an instance starts.
 - Locally, with no key: `uv run triage-demo serve`, then open http://localhost:8080.
 - A 3-minute walkthrough script is in [`docs/video-script.md`](docs/video-script.md).
 - Without the public demo: [`docs/mcp/README.md`](docs/mcp/README.md) connects the tools to
