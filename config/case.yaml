@@ -1,0 +1,16 @@
+# Assumptions behind the ROI table in README.md. These are NOT measurements: the public CFPB
+# data says nothing about how long a person takes to triage a complaint. Change them, run
+# `uv run triage-case render`, and the README table follows. The demo's ROI tab takes the same
+# inputs interactively.
+complaints_per_month: 5000
+hourly_cost_usd: 20.0
+scenarios:
+  - name: Cautious
+    minutes_per_manual_triage: 3.0
+    minutes_per_review: 2.0   # half the suggestions are wrong, so the person often rewrites
+  - name: Base
+    minutes_per_manual_triage: 4.0
+    minutes_per_review: 1.5
+  - name: Optimistic
+    minutes_per_manual_triage: 5.0
+    minutes_per_review: 1.0
