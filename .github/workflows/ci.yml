@@ -22,6 +22,24 @@ jobs:
         run: uv run triage-cascade report --check
       - name: Replay the drafting agent and judge without keys
         run: uv run triage-agent run --offline --check
+      - name: Check that the README case numbers match results/
+        run: uv run triage-case render --check
+      - name: Check relative links and anchors in the Markdown
+        run: uv run triage-case links
+
+  links:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # External links only; relative links and anchors are checked offline in the check job.
+      # 403 and 429 are bot walls and rate limits, not dead pages.
+      - uses: lycheeverse/lychee-action@v2
+        with:
+          args: >-
+            --no-progress --scheme https --max-retries 3 --accept "200..=299,403,429"
+            --exclude "localhost" --exclude "^https://.*\.run\.app"
+            README.md docs/**/*.md
+          fail: true
 
   infra:
     runs-on: ubuntu-latest

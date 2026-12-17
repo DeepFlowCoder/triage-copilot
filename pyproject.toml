@@ -36,6 +36,7 @@ triage-cascade = "triage_copilot.cascade.cli:main"
 triage-agent = "triage_copilot.agent.cli:main"
 triage-mcp = "triage_copilot.agent.mcp_server:main"
 triage-demo = "triage_copilot.demo.cli:main"
+triage-case = "triage_copilot.case.cli:main"
 
 [build-system]
 requires = ["hatchling"]
