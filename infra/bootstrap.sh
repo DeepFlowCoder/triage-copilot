@@ -55,8 +55,33 @@ BUCKET="${GCP_PROJECT}-triage-tfstate"
 
 echo "Project ${GCP_PROJECT}, region ${REGION}, repository ${GITHUB_REPO}"
 
-gcloud services enable serviceusage.googleapis.com cloudresourcemanager.googleapis.com \
-  iam.googleapis.com cloudbilling.googleapis.com --project "$GCP_PROJECT"
+# Service Usage allows 120 mutate requests a minute per project, and one enable call also turns
+# on every service its targets depend on, so a new project can exceed it. Each service is enabled
+# on its own, skipping those already on, and a 429 is retried after a wait that doubles.
+enable_services() {
+  local enabled service attempt delay out
+  enabled="$(gcloud services list --enabled --project "$GCP_PROJECT" --format='value(config.name)')"
+  for service in "$@"; do
+    if grep -Fxq "$service" <<<"$enabled"; then
+      continue
+    fi
+    delay="${SERVICE_RETRY_DELAY:-20}"
+    for attempt in 1 2 3 4 5 6; do
+      if out="$(gcloud services enable "$service" --project "$GCP_PROJECT" 2>&1)"; then
+        break
+      fi
+      if [ "$attempt" = 6 ] || ! grep -q 'RESOURCE_EXHAUSTED\|status 429' <<<"$out"; then
+        echo "$out" >&2
+        return 1
+      fi
+      echo "Service Usage rate limit hit enabling ${service}; retrying in ${delay}s." >&2
+      sleep "$delay"
+      delay=$((delay * 2))
+    done
+  done
+}
+enable_services serviceusage.googleapis.com cloudresourcemanager.googleapis.com \
+  iam.googleapis.com cloudbilling.googleapis.com
 
 if ! gcloud storage buckets describe "gs://${BUCKET}" --project "$GCP_PROJECT" >/dev/null 2>&1; then
   gcloud storage buckets create "gs://${BUCKET}" --project "$GCP_PROJECT" \
