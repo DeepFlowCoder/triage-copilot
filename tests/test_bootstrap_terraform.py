@@ -46,11 +46,11 @@ def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False):
     scripts = {
         "gcloud": GCLOUD,
         "curl": CURL,
-        "uname": '#!/usr/bin/env bash\necho x86_64\n',
+        "uname": "#!/usr/bin/env bash\necho x86_64\n",
         "sleep": "#!/usr/bin/env bash\n",
     }
     if with_terraform:
-        scripts["terraform"] = "#!/usr/bin/env bash\necho system >> \"$STUB_DIR/tf\"\nexit 42\n"
+        scripts["terraform"] = '#!/usr/bin/env bash\necho system >> "$STUB_DIR/tf"\nexit 42\n'
     for name, body in scripts.items():
         (bindir / name).write_text(body)
         (bindir / name).chmod(0o755)
