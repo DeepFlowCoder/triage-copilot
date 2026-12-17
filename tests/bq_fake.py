@@ -1,5 +1,5 @@
-"""A BigQuery client stand-in for tests: it stores loaded rows and answers the two queries the
-demo sends (VECTOR_SEARCH over the cases table, request counts over the usage table).
+"""A BigQuery client stand-in for tests: it stores loaded rows and answers the queries the demo
+sends (VECTOR_SEARCH over the cases table, request counts and inserts on the usage table).
 
 It reads the query parameters the code passes and ranks by cosine distance itself, so a test
 fails if the code sends the wrong table, parameters or column names; it cannot prove that the
@@ -26,6 +26,8 @@ class FakeBigQuery:
         self.tables: dict[str, list[dict]] = {}
         self.load_calls: list[tuple[str, object]] = []
         self.queries: list[str] = []
+        self.job_configs: list[object] = []
+        self.streamed: list[dict] = []
 
     def load_table_from_json(self, rows, target, job_config=None):
         self.load_calls.append((target, job_config))
@@ -38,15 +40,25 @@ class FakeBigQuery:
         return SimpleNamespace(num_rows=len(self.tables.get(target, [])))
 
     def insert_rows_json(self, table, rows):
+        self.streamed.extend(rows)
         self.tables.setdefault(table, []).extend(rows)
         return []
 
     def query(self, sql, job_config=None):
         self.queries.append(sql)
+        self.job_configs.append(job_config)
         params = {
             p.name: p.values if hasattr(p, "values") else p.value
             for p in job_config.query_parameters
         }
+        if sql.lstrip().startswith("INSERT"):
+            table = sql.split("INTO `")[1].split("`")[0]
+            columns = sql.split("(")[1].split(")")[0].split(",")
+            values = sql.split("VALUES (")[1].split(")")[0].split(",")
+            pairs = zip(columns, values, strict=True)
+            row = {c.strip(): params[v.strip().removeprefix("@")] for c, v in pairs}
+            self.tables.setdefault(table, []).append(row)
+            return _Job()
         if "VECTOR_SEARCH" in sql:
             table = sql.split("TABLE `")[1].split("`")[0]
             rows = self.tables[table]

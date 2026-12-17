@@ -2,12 +2,12 @@
 
 import json
 
-import litellm
 import pytest
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
+from scripted_llm import script, tool_call
 from triage_copilot import telemetry
 from triage_copilot.agent import corpus as C
 from triage_copilot.agent import index as I
@@ -25,20 +25,6 @@ COMPLAINT = (
 IN, OUT = 100, 20
 
 
-def _tool_call(name, args):
-    return {
-        "role": "assistant",
-        "content": None,
-        "tool_calls": [
-            {
-                "id": f"call-{name}",
-                "type": "function",
-                "function": {"name": name, "arguments": json.dumps(args)},
-            }
-        ],
-    }
-
-
 def scripted_model(monkeypatch):
     """The model asks for the classification, then a case search, then answers with a draft."""
     final = {
@@ -48,22 +34,11 @@ def scripted_model(monkeypatch):
         "closing": "Regards",
     }
     steps = [
-        _tool_call("classify_complaint", {}),
-        _tool_call("search_cases", {"query": "account limited funds held"}),
+        tool_call("classify_complaint", {}),
+        tool_call("search_cases", {"query": "account limited funds held"}),
         {"role": "assistant", "content": json.dumps(final)},
     ]
-    calls = []
-
-    async def acompletion(**kwargs):
-        message = steps[min(len(calls), len(steps) - 1)]
-        calls.append(kwargs["messages"])
-        return litellm.ModelResponse(
-            choices=[{"index": 0, "finish_reason": "stop", "message": message}],
-            usage=litellm.Usage(prompt_tokens=IN, completion_tokens=OUT, total_tokens=IN + OUT),
-        )
-
-    monkeypatch.setattr("triage_copilot.agent.llm.litellm.acompletion", acompletion)
-    return calls
+    return script(monkeypatch, steps, (IN, OUT))
 
 
 @pytest.fixture

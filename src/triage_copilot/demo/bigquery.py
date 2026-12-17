@@ -14,6 +14,9 @@ from triage_copilot.agent.index import Index
 
 CASES_TABLE = "cases"
 USAGE_TABLE = "live_usage"
+# A case search reads the id and embedding columns of the 3,000 cases, about 18 MB. BigQuery
+# refuses a job that would bill more than its cap, so a larger table cannot run up query bytes.
+SEARCH_MAX_BYTES = 24 * 2**20
 
 CASE_SCHEMA = [
     ("id", "STRING", "REQUIRED"),
@@ -110,7 +113,8 @@ class BigQueryCases:
                 query_parameters=[
                     bigquery.ArrayQueryParameter("query", "FLOAT64", [float(x) for x in query]),
                     bigquery.ScalarQueryParameter("k", "INT64", k),
-                ]
+                ],
+                maximum_bytes_billed=SEARCH_MAX_BYTES,
             ),
         )
         return [(row["id"], 1.0 - float(row["distance"])) for row in job.result()]

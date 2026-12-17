@@ -23,6 +23,9 @@ from triage_copilot.evals.cache import Cache
 from triage_copilot.evals.providers import litellm_provider
 
 LIVE_MODEL = "gemini-3.1-flash-lite"  # free tier, and the cascade's fallback model
+# Case searches one live request may send to BigQuery. With the daily limit of live requests
+# and the bytes each job may bill, a month at the limit stays inside the free 1 TiB of queries.
+MAX_CASE_SEARCHES = 4
 
 
 @dataclass
@@ -104,6 +107,7 @@ class LiveService:
             self.budget,
             offline=False,
             classify=classify,
+            max_case_searches=MAX_CASE_SEARCHES,
         )
         with telemetry.tracer().start_as_current_span("agent.draft") as span:
             res = drafter.draft(complaint)
