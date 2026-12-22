@@ -96,8 +96,8 @@ def test_a_paste_with_personal_data_reaches_the_model_only_masked_and_the_page_s
         "4111 1111 1111 1111",
         "(415) 555-0132",
         "123-45-6789",
-        "My name is Ana Perez",
-        "account number 98765432101",
+        "Ana Perez",
+        "98765432101",
     ]
     paste = (
         PASTE
