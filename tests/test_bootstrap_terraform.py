@@ -47,19 +47,39 @@ echo "$url" >> "$STUB_DIR/urls"
 cp "$SERVE_DIR/${url##*/}" "$out"
 """
 
+# Logs each file it is asked to write, then fails as curl --fail does on an HTTP error.
+OFFLINE_CURL = """#!/usr/bin/env bash
+while [ $# -gt 0 ]; do
+  [ "$1" = -o ] && echo "$2" >> "$STUB_DIR/outputs"
+  shift
+done
+exit 22
+"""
 
-def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False, path=SYSTEM_PATH):
+
+def run(
+    tmp_path,
+    tamper=False,
+    bucket_exists=True,
+    with_terraform=False,
+    path=SYSTEM_PATH,
+    offline=False,
+):
     bindir = tmp_path / "bin"
     serve = tmp_path / "serve"
     home = tmp_path / "home"
-    for d in (bindir, serve, home):
+    for d in (bindir, serve, home, tmp_path / "tmp"):
         d.mkdir()
     scripts = {
         "gcloud": GCLOUD,
-        "curl": CURL,
+        "curl": OFFLINE_CURL if offline else CURL,
         "uname": "#!/usr/bin/env bash\necho x86_64\n",
         "sleep": "#!/usr/bin/env bash\n",
     }
+    if offline:
+        # The download fails before unzip would run, so a stand-in that only passes the unzip
+        # check lets the run reach the download on a computer without unzip.
+        scripts["unzip"] = "#!/usr/bin/env bash\necho unzip ran >&2\nexit 1\n"
     if with_terraform:
         scripts["terraform"] = (
             '#!/usr/bin/env bash\n[ "$1" = version ] && echo "Terraform v1.9.8" && exit 0\n'
@@ -80,6 +100,7 @@ def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False, path=S
         **os.environ,
         "PATH": f"{bindir}:{path}",
         "HOME": str(home),
+        "TMPDIR": str(tmp_path / "tmp"),
         "STUB_DIR": str(tmp_path),
         "SERVE_DIR": str(serve),
         "BUCKET_EXISTS": "1" if bucket_exists else "0",
@@ -133,6 +154,17 @@ def test_stops_before_fetching_when_unzip_is_missing(tmp_path):
     assert not (tmp_path / "urls").exists()
     assert ran == []
     assert not (home / ".local").exists()
+
+
+# Source: a failed download left bootstrap.sh's mktemp folder in /tmp, one per test run that
+# took that path.
+def test_a_failed_download_leaves_no_temp_folder(tmp_path):
+    result, _, _ = run(tmp_path, offline=True)
+    assert result.returncode == 22, result.stderr
+    (output,) = (tmp_path / "outputs").read_text().split()
+    # The download folder was made in TMPDIR, so an empty TMPDIR means the script removed it.
+    assert Path(output).parent.parent == tmp_path / "tmp"
+    assert list((tmp_path / "tmp").iterdir()) == []
 
 
 def test_rerun_with_existing_state_bucket_does_not_create_it(tmp_path):
