@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from html import escape
 
 from triage_copilot.deck import copy, copy_social, figures
@@ -37,6 +38,7 @@ svg{display:block;overflow:visible}
 .line{stroke:var(--greyd);stroke-width:5;fill:none}
 .link{stroke:var(--grey);stroke-width:2}.ring{stroke:var(--bg);stroke-width:2}
 .onbar{fill:var(--bg);font-weight:700}
+.nw{white-space:nowrap}
 .stats{display:flex;gap:64px;align-items:flex-end}
 .stat b{display:block;font-size:var(--big);line-height:1;color:var(--fg)}
 .stat.hot b{color:var(--accent)}
@@ -108,8 +110,16 @@ def fill(s: str, fx: Facts) -> str:
     return s.format_map(fx.t)
 
 
+# A model id such as gpt-6-2-sol reads as one word, so a line never breaks at its hyphens.
+MODEL_ID = re.compile(r"\b[a-z][a-z0-9.]*(?:-[a-z0-9.]+)*-[a-z0-9.]*\d[a-z0-9.-]*\b")
+
+
+def keep_ids(html: str) -> str:
+    return MODEL_ID.sub(lambda m: f'<span class="nw">{m.group(0)}</span>', html)
+
+
 def para(s: str, fx: Facts) -> str:
-    return f"<p>{escape(fill(s, fx))}</p>"
+    return f"<p>{keep_ids(escape(fill(s, fx)))}</p>"
 
 
 def stat_block(theme: str, lang: str, fx: Facts) -> str:
