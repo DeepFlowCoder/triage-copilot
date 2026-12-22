@@ -77,20 +77,20 @@ def cmd_run(args) -> int:
         print(f"{len(crashed)} drafts failed to run; rerun to resume, nothing was written")
         print(crashed[0]["errors"][0])
         return 1
+    if args.check:
+        return replay_differences(version, rows, ctx)
     if version == PL.V2:
-        return finish_v2(rows, ctx, args.check)
+        return finish_v2(rows, ctx)
     summary = PL.write_outputs(rows, ctx)
     write_agent_spend(ctx)
     print(PL.TABLE_MD.read_text(encoding="utf-8"))
     readme = EC.ROOT / "README.md"
     readme.write_text(with_readme(readme.read_text(encoding="utf-8"), PL.table(summary)), "utf-8")
-    if args.check:
-        return check_replay(summary)
     return 0
 
 
-def finish_v2(rows: list[dict], ctx: PL.Context, check: bool) -> int:
-    summary = PL.write_outputs_v2(rows, ctx)
+def finish_v2(rows: list[dict], ctx: PL.Context) -> int:
+    PL.write_outputs_v2(rows, ctx)
     write_agent_spend(ctx)
     table = PL.BEFORE_AFTER_MD.read_text(encoding="utf-8")
     print(table)
@@ -98,13 +98,36 @@ def finish_v2(rows: list[dict], ctx: PL.Context, check: bool) -> int:
     readme.write_text(
         with_readme(readme.read_text(encoding="utf-8"), table, V2_START, V2_END), "utf-8"
     )
-    return check_replay(summary, PL.SUMMARY_V2_JSON) if check else 0
+    return 0
 
 
-def check_replay(summary: dict, path: Path = PL.SUMMARY_JSON) -> int:
-    """After an offline replay, the summary must equal the committed one."""
-    committed = json.loads(path.read_text(encoding="utf-8"))
-    return 0 if committed == summary else 1
+def _as_committed(value):
+    """`value` as it reads back from a JSON file, so it compares equal to the committed one."""
+    return json.loads(json.dumps(value, ensure_ascii=False, sort_keys=True))
+
+
+def replay_differences(version: str, rows: list[dict], ctx: PL.Context) -> int:
+    """Compare a replay with the committed outputs without writing any file; 1 on a difference."""
+    v2 = version == PL.V2
+    drafts = PL.DRAFTS_V2_JSONL if v2 else PL.DRAFTS_JSONL
+    summary_path = PL.SUMMARY_V2_JSON if v2 else PL.SUMMARY_JSON
+    summary = _as_committed(PL.summarize(rows, ctx))
+    wanted = {
+        "drafts": PL._rows(drafts),
+        "summary": json.loads(summary_path.read_text(encoding="utf-8")),
+    }
+    got = {
+        "drafts": _as_committed(sorted(rows, key=lambda r: (r["model"], r["id"]))),
+        "summary": summary,
+    }
+    if v2:
+        before = json.loads(PL.SUMMARY_JSON.read_text(encoding="utf-8"))
+        wanted["before_after"] = json.loads(PL.BEFORE_AFTER_JSON.read_text(encoding="utf-8"))
+        got["before_after"] = _as_committed(PL.before_after(before, summary))
+    differing = [name for name in wanted if wanted[name] != got[name]]
+    for name in differing:
+        print(f"the replay differs from the committed {name}")
+    return 1 if differing else 0
 
 
 def write_agent_spend(ctx: PL.Context) -> None:

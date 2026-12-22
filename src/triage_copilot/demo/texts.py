@@ -13,7 +13,7 @@ las quejas con el modelo y lo corrige."""
 
 PROBAR_INTRO = """Elige una de las quejas reales precalculadas o pega la tuya.
 El modo precalculado no llama a ningún modelo externo. El modo en vivo usa una clave gratuita
-de Gemini: hasta 10 solicitudes al día por visitante y 200 al día en total; al llegar al
+de Gemini: hasta 10 solicitudes al día por visitante y 35 al día en total; al llegar al
 límite verás solo el resultado del modelo local."""
 
 PII_NOTICE = (

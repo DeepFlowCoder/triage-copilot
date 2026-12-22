@@ -20,13 +20,13 @@
   "settings": [
     {
       "name": "Gemini API key",
-      "description": "Embeds the search query; always required.",
+      "description": "Embeds the search query and verifies drafts of Haiku and Luna; always required.",
       "envVar": "GEMINI_API_KEY",
       "sensitive": true
     },
     {
       "name": "Anthropic API key",
-      "description": "Only when the model is claude-haiku-5-5 (the default).",
+      "description": "Needed when the model is claude-haiku-5-5 (the default) or gemini-3.1-flash-lite, which Haiku verifies.",
       "envVar": "ANTHROPIC_API_KEY",
       "sensitive": true
     },

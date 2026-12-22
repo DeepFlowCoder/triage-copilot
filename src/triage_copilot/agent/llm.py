@@ -44,7 +44,10 @@ class CallLimit(RuntimeError):
 
 @dataclass
 class Tally:
-    """Model calls one draft made, whether the provider answered or the cache replayed them."""
+    """Model calls of one draft's agent and verifier, answered by the provider or replayed.
+
+    The cascade's own LLM fallback call is outside it; it is made before the draft starts.
+    """
 
     max_calls: int | None = None
     calls: int = 0

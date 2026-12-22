@@ -22,6 +22,8 @@ VERIFIER_FOR_MODEL = {
 
 def verifier_for(draft_model: Model, registry: Registry) -> Model:
     """The verifier of a draft model; refuses an assignment that breaks decision 0005."""
+    if draft_model.name not in VERIFIER_FOR_MODEL:
+        raise ValueError(f"no verifier is assigned to {draft_model.name}")
     verifier = registry.models[VERIFIER_FOR_MODEL[draft_model.name]]
     judges = {J.judge_for(draft_model, registry).name}
     cross = J.cross_judge_for(draft_model, registry)

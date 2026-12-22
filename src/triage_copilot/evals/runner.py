@@ -24,6 +24,11 @@ from triage_copilot.evals.sets import Item
 MAX_CONSECUTIVE_FAILURES = 25
 
 
+def _span_purpose(task: str) -> str:
+    """`triage` for the triage prompt, else the task's name: a verifier call is not a triage."""
+    return "triage" if task == P.PROMPT_VERSION else task.rsplit("_v", 1)[0]
+
+
 @dataclass
 class Runner:
     cache: Cache
@@ -68,7 +73,7 @@ class Runner:
         cap = output_cap(task, text)
         worst = worst_case_cost(model, rendered, cap)
         self.budget.reserve(model.provider, worst)
-        with telemetry.llm_span(model.name, "triage") as span:
+        with telemetry.llm_span(model.name, _span_purpose(task)) as span:
             try:
                 if protocol == JSON_SCHEMA:
                     done = self.provider(

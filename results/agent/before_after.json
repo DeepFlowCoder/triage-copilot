@@ -21,6 +21,7 @@
    "supported_claims": 446,
    "verification": {
     "claims_dropped": 30,
+    "not_reached": 0,
     "repair_round_failed_checks": 0,
     "repaired": 75,
     "undelivered": 0,
@@ -71,6 +72,7 @@
    "supported_claims": 413,
    "verification": {
     "claims_dropped": 27,
+    "not_reached": 0,
     "repair_round_failed_checks": 0,
     "repaired": 62,
     "undelivered": 0,
@@ -121,6 +123,7 @@
    "supported_claims": 390,
    "verification": {
     "claims_dropped": 9,
+    "not_reached": 0,
     "repair_round_failed_checks": 0,
     "repaired": 23,
     "undelivered": 0,

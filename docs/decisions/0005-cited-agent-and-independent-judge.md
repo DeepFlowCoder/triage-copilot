@@ -33,5 +33,5 @@ is exposed as an MCP server with read-only tools.
 - The policy corpus is synthetic: it shows the pattern, not a real client's policy.
 - The verifier changed the measured rates: with the same judges, faithful drafts rose from 8 to
   59 of 100 (Haiku, judge Sol), from 14 to 79 (Gemini, judge Sol; 92 under Sonnet) and from 83
-  to 97 (Luna, judge Sonnet). Some of that is shorter drafts (about one claim fewer), and a draft
-  costs about 1.5 times as much and takes a few seconds more. See the README's `agent_v2` table.
+  to 97 (Luna, judge Sonnet). Some of that is shorter drafts (about one claim fewer). A draft costs
+  1.4 to 1.8 times as much, and takes longer for Haiku and Gemini but not for Luna. See the README's `agent_v2` table.

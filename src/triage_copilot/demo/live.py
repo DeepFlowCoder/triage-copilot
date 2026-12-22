@@ -18,6 +18,7 @@ from triage_copilot.agent.index import Index
 from triage_copilot.agent.llm import REQUEST_ID_V2, paced
 from triage_copilot.cascade import model as M
 from triage_copilot.cascade.router import Router, chosen_threshold
+from triage_copilot.demo.limits import MAX_MODEL_CALLS
 from triage_copilot.evals import config as EC
 from triage_copilot.evals.budget import Budget
 from triage_copilot.evals.cache import Cache
@@ -27,11 +28,10 @@ LIVE_MODEL = "gemini-3.1-flash-lite"  # free tier, and the cascade's fallback mo
 # Case searches one live request may send to BigQuery. With the daily limit of live requests
 # and the bytes each job may bill, a month at the limit stays inside the free 1 TiB of queries.
 MAX_CASE_SEARCHES = 4
-# Every model call of one live request, the drafting steps, the verifier and the one repair
-# round included, counts against this cap: the recorded runs average 5.8 drafting calls, and the
-# verifier adds at most two more and the repair a few. At the 200 requests a day the demo allows,
-# the free Gemini key sees at most 200 times this many calls.
-MAX_MODEL_CALLS = 14
+# Every model call of the draft counts against limits.MAX_MODEL_CALLS: the drafting steps, the
+# verifier and the one repair round. The cascade's fallback call before the draft does not; at the
+# threshold the demo uses it is never made. The recorded Gemini runs used 3 to 13 calls, 7.6 on
+# average.
 
 
 @dataclass

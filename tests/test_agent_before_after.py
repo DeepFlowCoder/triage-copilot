@@ -55,6 +55,7 @@ def test_a_draft_that_was_not_delivered_is_not_judged_and_counts_in_the_denomina
         "verified": 2,
         "repaired": 1,
         "undelivered": 1,
+        "not_reached": 0,
         "claims_dropped": 1,
         "repair_round_failed_checks": 0,
     }
@@ -67,3 +68,21 @@ def test_wilson_interval_matches_the_worked_value():
     # 14 of 98: p = 0.1429; the Wilson 95% interval is 8.7% to 22.6%, as in the committed table.
     lo, hi = PL.wilson(14, 98)
     assert (round(lo, 3), round(hi, 3)) == (0.087, 0.226)
+
+
+def test_a_draft_that_never_reached_the_verifier_still_counts_its_cost_and_names_the_verifier():
+    unreached = row(5, "not_reached", False, 0.004, 0.0, 25.0)
+    unreached["delivered"] = False
+    s = PL.summarize([unreached, *ROWS[:3]], None)["gpt-6-luna"]
+    assert s["verifier"] == "gemini-3.1-flash-lite"
+    assert s["verification"]["not_reached"] == 1
+    assert s["agent_cost_per_1000_usd"] == pytest.approx((0.004 + 0.001 + 0.003 + 0.001) / 4 * 1000)
+
+
+def test_the_committed_v2_replay_matches_and_a_changed_draft_is_a_difference(monkeypatch):
+    from triage_copilot.agent.cli import replay_differences
+
+    rows = PL._rows(PL.DRAFTS_V2_JSONL)
+    assert replay_differences(PL.V2, rows, None) == 0
+    rows[0]["verdict"]["supported"][0] = not rows[0]["verdict"]["supported"][0]
+    assert replay_differences(PL.V2, rows, None) == 1

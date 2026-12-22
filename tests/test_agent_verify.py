@@ -9,6 +9,7 @@ from scripted_llm import script, tool_call, verifier
 from triage_copilot.agent import index as I
 from triage_copilot.agent import judge as J
 from triage_copilot.agent import verifier as V
+from triage_copilot.agent.drafter import Drafter
 from triage_copilot.agent.llm import CallLimit
 from triage_copilot.cascade import model as M
 from triage_copilot.demo.live import LIVE_MODEL, MAX_MODEL_CALLS, LiveService
@@ -116,8 +117,35 @@ def test_a_request_never_makes_more_model_calls_than_the_cap(tmp_path, monkeypat
     assert len(calls) == MAX_MODEL_CALLS
 
 
-def test_the_demo_verifies_with_gemini_the_only_key_it_has():
+def test_the_demo_verifies_with_gemini_the_only_key_it_has(tmp_path, monkeypatch):
+    script(monkeypatch, start(draft(HELD)))
+    check = verifier([True])
+    service(tmp_path, check).run(COMPLAINT)
+    assert check.models == [LIVE_MODEL]
     assert EC.load_registry().models[LIVE_MODEL].provider == "gemini"
+
+
+def test_a_draft_that_fails_the_citation_checks_is_not_verified_but_keeps_its_tally(
+    tmp_path, monkeypatch
+):
+    script(monkeypatch, start(draft(HELD, cites=("policy:9.9",))))
+    svc = service(tmp_path, verifier([True]))
+    res = Drafter(
+        svc.model,
+        svc.index,
+        svc.embed,
+        svc.cache,
+        svc.runner,
+        svc.budget,
+        offline=False,
+        classify=lambda _: {"problem": "x"},
+        verifier=svc.model,
+        verify_runner=svc.verify_runner,
+    ).draft(COMPLAINT)
+    assert not res.delivered
+    assert res.verification["outcome"] == "not_reached"
+    assert res.verification["verifier"] == LIVE_MODEL
+    assert res.tally.calls == 4 and res.tally.cost_usd > 0  # classify, then three answers
 
 
 @pytest.mark.parametrize("name", V.VERIFIER_FOR_MODEL)

@@ -383,7 +383,8 @@ def _cost_and_latency(model: str, mine: list[dict], ctx: Context) -> dict:
         agent = sum(r.get("agent_cost_usd", 0.0) for r in mine)
         verifier = sum(r.get("verifier_cost_usd", 0.0) for r in mine)
         times = [r.get("latency_s", 0.0) for r in mine]
-        outcomes = [r["verification"]["outcome"] for r in mine if "verification" in r]
+        checked = [r["verification"] for r in mine if "verification" in r]
+        outcomes = [v["outcome"] for v in checked]
         return {
             "agent_calls_cost_usd": round(agent + verifier, 6),
             "agent_cost_per_1000_usd": agent / n * 1000,
@@ -392,15 +393,13 @@ def _cost_and_latency(model: str, mine: list[dict], ctx: Context) -> dict:
             "latency_mean_s": sum(times) / n,
             "latency_p95_s": _percentile(times, 0.95),
             "model_calls_mean": sum(r.get("calls", 0) for r in mine) / n,
-            "verifier": mine[0]["verification"]["verifier"] if "verification" in mine[0] else None,
-            "verification": {k: outcomes.count(k) for k in ("verified", "repaired", "undelivered")}
+            "verifier": checked[0]["verifier"],
+            "verification": {
+                k: outcomes.count(k) for k in ("verified", "repaired", "undelivered", "not_reached")
+            }
             | {
-                "claims_dropped": sum(
-                    r["verification"]["dropped"] for r in mine if "verification" in r
-                ),
-                "repair_round_failed_checks": sum(
-                    "repair_failed_checks" in r["verification"] for r in mine if "verification" in r
-                ),
+                "claims_dropped": sum(v["dropped"] for v in checked),
+                "repair_round_failed_checks": sum("repair_failed_checks" in v for v in checked),
             },
         }
     ents = [e for e in ctx.agent_cache.entries(model) if e.prompt_id == REQUEST_ID]

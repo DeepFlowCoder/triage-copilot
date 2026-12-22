@@ -472,11 +472,15 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   table has fewer rows than BigQuery's vector-index minimum, so the search is exact, not approximate.
   `make data` loads no cloud table; only the embeddings and cases above go to BigQuery.
 - **Live mode** uses a free Gemini key from a project without billing: 10 requests a day per
-  visitor and 200 a day in total, counted in the BigQuery table `live_usage` so restarts share
+  visitor and 35 a day in total, counted in the BigQuery table `live_usage` so restarts share
   one count. A visitor is a salted hash of the client address; Terraform generates the salt once so every
   instance and restart hashes an address the same way. A live request runs at most four case
-  searches and at most 14 model calls in all: the drafting steps, the verifier (the same Gemini
+  searches and at most 14 model calls in the draft: the drafting steps, the verifier (the same Gemini
   model, since the demo has no other key), the one repair round and the verifier's second read.
+  The 35 is the free quota of gemini-3.1-flash-lite, 500 requests a day (read in Google AI Studio
+  on 22 December 2026, counted per Pacific day), divided by the 14-call cap, so the day cannot pass
+  it. The cascade's own LLM fallback call comes before the draft and is not in that count; it is one
+  call, and at the threshold the demo uses (0.00) it is never made.
   Every call is counted and traced; a draft the verifier leaves with no supported claim shows
   only the local cascade's answer. A limit already reached is remembered in
   the process, so refused requests cost no BigQuery query. Past a
@@ -569,10 +573,10 @@ the same billing account, so other free-tier use on that account leaves less for
 | Service | Always-free limit a month | What keeps the demo inside it |
 |---|---|---|
 | Cloud Run | 180,000 vCPU-seconds, 360,000 GB-seconds, 2 million requests, 1 GB outbound from North America | One instance of 1 vCPU and 2 GiB, scaled to zero and billed only while it handles requests: 50 hours of busy time are free. The Cloud Run spend cap pauses the service once its list cost, before free-tier credits, reaches US$0.50 (about 4.8 busy hours, or 1.25 million requests), below the value of each free allowance. A first visit downloads about 0.44 MB, so about 2,300 first visits fit in the free 1 GB. |
-| BigQuery | 1 TiB of queries, 10 GiB of storage | At most 200 live requests a day, each with one count and one INSERT (at most 16 MiB billed each) and at most four case searches (at most 24 MiB each): under 800 GiB in a month at the daily limit. Rows are added with INSERT queries, not streaming inserts, which have no free tier. Loads are free; the tables hold about 22 MB. |
+| BigQuery | 1 TiB of queries, 10 GiB of storage | At most 35 live requests a day, each with one count and one INSERT (at most 16 MiB billed each) and at most four case searches (at most 24 MiB each): under 150 GiB in a month at the daily limit. Rows are added with INSERT queries, not streaming inserts, which have no free tier. Loads are free; the tables hold about 22 MB. |
 | Artifact Registry | 0.5 GB of storage | One image of at most 450 MiB compressed, which CI checks. Deploys delete the older images and a cleanup policy keeps only the newest. Vulnerability scanning, billed per image, is off. |
 | Secret Manager | 6 active secret versions, 10,000 access operations | Two versions (the placeholder and the key); the bootstrap destroys older keys. An instance reads the key once when it starts. |
-| Cloud Trace | 2.5 million spans ([pricing](https://cloud.google.com/products/observability/pricing)) | Spans only for live requests: about 17 each at the 7.6 model calls the recorded Gemini `agent_v2` runs average, and at most about 25 at the 14-call cap, so about 100,000 a month at the daily limit and at most 150,000. |
+| Cloud Trace | 2.5 million spans ([pricing](https://cloud.google.com/products/observability/pricing)) | Spans only for live requests: about 17 each at the 7.6 model calls the recorded Gemini `agent_v2` runs average, and at most about 25 at the 14-call cap, so about 20,000 a month at the daily limit and at most 27,000. |
 | Cloud Logging | 50 GiB per project ([pricing](https://cloud.google.com/products/observability/pricing)) | A request log entry and an access log line per request, about 2 KB; the spend cap pauses Cloud Run long before 50 GiB. |
 | Pub/Sub, Eventarc, Workflows | 10 GiB of messages; Pub/Sub events free ([pricing](https://cloud.google.com/eventarc/pricing)); 5,000 internal steps ([pricing](https://cloud.google.com/workflows/pricing)) | The billing stop: a budget message of about 1 KB every 20 to 25 minutes, so at most about 2,200 a month. In a live run, Google's `internal_step_count` metric counted one workflow step per message (two once it unlinks billing), although the execution history also lists each function call in the check as an entry. |
 | Cloud Storage | 5 GB-months in us-central1, us-east1 or us-west1 | The Terraform state, a few kilobytes; the bootstrap refuses other regions. |
@@ -674,8 +678,10 @@ differ only in the prompt and the verifier. Drafts are in `results/agent/drafts_
   A draft that says less is easier to support.
 - The verifier found something to repair in 75 of Haiku's drafts, 62 of Gemini's and 23 of Luna's.
   No draft was left without a supported claim, so all 100 of each model were delivered.
-- It costs more and takes longer: US$ per 1,000 drafts rose from 2.20 to 3.92 (Haiku), from 3.80
-  to 5.45 (Gemini) and from 1.29 to 1.94 (Luna), of which the verifier is 0.97, 1.14 and 0.55.
+- It costs more: US$ per 1,000 drafts rose from 2.20 to 3.92 (Haiku, 1.8 times), from 3.80 to
+  5.45 (Gemini, 1.4 times) and from 1.29 to 1.94 (Luna, 1.5 times), of which the verifier is 0.97,
+  1.14 and 0.55. Haiku's and Gemini's drafts take longer (11.5 to 16.1 s, 6.7 to 13.2 s) and
+  Luna's take less (13.9 to 12.8 s).
   Seconds per draft is the model time of one draft's calls in sequence, from the recorded
   latencies; p95 is 21.6, 19.4 and 18.8 s for the three.
 - The verifier and the judge are different models but can share a provider's habits: Haiku

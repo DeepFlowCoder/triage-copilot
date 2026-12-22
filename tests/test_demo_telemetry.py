@@ -80,7 +80,7 @@ def test_a_live_request_records_one_span_per_model_call_with_tokens_cost_and_lat
         assert a["triage.latency_s"] >= 0
     (root,) = by_name["triage.request"]
     # Three agent steps, then the verifier's one call (150 tokens in, 30 out in `verifier`).
-    assert len(by_name["llm.triage"]) == 1
+    assert len(by_name["llm.verify"]) == 1 and "llm.triage" not in by_name
     assert root.attributes["gen_ai.usage.input_tokens"] == 3 * IN + 150
     assert root.attributes["triage.cost_usd"] == pytest.approx(
         3 * price.cost(IN, OUT) + price.cost(150, 30)
@@ -121,13 +121,8 @@ def test_a_low_confidence_complaint_goes_to_the_llm_and_its_call_is_traced(
 
     result = service(tmp_path, threshold=1.01, provider=provider).run(COMPLAINT)
     assert result.source == "llm" and result.label == P.labels()[0]
-    # The cascade's call (200 tokens in) and the verifier's call (150) are both triage spans.
-    tokens = [
-        s.attributes["gen_ai.usage.input_tokens"]
-        for s in spans.get_finished_spans()
-        if s.name == "llm.triage"
-    ]
-    assert 200 in tokens
+    (triage,) = [s for s in spans.get_finished_spans() if s.name == "llm.triage"]
+    assert triage.attributes["gen_ai.usage.input_tokens"] == 200
 
 
 def test_a_failed_model_call_still_closes_its_span_with_the_error(tmp_path, monkeypatch, spans):

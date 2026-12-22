@@ -128,8 +128,16 @@ class Drafter:
                     sorted(retrieved),
                     tally=self.tally,
                 )
-                if check.ok and self.verifier is not None:
-                    await self._verify_and_repair(result, runner, service, sid)
+                if self.verifier is not None:
+                    result.verification = {
+                        "verifier": self.verifier.name,
+                        "first_unsupported": None,
+                        "repaired": False,
+                        "dropped": 0,
+                        "outcome": "not_reached",
+                    }
+                    if check.ok:
+                        await self._verify_and_repair(result, runner, service, sid)
                 return result
             attempts += 1
             problems = "; ".join(check.errors)
@@ -155,14 +163,7 @@ class Drafter:
         claim left means the draft is not delivered. The result keeps what each step found.
         """
         complaint = result.complaint
-        info = {
-            "verifier": self.verifier.name,
-            "first_unsupported": None,
-            "repaired": False,
-            "dropped": 0,
-            "outcome": "",
-        }
-        result.verification = info
+        info = result.verification
         final, errors = result.check.draft, []
         total, valid = result.check.cites_total, result.check.cites_valid
         try:

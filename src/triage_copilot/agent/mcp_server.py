@@ -40,6 +40,7 @@ def context() -> PL.Context:
         eval_cache_dir=root / "evals",
         agent_cache_dir=root / "agent",
         query_cache=root / "queries.jsonl",
+        version=PL.V2,
     )
 
 
@@ -97,13 +98,17 @@ def draft_reply(complaint: str) -> dict[str, Any]:
     """Draft a reply in the complaint's language where every claim cites a retrieved source.
 
     Sources are similar past cases, Regulation E (12 CFR 1005) and the synthetic PayCo support
-    policy. A draft that fails the citation checks is not returned.
+    policy. A second model from another provider then checks each claim against its cited text;
+    a claim it cannot support is rewritten once or removed. A draft that fails the citation
+    checks, or has no supported claim left, is not returned.
     """
     ctx = context()
     text = _complaint(complaint)
     res = ctx.drafter(model_name()).draft(text)
     if not res.delivered or res.check.draft is None:
-        raise ValueError("no draft passed the citation checks: " + "; ".join(res.check.errors))
+        raise ValueError(
+            "no draft passed the citation and verification checks: " + "; ".join(res.check.errors)
+        )
     d = res.check.draft
     sources = {i: ctx.index.by_id[i].title for c in d.claims for i in c.cites if i in ctx.index}
     return {
