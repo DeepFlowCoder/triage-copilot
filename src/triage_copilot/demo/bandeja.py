@@ -94,6 +94,8 @@ class Bandeja:
     _complaints: dict[int, dict] | None = None
     _drafts: dict[int, list[dict]] | None = None
     _docs: dict[str, C.Doc] | None = None
+    _published: dict[int, str] | None = None
+    _answers: dict[str, dict] | None = None
 
     def __post_init__(self):
         self.routing = load_routing(self.routing_path)
@@ -209,9 +211,14 @@ class Bandeja:
 
     def listing(self) -> list[dict]:
         keep = ("id", "date", "company", "cfpb_label", "local_label", "local_confidence", "team")
+        self.draft_rows()
         return sorted(
             (
-                {**{k: c[k] for k in keep}, "flagged": c["flagged"]}
+                {
+                    **{k: c[k] for k in keep},
+                    "flagged": c["flagged"],
+                    "drafts": sum(1 for r in self._drafts.get(c["id"], []) if r.get("draft")),
+                }
                 for c in self.complaints().values()
             ),
             key=lambda c: (c["date"], c["id"]),
@@ -342,6 +349,24 @@ class Bandeja:
             "translation_review.jsonl": lines(self.translation_review(log)),
         }
 
+    def _fixed(self) -> tuple[dict[int, str], dict[str, dict]]:
+        """The published truth and every model's gold answers; neither depends on a log."""
+        with self._lock:
+            if self._published is None:
+                path = self.results / "summary.json"
+                summary = json.loads(path.read_text(encoding="utf-8"))
+                self._answers = {
+                    key: sets["gold"]["predictions"]
+                    for key, sets in summary["models"].items()
+                    if "gold" in sets and sets["gold"].get("sample") is None
+                }
+                self._published = {i.id: i.label for i in load_set("gold", self.data)}
+        answers = {
+            **self._answers,
+            "local-cascade": {str(i): c["local_label"] for i, c in self.complaints().items()},
+        }
+        return self._published, answers
+
     def quality(self, log: list[dict]) -> dict:
         """Gold accuracy per model on the reviewed truth, and person-judge agreement.
 
@@ -353,16 +378,15 @@ class Bandeja:
             reviewed = {i.id: i.label for i in load_set("gold", self.data, review)}
         except ReviewError as e:
             raise LogError(str(e)) from None
-        published = {i.id: i.label for i in load_set("gold", self.data)}
-        summary = json.loads((self.results / "summary.json").read_text(encoding="utf-8"))
-        answers = {
-            key: sets["gold"]["predictions"]
-            for key, sets in summary["models"].items()
-            if "gold" in sets and sets["gold"].get("sample") is None
-        }
-        answers["local-cascade"] = {str(i): c["local_label"] for i, c in self.complaints().items()}
+        published, answers = self._fixed()
 
         def accuracy(truth: dict[int, str], predictions: dict[str, str | None]) -> dict:
+            ids = sorted(truth)
+            t = [truth[i] for i in ids]
+            p = [predictions.get(str(i)) for i in ids]
+            return {"value": M.accuracy(t, p)}
+
+        def interval(truth: dict[int, str], predictions: dict[str, str | None]) -> dict:
             ids = sorted(truth)
             t = [truth[i] for i in ids]
             p = [predictions.get(str(i)) for i in ids]
@@ -379,7 +403,7 @@ class Bandeja:
                     "model": name,
                     "protocol": protocol,
                     "published": accuracy(published, predictions),
-                    "reviewed": accuracy(reviewed, predictions),
+                    "reviewed": interval(reviewed, predictions),
                 }
             )
         ratings = {(r["id"], r["model"]): r["faithful"] for r in self.judge_ratings(log)}

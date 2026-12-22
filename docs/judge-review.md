@@ -5,7 +5,8 @@ than the drafter. A person has to confirm the judge before the numbers are trust
 **not done yet**, so the faithful-draft rates are provisional. The review is done in the Bandeja
 (`/bandeja`); see [gold-review.md](gold-review.md) for the page and its correction log.
 
-1. Open a complaint that has drafts (the 100 in `data/agent_set.jsonl`). Each draft shows every
+1. Open a complaint that has drafts: the list marks them with a «borradores» badge (100 of the
+   200 complaints, the ones in `data/agent_set.jsonl`; only 2 of the 102 flagged ones). Each draft shows every
    claim with the text it cites.
 2. For each claim answer **¿La fuente lo respalda?** with Sí or No, reading only the cited text.
    One unsupported claim makes the draft unfaithful, the same rule the judge uses.

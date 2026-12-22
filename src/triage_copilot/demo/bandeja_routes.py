@@ -42,7 +42,7 @@ class NewBody(BaseModel):
 
 
 def mount(app: FastAPI, demo: A.Demo, review_log: Path | None, bandeja: Bandeja | None = None):
-    bandeja = bandeja or Bandeja()
+    bandeja = bandeja or Bandeja(cascade_loader=demo.cascade)
     api = APIRouter(prefix="/api")
     write_lock = threading.Lock()
 
@@ -141,13 +141,20 @@ def mount(app: FastAPI, demo: A.Demo, review_log: Path | None, bandeja: Bandeja 
         if result is None:
             out["notice"] = f"{mask_notice}{reason} Muestro solo el resultado del modelo local."
             return out
-        label = result.label if result.label in bandeja.routing["team_of"] else label
+        if result.label not in bandeja.routing["team_of"]:
+            # No valid LLM label: the answer, its source and its confidence are the local ones.
+            return {
+                **out,
+                "reply": result.reply,
+                "claims": result.claims,
+                "sources": result.sources,
+            }
         return {
             **out,
-            "label": label,
+            "label": result.label,
             "confidence": round(result.confidence, 4),
             "source": result.source,
-            "team": bandeja.routing["team_of"][label],
+            "team": bandeja.routing["team_of"][result.label],
             "reply": result.reply,
             "claims": result.claims,
             "sources": result.sources,

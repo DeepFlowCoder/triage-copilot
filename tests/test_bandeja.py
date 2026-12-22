@@ -279,3 +279,27 @@ def test_the_heartbeat_check_would_catch_gradio_session_memory():
     with gr.Blocks() as page:
         gr.State(0)
     assert page.get_config_file()["connect_heartbeat"] is True
+
+
+def test_the_list_counts_drafts_so_a_reviewer_can_find_the_complaints_that_have_them(client):
+    rows = client.get("/api/bandeja/complaints").json()
+    assert sum(r["drafts"] > 0 for r in rows) == 100
+    assert next(r for r in rows if r["id"] == CID)["drafts"] == 3
+    assert sum(r["drafts"] > 0 and r["flagged"] for r in rows) == 2
+    assert sum(r["drafts"] for r in rows) == 298  # two of the 300 drafts were never delivered
+
+
+def test_when_the_llm_gives_no_valid_label_the_local_answer_is_shown_whole():
+    class NoLabel(FakeLive):
+        def run(self, text):
+            result = super().run(text)
+            result.label, result.source, result.confidence = None, "llm", 0.99
+            return result
+
+    out = (
+        TestClient(A.create_app(settings(live=NoLabel())))
+        .post("/api/bandeja/new", json={"text": NEW})
+        .json()
+    )
+    assert out["source"] == "local" and out["confidence"] < 0.99
+    assert out["label"] in EC.labels() and out["reply"] == "Hola [complaint]"

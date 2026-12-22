@@ -36,7 +36,9 @@ function say(text) { const n = $("notice"); n.textContent = text; n.hidden = !te
 // ---- the log -------------------------------------------------------------------------------
 
 const log = () => S.seed.concat(S.mine);
-const latest = () => { const m = new Map(); for (const e of log()) m.set(`${e.id}|${e.field}`, e); return m; };
+// Rebuilt once per render: every row of the list reads it.
+let LATEST = null;
+const latest = () => { if (!LATEST) { LATEST = new Map(); for (const e of log()) LATEST.set(`${e.id}|${e.field}`, e); } return LATEST; };
 const value = (id, field) => { const e = latest().get(`${id}|${field}`); return e ? e.after : null; };
 const statusOf = (id) => value(id, "status") || "Nueva";
 const finalOf = (id) => value(id, "final_label");
@@ -98,6 +100,7 @@ function renderList() {
         h("span", { class: "lbl" }, `${short(c.local_label)} · ${Math.round(c.local_confidence * 100)} %`),
         h("span", { class: "badge accent" }, c.team),
         c.flagged && h("span", { class: "badge" }, "por revisar"),
+        c.drafts > 0 && h("span", { class: "badge" }, `${c.drafts} borradores`),
         decided && h("span", { class: "badge ok" }, "decidida")))));
   }
 }
@@ -146,7 +149,8 @@ function renderDetail() {
   const noDecision = S.cfg.no_decision, fin = finalOf(id);
   const kv = h("dl", { class: "kv" },
     !isNew && [h("dt", {}, "Etiqueta del cliente (CFPB)"), h("dd", {}, d.cfpb_label)],
-    h("dt", {}, "Modelo local"), h("dd", {}, `${d.local_label} · confianza ${Math.round(d.local_confidence * 100)} % · equipo ${d.team}`));
+    h("dt", {}, isNew && d.data.source !== "local" ? "LLM de respaldo" : "Modelo local"),
+    h("dd", {}, `${d.local_label} · confianza ${Math.round(d.local_confidence * 100)} % · equipo ${d.team}`));
   if (!isNew) {
     kv.append(h("dt", {}, "Modelos fuertes"),
       h("dd", {}, Object.entries(d.votes).map(([m, v]) => h("div", {}, `${m}: ${v || "(sin respuesta válida)"}`))));
@@ -283,7 +287,7 @@ async function quality() {
 
 // ---- start ---------------------------------------------------------------------------------
 
-function render() { renderFilters(); renderList(); renderDetail(); }
+function render() { LATEST = null; renderFilters(); renderList(); renderDetail(); }
 
 function tab(name) {
   for (const t of ["bandeja", "calidad"]) {
