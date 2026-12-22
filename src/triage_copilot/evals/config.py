@@ -26,6 +26,25 @@ SETS_BY_TIER = {
 }
 
 
+# How a model is asked to format its answer. The prompt is the same in both; only the request
+# changes: json_schema sends the provider's constrained-output mode through response_format.
+FREE_TEXT = "free_text"
+JSON_SCHEMA = "json_schema"
+PROTOCOLS = (FREE_TEXT, JSON_SCHEMA)
+PROTOCOL_LABEL = {FREE_TEXT: "free text", JSON_SCHEMA: "JSON schema"}
+_PROTOCOL_SEP = "@"
+
+
+def row_key(model: str, protocol: str) -> str:
+    """The key of a model's rows in results/summary.json; free text keeps the bare model name."""
+    return model if protocol == FREE_TEXT else f"{model}{_PROTOCOL_SEP}{protocol}"
+
+
+def split_row_key(key: str) -> tuple[str, str]:
+    model, sep, protocol = key.partition(_PROTOCOL_SEP)
+    return model, protocol if sep else FREE_TEXT
+
+
 @dataclass(frozen=True)
 class Model:
     name: str

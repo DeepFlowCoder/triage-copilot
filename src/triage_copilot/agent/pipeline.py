@@ -153,6 +153,12 @@ def draft_one(ctx: Context, model: str, item: dict) -> dict:
     return row
 
 
+def _verdict_json(verdict: J.Verdict | None) -> dict | None:
+    if verdict is None:
+        return None
+    return {"supported": list(verdict.supported), "notes": list(verdict.notes)}
+
+
 def judge_one(ctx: Context, row: dict, text: str) -> dict:
     if "draft" not in row:
         return row
@@ -166,11 +172,13 @@ def judge_one(ctx: Context, row: dict, text: str) -> dict:
     judge_model = J.judge_for(ctx.registry.models[row["model"]], ctx.registry)
     verdict = J.judge(ctx.judge_runner(), judge_model, text, draft, ctx.index)
     row["judge"] = judge_model.name
-    row["verdict"] = (
-        None
-        if verdict is None
-        else {"supported": list(verdict.supported), "notes": list(verdict.notes)}
-    )
+    row["verdict"] = _verdict_json(verdict)
+    cross = J.cross_judge_for(ctx.registry.models[row["model"]], ctx.registry)
+    if cross is not None:
+        row["cross_judge"] = cross.name
+        row["cross_verdict"] = _verdict_json(
+            J.judge(ctx.judge_runner(), cross, text, draft, ctx.index)
+        )
     return row
 
 
@@ -218,9 +226,65 @@ def run_all(ctx: Context, models, items: list[dict], workers: int = 4) -> list[d
         return list(pool.map(one, jobs))
 
 
-def faithful(row: dict) -> bool | None:
-    v = row.get("verdict")
+def _is_faithful(v: dict | None) -> bool | None:
     return None if v is None else bool(v["supported"]) and all(v["supported"])
+
+
+def faithful(row: dict) -> bool | None:
+    return _is_faithful(row.get("verdict"))
+
+
+def cross_faithful(row: dict) -> bool | None:
+    return _is_faithful(row.get("cross_verdict"))
+
+
+def agreement_stats(first: list[bool], second: list[bool]) -> dict:
+    """Agreement and Cohen's kappa between two raters' calls on the same drafts."""
+    n = len(first)
+    both = sum(a and b for a, b in zip(first, second, strict=True))
+    neither = sum((not a) and (not b) for a, b in zip(first, second, strict=True))
+    yes_a, yes_b = sum(first), sum(second)
+    observed = (both + neither) / n if n else 0.0
+    expected = (yes_a / n) * (yes_b / n) + (1 - yes_a / n) * (1 - yes_b / n) if n else 0.0
+    return {
+        "n": n,
+        "agree": both + neither,
+        "agreement": observed,
+        "kappa": (observed - expected) / (1 - expected) if expected < 1 else 1.0,
+        "first_faithful": yes_a,
+        "second_faithful": yes_b,
+        "both_faithful": both,
+        "both_unfaithful": neither,
+    }
+
+
+def cross_summary(mine: list[dict]) -> dict | None:
+    """Both judges on the drafts each one could read; None when no draft has a second judge."""
+    both = [r for r in mine if faithful(r) is not None and cross_faithful(r) is not None]
+    if not both:
+        return None
+    first = [bool(faithful(r)) for r in both]
+    second = [bool(cross_faithful(r)) for r in both]
+    stats = agreement_stats(first, second)
+    claims = [s for r in both for s in r["cross_verdict"]["supported"]]
+    return {
+        "judges": [both[0]["judge"], both[0]["cross_judge"]],
+        "paired": stats["n"],
+        "faithful_drafts": [stats["first_faithful"], stats["second_faithful"]],
+        "faithful_drafts_ci95": [
+            list(wilson(stats["first_faithful"], stats["n"])),
+            list(wilson(stats["second_faithful"], stats["n"])),
+        ],
+        "cross_judge_unparsed": sum(
+            r["cross_verdict"] is None for r in mine if "cross_verdict" in r
+        ),
+        "cross_claims": len(claims),
+        "cross_supported_claims": sum(claims),
+        "agreement": stats["agreement"],
+        "both_faithful": stats["both_faithful"],
+        "both_unfaithful": stats["both_unfaithful"],
+        "kappa": stats["kappa"],
+    }
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -262,14 +326,34 @@ def summarize(rows: list[dict], ctx: Context) -> dict:
             "supported_claims": sum(claims),
             "agent_calls_cost_usd": round(sum(e.cost_usd for e in ents), 6),
         }
+        cross = cross_summary(mine)
+        if cross:
+            out[model]["cross"] = cross
     return out
+
+
+def _judges(s: dict) -> list[str]:
+    return [s["judge"], *([s["cross"]["judges"][1]] if "cross" in s else [])]
+
+
+def _shared_judges(summary: dict, model: str) -> str:
+    """Other draft models read by a judge that also reads `model`, with the judge named."""
+    shared = [
+        f"{other} ({judge})"
+        for other, o in summary.items()
+        if other != model
+        for judge in _judges(o)
+        if judge in _judges(summary[model])
+    ]
+    return ", ".join(shared) or "none"
 
 
 def table(summary: dict) -> str:
     head = (
         "| Draft model | Judge | Drafts delivered | Citations valid, first try | "
-        "Drafts needing a repair | Faithful drafts (95% CI) | Supported claims |\n"
-        "|---|---|---|---|---|---|---|\n"
+        "Drafts needing a repair | Faithful drafts (95% CI) | Supported claims | "
+        "Shares a judge with |\n"
+        "|---|---|---|---|---|---|---|---|\n"
     )
     lines = []
     for model, s in summary.items():
@@ -278,9 +362,26 @@ def table(summary: dict) -> str:
             f"| {model} | {s['judge']} | {s['delivered']}/{s['n']} | "
             f"{s['first_try_cite_validity']:.1%} | {s['n'] - s['first_try_clean']} | "
             f"{s['faithful_drafts']}/{s['judged']} ({lo:.0%} to {hi:.0%}) | "
-            f"{s['supported_claims']}/{s['claims']} |"
+            f"{s['supported_claims']}/{s['claims']} | {_shared_judges(summary, model)} |"
         )
-    return head + "\n".join(lines) + "\n"
+    out = head + "\n".join(lines) + "\n"
+    for model, s in summary.items():
+        c = s.get("cross")
+        if not c:
+            continue
+        out += (
+            f"\nThe {c['paired']} delivered {model} drafts that both judges rated:\n\n"
+            "| Judge | Faithful drafts (95% CI) |\n|---|---|\n"
+        )
+        for judge, k, ci in zip(
+            c["judges"], c["faithful_drafts"], c["faithful_drafts_ci95"], strict=True
+        ):
+            out += f"| {judge} | {k}/{c['paired']} ({ci[0]:.0%} to {ci[1]:.0%}) |\n"
+        out += (
+            f"\nThe judges agree on {c['both_faithful'] + c['both_unfaithful']}/{c['paired']} "
+            f"drafts ({c['agreement']:.0%}); Cohen's kappa between them is {c['kappa']:.2f}.\n"
+        )
+    return out
 
 
 def write_outputs(rows: list[dict], ctx: Context) -> dict:

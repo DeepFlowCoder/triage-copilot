@@ -34,7 +34,9 @@ class Completion:
 
 
 class Provider(Protocol):
-    def __call__(self, model: Model, prompt: str, max_tokens: int) -> Completion: ...
+    def __call__(
+        self, model: Model, prompt: str, max_tokens: int, response_format: dict | None = None
+    ) -> Completion: ...
 
 
 def output_cap(task: str, text: str) -> int:
@@ -43,12 +45,22 @@ def output_cap(task: str, text: str) -> int:
     return TRIAGE_OUTPUT_CAP
 
 
-def litellm_provider(model: Model, prompt: str, max_tokens: int) -> Completion:
+def litellm_provider(
+    model: Model, prompt: str, max_tokens: int, response_format: dict | None = None
+) -> Completion:
     import litellm
 
-    kwargs = {}
+    kwargs: dict = {}
     if model.api_base:
         kwargs = {"api_base": model.api_base, "api_key": LOCAL_PLACEHOLDER_KEY}
+    if response_format is not None:
+        if model.provider == "anthropic":
+            # LiteLLM turns response_format into Anthropic's deprecated output_format; the
+            # generally available field is output_config.format, which it passes through.
+            schema = response_format["json_schema"]["schema"]
+            kwargs["output_config"] = {"format": {"type": "json_schema", "schema": schema}}
+        else:
+            kwargs["response_format"] = response_format
     started = time.perf_counter()
     resp = litellm.completion(
         model=model.litellm,

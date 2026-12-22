@@ -36,6 +36,32 @@ def render(complaint: str, problems: list[str], prods: list[str], text: str | No
     return body.replace("{complaint}", complaint)
 
 
+def response_format(problems: list[str], prods: list[str]) -> dict:
+    """The JSON-schema output mode, as LiteLLM's response_format.
+
+    Anthropic's constrained output accepts no numeric bounds, so confidence is only typed as a
+    number here; parse_answer still enforces [0, 1] and counts a miss as invalid.
+    """
+    return {
+        "type": "json_schema",
+        "json_schema": {
+            "name": "triage_answer",
+            "strict": True,
+            "schema": {
+                "type": "object",
+                "properties": {
+                    "problem": {"type": "string", "enum": list(problems)},
+                    "product": {"type": "string", "enum": list(prods)},
+                    "confidence": {"type": "number"},
+                    "reason": {"type": "string"},
+                },
+                "required": ["problem", "product", "confidence", "reason"],
+                "additionalProperties": False,
+            },
+        },
+    }
+
+
 @dataclass(frozen=True)
 class Answer:
     problem: str

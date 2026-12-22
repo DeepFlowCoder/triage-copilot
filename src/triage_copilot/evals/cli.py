@@ -31,7 +31,7 @@ def _load_summary(path: Path) -> dict:
 def _spanish(summary: dict, registry: C.Registry) -> dict:
     gold_truth = {i.id: i.label for i in load_set("gold")}
     out = {}
-    for name, sets in summary["models"].items():
+    for name, sets in summary["models"].items():  # name is a row key: model and output protocol
         if "gold" in sets and "gold_es" in sets:
             d = report.spanish_drop(sets["gold"], sets["gold_es"], gold_truth)
             if d:
@@ -45,11 +45,12 @@ class Unanswered(RuntimeError):
 
 def _evaluate(runner, registry, selection: dict[str, dict[str, int | None]], summary: dict):
     problems, prods = runner.problems, runner.prods
-    for name, sets in selection.items():
+    for key, sets in selection.items():
+        name, protocol = C.split_row_key(key)
         model = registry.models[name]
         for set_name, n in sets.items():
             items = sample(load_set(set_name), n)
-            rows = runner.run(model, items)
+            rows = runner.run(model, items, protocol=protocol)
             missing = sum(e is None for _, e in rows)
             if missing:
                 raise Unanswered(
@@ -58,8 +59,9 @@ def _evaluate(runner, registry, selection: dict[str, dict[str, int | None]], sum
                 )
             s = report.summarize(model, rows, problems, prods)
             s["sample"] = n
-            summary["models"].setdefault(name, {})[set_name] = s
-            print(f"{name} {set_name}: n={s['n']} acc={s['accuracy']['value']:.3f}", flush=True)
+            s["protocol"] = protocol
+            summary["models"].setdefault(key, {})[set_name] = s
+            print(f"{key} {set_name}: n={s['n']} acc={s['accuracy']['value']:.3f}", flush=True)
     summary["spanish_drop"] = _spanish(summary, registry)
 
 
@@ -104,7 +106,7 @@ def cmd_run(args) -> int:
             if args.free_only and registry.models[n].provider not in registry.free_tier_providers:
                 sys.exit(f"{n} is not free: --free-only allows {registry.free_tier_providers}")
         selection = {
-            n: {
+            C.row_key(n, args.protocol): {
                 s: args.sample
                 for s in C.SETS_BY_TIER[registry.models[n].tier]
                 if not args.sets or s in args.sets
@@ -180,13 +182,13 @@ def _paced(provider, min_interval: float):
     last = [0.0]
     lock = threading.Lock()
 
-    def call(model, prompt, max_tokens):
+    def call(model, prompt, max_tokens, *rest):
         with lock:
             wait = last[0] + min_interval - time.monotonic()
             if wait > 0:
                 time.sleep(wait)
             last[0] = time.monotonic()
-        return provider(model, prompt, max_tokens)
+        return provider(model, prompt, max_tokens, *rest)
 
     return call
 
@@ -205,6 +207,12 @@ def main(argv: list[str] | None = None) -> int:
     r = sub.add_parser("run", help="evaluate models, or replay the cache with --offline")
     r.add_argument("--models", nargs="*")
     r.add_argument("--sets", nargs="*", choices=["bank", "gold", "gold_es"])
+    r.add_argument(
+        "--protocol",
+        choices=C.PROTOCOLS,
+        default=C.FREE_TEXT,
+        help="json_schema sends the provider's constrained-output mode; the prompt is unchanged",
+    )
     r.add_argument("--sample", type=int, help="evaluate a reproducible subset of this size")
     r.add_argument("--free-only", action="store_true", help="only providers with a free tier")
     r.add_argument("--offline", action="store_true", help="no provider calls; cache misses fail")
