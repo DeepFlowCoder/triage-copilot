@@ -163,7 +163,7 @@ def test_slide_png_and_deck_pdf_have_the_promised_size(fx, tmp_path):
     assert out.read_bytes().startswith(b"%PDF")
 
 
-def test_a_comparison_that_stops_being_true_fails_the_build_naming_the_sentence(tmp_path):
+def _copy_results(tmp_path):
     for rel in (
         "data/MANIFEST.json",
         "data/labels.json",
@@ -180,11 +180,47 @@ def test_a_comparison_that_stops_being_true_fails_the_build_naming_the_sentence(
         (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(C.ROOT / rel, tmp_path / rel)
     shutil.copytree(C.ROOT / "docs" / "decisions", tmp_path / "docs" / "decisions")
+
+
+def _edit_json(path, change):
+    data = json.loads(path.read_text())
+    change(data)
+    path.write_text(json.dumps(data))
+
+
+def _local_below(d):
+    d["rows"]["local_only"]["accuracy"] = {"value": 0.30, "low": 0.28, "high": 0.32}
+
+
+def _chosen_below(d):
+    d["chosen"]["accuracy"] = d["llm_accuracy"]["value"] - 0.05
+
+
+def _baseline_leads(d):
+    top = max(d["sampled"]["bank"]["labels"], key=d["sampled"]["bank"]["labels"].get)
+    d["sampled"]["bank"]["labels"][top] = 1990
+
+
+def _other_llm(d):
+    d["llm"] = "some-other-model"
+
+
+@pytest.mark.parametrize(
+    "file, change, sentence",
+    [
+        ("results/cascade_test.json", _local_below, "scored above every language model"),
+        ("results/cascade_sweep.json", _chosen_below, "at or above the language-model-only"),
+        ("data/MANIFEST.json", _baseline_leads, "baseline is last"),
+        ("results/cascade_test.json", _other_llm, "priced in the ROI is the best small one"),
+    ],
+)
+def test_a_comparison_that_stops_being_true_fails_the_build_naming_the_sentence(
+    tmp_path, file, change, sentence
+):
+    _copy_results(tmp_path)
     facts.load(tmp_path)
-    test = json.loads((tmp_path / "results/cascade_test.json").read_text())
-    test["rows"]["local_only"]["accuracy"] = {"value": 0.30, "low": 0.28, "high": 0.32}
-    (tmp_path / "results/cascade_test.json").write_text(json.dumps(test))
-    with pytest.raises(facts.ClaimError, match="scored above every language model"):
+    _edit_json(tmp_path / file, change)
+    with pytest.raises(facts.ClaimError, match=sentence):
         facts.load(tmp_path)
 
 
@@ -195,12 +231,16 @@ def test_a_comparison_that_stops_being_true_fails_the_build_naming_the_sentence(
 @pytest.mark.parametrize("width", [500, 1280, 2400])
 def test_viewable_deck_fits_the_window_without_growing_past_full_size(fx, tmp_path, width):
     page = tmp_path / "index.html"
-    page.write_text(
-        pages.shell(
-            "en", "t", "".join(pages.deck_slides(fx, "en")), build.FONTS.as_uri() + "/", "auto"
-        ),
-        encoding="utf-8",
+    html = pages.shell(
+        "en", "t", "".join(pages.deck_slides(fx, "en")), build.FONTS.as_uri() + "/", "auto"
     )
+    # Measured after the page's own fit script has run, so it sees the rendered size.
+    probe = (
+        "<script>var p=document.createElement('pre');p.id='probe';"
+        "p.textContent='w='+document.querySelector('.slide').getBoundingClientRect().width"
+        "+';sw='+document.documentElement.scrollWidth;document.body.appendChild(p)</script>"
+    )
+    page.write_text(html.replace("</body>", probe + "</body>"), encoding="utf-8")
     dom = subprocess.run(
         [
             build.chrome_path(),
@@ -220,3 +260,7 @@ def test_viewable_deck_fits_the_window_without_growing_past_full_size(fx, tmp_pa
     ).stdout
     fit = float(dom.split("--fit: ", 1)[1].split(";", 1)[0])
     assert fit == pytest.approx(min(1.0, width / 1920), abs=0.01)
+    probe_text = dom.split('<pre id="probe">', 1)[1].split("</pre>", 1)[0]
+    shown, scroll = (float(x.split("=")[1]) for x in probe_text.split(";"))
+    assert shown == pytest.approx(min(width, 1920), abs=2)
+    assert scroll <= width

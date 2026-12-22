@@ -174,7 +174,7 @@ DECK = {
             fig="roi",
             title="Between US${roi_low} and US${roi_high} a month, if the assumptions hold",
             body=[
-                "Measured: the model cost is US${local_cost} against US${llm_model_cost} per {per_k} for the best small language model.",
+                "Measured: the model cost is US${local_cost} against US${best_llm_cost} per {per_k} for the best small language model.",
                 "Assumed, because public data cannot measure them: {complaints_month} complaints a month, US${hourly} an hour and the minutes in each scenario. Every answer is still reviewed by a person.",
             ],
         ),
@@ -306,7 +306,7 @@ DECK = {
             fig="roi",
             title="Entre US${roi_low} y US${roi_high} al mes, si los supuestos se cumplen",
             body=[
-                "Medido: el costo del modelo es US${local_cost} frente a US${llm_model_cost} por {per_k} del mejor modelo de lenguaje pequeño.",
+                "Medido: el costo del modelo es US${local_cost} frente a US${best_llm_cost} por {per_k} del mejor modelo de lenguaje pequeño.",
                 "Supuesto, porque los datos públicos no lo miden: {complaints_month} quejas al mes, US${hourly} la hora y los minutos de cada escenario. Cada respuesta sigue revisándola una persona.",
             ],
         ),

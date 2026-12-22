@@ -60,7 +60,7 @@ class ClaimError(ValueError):
     """A sentence in copy.py or copy_social.py no longer matches the results."""
 
 
-def _check_claims(f: Facts, local: dict, llm: dict, sweep: dict) -> None:
+def _check_claims(f: Facts, local: dict, llm: dict, sweep: dict, test: dict) -> None:
     """Fail when a comparison the copy states stops being true, naming the sentence to rewrite.
 
     Numbers refresh from results/ on their own; these sentences do not.
@@ -82,6 +82,16 @@ def _check_claims(f: Facts, local: dict, llm: dict, sweep: dict) -> None:
         ),
         "'middle thresholds scored higher on validation' (slide cascade, local carousel)": (
             max(p["accuracy"] for p in sweep["points"]) > ch["accuracy"]
+        ),
+        "'the chosen point sits at or above the language-model-only point' (curve alt text)": (
+            ch["accuracy"] >= sweep["llm_accuracy"]["value"]
+        ),
+        "'the always-one-label baseline is last' (eval alt text)": (
+            f.routes[0]["kind"] == "baseline"
+            and all(f.routes[0]["acc"] < r["acc"] for r in f.routes[1:])
+        ),
+        "'the language model priced in the ROI is the best small one' (ROI slide, ROI post)": (
+            test["llm"] == llm["name"]
         ),
         "'most Spanish intervals include zero' (slide spanish)": zero_ci * 2 > len(f.spanish),
         "'the highest and lowest faithful rows have different judges' (slide faithful)": (
@@ -195,8 +205,6 @@ def load(root: Path = C.ROOT) -> Facts:
                 share=a_["faithful_drafts"] / a_["judged"] * 100,
                 lo=lo_ * 100,
                 hi=hi_ * 100,
-                cost=a_["agent_calls_cost_usd"] / a_["n"] * 1000,
-                n=a_["n"],
             )
         )
     hi_a, lo_a = max(f.agent, key=lambda x: x["share"]), min(f.agent, key=lambda x: x["share"])
@@ -247,8 +255,7 @@ def load(root: Path = C.ROOT) -> Facts:
     t["roi_manual_min"], t["roi_review_min"] = f"{base['manual_min']:g}", f"{base['review_min']:g}"
     t["roi_low"] = f"{min(x['saved'] for x in f.roi):,.0f}"
     t["roi_high"] = f"{max(x['saved'] for x in f.roi):,.0f}"
-    t["llm_model_cost"] = f"{llm_cost:.4f}"
-    _check_claims(f, best_local, best_llm, sweep)
+    _check_claims(f, best_local, best_llm, sweep, test)
     for name in [r["name"] for r in f.routes] + [x["name"] for x in f.agent + f.spanish]:
         f.extra |= numbers_in(name)
     for name in {x["judge"] for x in f.agent}:
