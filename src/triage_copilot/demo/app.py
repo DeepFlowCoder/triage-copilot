@@ -6,6 +6,8 @@ import json
 import os
 import secrets
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING
 
 import gradio as gr
 from fastapi import FastAPI, HTTPException
@@ -18,6 +20,9 @@ from triage_copilot.demo import roi as R
 from triage_copilot.demo import texts as T
 from triage_copilot.demo.limits import Limiter, MemoryUsage, visitor_id
 from triage_copilot.evals import config as EC
+
+if TYPE_CHECKING:
+    from triage_copilot.demo.live import LiveResult
 
 MIN_PASTE_CHARS, MAX_PASTE_CHARS = 30, 3000
 # What Terraform stores in the secret until the owner adds the real key.
@@ -32,6 +37,8 @@ class Settings:
     salt: str = field(default_factory=lambda: secrets.token_hex(8))
     live_factory: object = None  # () -> LiveService, called once on the first live request
     masker: object = None  # (text) -> Masked; the Presidio masker when None
+    # A file the Bandeja appends its correction log to; None keeps the log in each browser.
+    review_log: Path | None = None
 
     @classmethod
     def from_environment(cls) -> Settings:
@@ -143,51 +150,52 @@ class Demo:
             if example is None:
                 return "Elige una queja o pega una.", "", "", ""
             return self.precomputed(example)
-        if len(pasted) < MIN_PASTE_CHARS or len(pasted) > MAX_PASTE_CHARS:
-            return (
-                f"La queja debe tener entre {MIN_PASTE_CHARS} y {MAX_PASTE_CHARS} caracteres.",
-                "",
-                "",
-                "",
-            )
-        # Imported here: Presidio and spaCy add about a second to every cold start otherwise.
-        from triage_copilot.privacy.mask import get_masker
-
-        masked = (self.settings.masker or get_masker().mask)(pasted)
-        # Never weaker than refusing: whatever the old check still finds after masking stops here.
-        if find_pii(masked.text):
-            return (T.PII_REFUSED, "", "", "")
-        pasted, mask_notice = masked.text, T.mask_notice(masked)
+        pasted, mask_notice, refused = self.prepare(pasted)
+        if refused:
+            return refused, "", "", ""
         if mode != LIVE:
             return self.local_only(
                 pasted,
                 mask_notice + "Modo precalculado: no se llama a ningún modelo externo.",
             )
-        if not self.settings.live_key:
-            return self._fallback(
-                pasted, mask_notice + "El modo en vivo no está activo en esta instancia."
-            )
-        decision = self.settings.limiter.take(visitor_id(client_ip(request), self.settings.salt))
-        if not decision.allowed:
-            return self._fallback(pasted, mask_notice + decision.reason)
-        try:
-            result = self.live().run(pasted)
-        except Exception as e:
-            return self._fallback(
-                pasted, mask_notice + f"El modo en vivo falló ({type(e).__name__})."
-            )
-        if result.reply is None:
-            return self._fallback(
-                pasted,
-                mask_notice
-                + "El agente no produjo un borrador que pase las verificaciones de citas.",
-            )
+        result, reason = self.try_live(pasted, client_ip(request))
+        if result is None:
+            return self._fallback(pasted, mask_notice + reason)
         return (
             mask_notice + T.cascade_line(result.label, result.confidence, result.source),
             result.reply,
             "\n".join(f"- `{i}`: {t}" for i, t in result.sources.items()),
             T.meter_line(result),
         )
+
+    def prepare(self, pasted: str) -> tuple[str, str, str | None]:
+        """The text to send on and its masking notice, or a reason no model may see it."""
+        if len(pasted) < MIN_PASTE_CHARS or len(pasted) > MAX_PASTE_CHARS:
+            msg = f"La queja debe tener entre {MIN_PASTE_CHARS} y {MAX_PASTE_CHARS} caracteres."
+            return pasted, "", msg
+        # Imported here: Presidio and spaCy add about a second to every cold start otherwise.
+        from triage_copilot.privacy.mask import get_masker
+
+        masked = (self.settings.masker or get_masker().mask)(pasted)
+        # Never weaker than refusing: whatever the old check still finds after masking stops here.
+        if find_pii(masked.text):
+            return pasted, "", T.PII_REFUSED
+        return masked.text, T.mask_notice(masked), None
+
+    def try_live(self, pasted: str, ip: str) -> tuple[LiveResult | None, str]:
+        """The live result, or None with the reason the local model answers instead."""
+        if not self.settings.live_key:
+            return None, "El modo en vivo no está activo en esta instancia."
+        decision = self.settings.limiter.take(visitor_id(ip, self.settings.salt))
+        if not decision.allowed:
+            return None, decision.reason
+        try:
+            result = self.live().run(pasted)
+        except Exception as e:
+            return None, f"El modo en vivo falló ({type(e).__name__})."
+        if result.reply is None:
+            return None, "El agente no produjo un borrador que pase las verificaciones de citas."
+        return result, ""
 
     def _fallback(self, pasted: str, reason: str):
         """Local cascade on the pasted text: a reply drafted for another complaint would mislead."""
@@ -308,13 +316,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "no such example")
         return demo.examples[index]
 
+    from triage_copilot.demo import bandeja_routes
+
+    # Before the Gradio mount at "/", which would otherwise answer every path.
+    bandeja_routes.mount(app, demo, settings.review_log)
     return gr.mount_gradio_app(app, build_blocks(demo), path="/")
 
 
-def main() -> None:
+def main(review_log: Path | None = None) -> None:
     import uvicorn
 
     from triage_copilot.demo import tracing
 
     tracing.configure(os.environ.get("TRIAGE_TRACE", "none"))
-    uvicorn.run(create_app(), host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))  # noqa: S104
+    settings = Settings.from_environment()
+    settings.review_log = review_log
+    uvicorn.run(create_app(settings), host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))  # noqa: S104

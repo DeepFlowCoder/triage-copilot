@@ -40,10 +40,15 @@ def load_review(path: Path | None = None) -> dict[int, dict]:
     path = path or DATA / "gold_review.jsonl"
     if not path.exists():
         return {}
+    return parse_review(_read(path), path.name)
+
+
+def parse_review(records: list[dict], source: str = "gold_review.jsonl") -> dict[int, dict]:
+    """Check review records already read, with the same rules as the file."""
     problems = set(labels())
     review: dict[int, dict] = {}
-    for n, r in enumerate(_read(path), 1):
-        where = f"{path.name} record {n} (id {r.get('id')})"
+    for n, r in enumerate(records, 1):
+        where = f"{source} record {n} (id {r.get('id')})"
         decision = r.get("decision")
         if decision not in DECISIONS:
             raise ReviewError(f"{where}: decision {decision!r} is not one of {DECISIONS}")
@@ -57,12 +62,14 @@ def load_review(path: Path | None = None) -> dict[int, dict]:
     return review
 
 
-def load_set(name: str, data: Path = DATA) -> list[Item]:
+def load_set(name: str, data: Path = DATA, review: dict[int, dict] | None = None) -> list[Item]:
+    """A set; `review` replaces the file's decisions, so a rescore can use a review in memory."""
     if name == "bank":
         return [
             Item(r["id"], r["narrative"], r["label"], "bank") for r in _read(data / "bank.jsonl")
         ]
-    review = load_review(data / "gold_review.jsonl")
+    if review is None:
+        review = load_review(data / "gold_review.jsonl")
     items = []
     source = "gold_candidates.jsonl" if name == "gold" else "gold_es.jsonl"
     rows = _read(data / source)

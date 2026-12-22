@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bandeja · Triage Copilot</title>
+  <link rel="stylesheet" href="/bandeja/assets/bandeja.css">
+</head>
+<body>
+  <header class="top">
+    <h1>Triage Copilot</h1>
+    <nav aria-label="Páginas de la demo">
+      <a href="/">Probar · Evals · ROI</a>
+      <a href="/bandeja" aria-current="page">Bandeja</a>
+    </nav>
+  </header>
+
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tab-bandeja" aria-selected="true" aria-controls="view-bandeja">Bandeja</button>
+    <button role="tab" id="tab-calidad" aria-selected="false" aria-controls="view-calidad">Calidad</button>
+  </div>
+
+  <main>
+    <noscript>La Bandeja necesita JavaScript.</noscript>
+
+    <section id="view-bandeja" role="tabpanel" aria-labelledby="tab-bandeja">
+      <div class="toolbar">
+        <div class="filters" id="filters" role="group" aria-label="Filtros"></div>
+        <label class="field">Equipo
+          <select id="team"><option value="">Todos</option></select>
+        </label>
+        <button id="new-btn" class="primary">Nueva queja</button>
+        <label class="field grow">Revisor
+          <input id="reviewer" type="text" maxlength="80" placeholder="Tu nombre" autocomplete="name">
+        </label>
+        <button id="export-btn">Exportar archivos</button>
+        <button id="reset-btn">Reiniciar</button>
+      </div>
+      <p class="muted" id="storage"></p>
+      <p class="notice" id="notice" role="status" hidden></p>
+      <div id="export-panel" class="panel" hidden></div>
+      <div id="new-panel" class="panel" hidden></div>
+
+      <div class="split">
+        <ul id="list" class="list" aria-label="Quejas"><li class="empty">Cargando quejas…</li></ul>
+        <article id="detail" class="detail" aria-live="polite"></article>
+      </div>
+    </section>
+
+    <section id="view-calidad" role="tabpanel" aria-labelledby="tab-calidad" hidden>
+      <p>Recalcula la exactitud de cada modelo sobre el conjunto de oro con tus decisiones, y el acuerdo entre
+        tus calificaciones y las del juez. No llama a ningún modelo y cuesta US$0.</p>
+      <button id="quality-btn" class="primary">Recalcular</button>
+      <div id="quality"></div>
+    </section>
+  </main>
+  <script src="/bandeja/assets/bandeja.js"></script>
+</body>
+</html>

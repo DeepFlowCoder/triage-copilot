@@ -263,7 +263,7 @@ Order of commands for a full run (each is cached, so a stopped run resumes where
 uv run triage-evals translate                  # 1. build data/gold_es.jsonl; run is blocked without it
 uv run triage-evals run                        # 2. all models on their sets; writes results/ and the table below
 uv run triage-evals flags                      # 3. results/gold_flags.jsonl from the three strong models
-# 4. a person reviews the flagged candidates and writes data/gold_review.jsonl (docs/gold-review.md)
+# 4. a person reviews the flagged candidates in the Bandeja and exports data/gold_review.jsonl (docs/gold-review.md)
 uv run triage-evals run --offline              # 5. rescore every model on the reviewed gold; no calls, no cost
 uv run triage-evals run --offline --check      # replay the cache with no keys; CI runs this
 uv run triage-evals run --free-only --sample 300   # free-tier Gemini and the local model only
@@ -379,16 +379,37 @@ the full test split from `make data`, so CI does not replay it.
 `triage-demo serve` runs one FastAPI app with a Gradio page (Spanish on screen) in a single
 container. Tabs: **Probar** (14 real complaints with the cascade's answer and the agent's cited
 reply, precomputed in `data/demo_examples.jsonl`, plus a box to paste one), **Evals** (the
-tables and curves above) and **ROI** (editable assumptions).
+tables and curves above) and **ROI** (editable assumptions). A separate page, the **Bandeja**
+at `/bandeja`, is linked from the header.
 
 ```
 uv run triage-demo serve                 # http://localhost:8080, needs no key
+uv run triage-demo serve --review-log team/log.jsonl   # the Bandeja's log in a shared file
 uv run triage-demo precompute            # rebuild data/demo_examples.jsonl from the committed results
 uv run triage-demo site --out site       # build the static copy that GitHub Pages serves
 uv run triage-demo upload --project P --dataset triage   # cases + embeddings to BigQuery
 uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs it after each deploy
 ```
 
+- **Bandeja** (`/bandeja`). A complaint inbox where a company's own support staff manage
+  complaints with the model and correct it; it is the system, not a review the author did. It
+  lists the 200 gold candidates by date with the local model's label, confidence and team
+  (`config/routing.yaml`), with filters for all, to review (the 102 flags), decided and team.
+  For each complaint the reviewer reads the text and its Spanish mirror and checks the
+  translation, decides the final label among the 12 or marks it undecidable, rates each claim of
+  each draft against its cited text (the judge's verdict shows only after every claim is rated),
+  approves or rejects drafts, and closes with a CFPB company response. A pasted complaint uses
+  live mode with its limits and personal-data check. Every change is a line
+  `{id, field, before, after, reviewer, at}` of a correction log, kept in the browser in the
+  public demo and in a team file with `--review-log` (no sign-in: internal networks only).
+  **Exportar archivos** writes `data/gold_review.jsonl`, `data/judge_ratings.jsonl` and
+  `data/translation_review.jsonl`, which `triage-evals run --offline` and
+  `triage-agent agreement` read; **Calidad** recomputes accuracy per model and person-judge kappa
+  with `POST /api/quality` and no model call. The page is static and uses no Gradio session
+  memory, which would keep the Cloud Run instance billed
+  ([decision 8](docs/decisions/0008-bandeja-corrections-without-session-memory.md),
+  [gold review](docs/gold-review.md), [judge review](docs/judge-review.md)). The two earlier
+  relabels (18459922, 18587231) show as examples; the published tables do not use them.
 - **Cascade connected to the agent.** In live mode the cascade classifies the pasted complaint
   and that answer is what the agent's `classify_complaint` tool returns. The agent then drafts a
   cited reply with `gemini-3.1-flash-lite`.

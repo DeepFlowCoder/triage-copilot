@@ -1,0 +1,316 @@
+"use strict";
+/* The Bandeja page. State lives in the correction log: one line {id, field, before, after,
+   reviewer, at} per change. The browser keeps it (localStorage) or, when the server runs with a
+   review log, the team file keeps it. No framework and no build step. */
+
+const STORE = "bandeja.log.v1", WHO = "bandeja.reviewer";
+const S = {
+  cfg: null, list: [], seed: [], mine: [], filter: "all", team: "", selected: null,
+  detail: null,
+};
+const $ = (id) => document.getElementById(id);
+
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === false || v == null) continue;
+    if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
+    else if (k === "class") el.className = v;
+    else el.setAttribute(k, v === true ? "" : v);
+  }
+  for (const kid of kids.flat()) if (kid != null && kid !== false) el.append(kid);
+  return el;
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : `Error ${res.status}`);
+  return data;
+}
+
+function say(text) { const n = $("notice"); n.textContent = text; n.hidden = !text; }
+
+// ---- the log -------------------------------------------------------------------------------
+
+const log = () => S.seed.concat(S.mine);
+const latest = () => { const m = new Map(); for (const e of log()) m.set(`${e.id}|${e.field}`, e); return m; };
+const value = (id, field) => { const e = latest().get(`${id}|${field}`); return e ? e.after : null; };
+const statusOf = (id) => value(id, "status") || "Nueva";
+const finalOf = (id) => value(id, "final_label");
+
+async function record(id, field, after) {
+  const who = $("reviewer").value.trim();
+  if (!who) { say("Escribe tu nombre en «Revisor» antes de cambiar algo: cada cambio queda con quién lo hizo."); $("reviewer").focus(); return; }
+  const before = value(id, field);
+  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  const at = new Date().toISOString();
+  const entries = [{ id, field, before, after, reviewer: who, at }];
+  const status = statusOf(id);
+  const want = field === "outcome" && after ? "Cerrada"
+    : field.startsWith("draft:") && after === "approved" ? "Respondida"
+    : status === "Nueva" && field !== "status" && field !== "complaint" ? "En revisión" : null;
+  if (want && status !== "Cerrada" && want !== status) entries.push({ id, field: "status", before: status, after: want, reviewer: who, at });
+  say("");
+  try {
+    if (S.cfg.storage === "file") S.mine = await api("/api/bandeja/log", { entries });
+    else { S.mine.push(...entries); localStorage.setItem(STORE, JSON.stringify(S.mine)); }
+  } catch (e) { say(`No se guardó el cambio: ${e.message}`); return; }
+  render();
+}
+
+// ---- complaints ----------------------------------------------------------------------------
+
+function newComplaints() {
+  return log().filter((e) => e.field === "complaint" && e.after).map((e) => ({
+    id: e.id, date: e.at.slice(0, 10), company: "Queja nueva", cfpb_label: null, new: true,
+    local_label: e.after.label, local_confidence: e.after.confidence, team: e.after.team, flagged: false,
+    data: e.after,
+  }));
+}
+const all = () => newComplaints().concat(S.list);
+const shown = () => all().filter((c) =>
+  (S.filter === "all" || (S.filter === "review" && c.flagged) || (S.filter === "decided" && finalOf(c.id))) &&
+  (!S.team || c.team === S.team));
+
+function renderFilters() {
+  const items = all();
+  const defs = [["all", `Todas · ${items.length}`], ["review", `Por revisar · ${items.filter((c) => c.flagged).length}`],
+    ["decided", `Decididas · ${items.filter((c) => finalOf(c.id)).length}`]];
+  const box = $("filters"); box.replaceChildren();
+  for (const [key, text] of defs) box.append(h("button", { "aria-pressed": String(S.filter === key), onclick: () => { S.filter = key; render(); } }, text));
+}
+
+const short = (label) => label.length > 46 ? label.slice(0, 44) + "…" : label;
+
+function renderList() {
+  const ul = $("list"); ul.replaceChildren();
+  const rows = shown();
+  if (!rows.length) ul.append(h("li", { class: "empty" }, "No hay quejas con este filtro."));
+  for (const c of rows) {
+    const st = statusOf(c.id), decided = finalOf(c.id);
+    ul.append(h("li", {}, h("button", { "aria-current": String(S.selected === c.id), onclick: () => select(c.id) },
+      h("div", { class: "row between" }, h("span", { class: "id" }, `${c.new ? "nueva" : c.id} · ${c.date}`), h("span", { class: "badge" }, st)),
+      h("div", { class: "lbl" }, c.company),
+      h("div", { class: "row" },
+        h("span", { class: "lbl" }, `${short(c.local_label)} · ${Math.round(c.local_confidence * 100)} %`),
+        h("span", { class: "badge accent" }, c.team),
+        c.flagged && h("span", { class: "badge" }, "por revisar"),
+        decided && h("span", { class: "badge ok" }, "decidida")))));
+  }
+}
+
+async function select(id) {
+  S.selected = id;
+  S.detail = null;
+  const c = newComplaints().find((x) => x.id === id);
+  if (c) S.detail = { ...c, text: c.data.text, drafts: [] };
+  else {
+    try { S.detail = await api(`/api/bandeja/complaints/${id}`); } catch (e) { say(e.message); }
+  }
+  render();
+}
+
+function seg(options, current, onpick) {
+  return h("span", { class: "seg" }, options.map(([val, text, cls]) =>
+    h("button", { class: cls, "aria-pressed": String(current === val), onclick: () => onpick(current === val ? null : val) }, text)));
+}
+
+function renderDetail() {
+  const box = $("detail"); box.replaceChildren();
+  const d = S.detail;
+  if (!d) { box.append(h("p", { class: "empty" }, "Elige una queja de la lista.")); return; }
+  const id = d.id, st = statusOf(id), isNew = !!d.new;
+  box.append(
+    h("div", { class: "row between" },
+      h("h2", {}, isNew ? "Queja nueva" : `Queja ${id}`),
+      h("label", { class: "field" }, "Estado",
+        h("select", { onchange: (ev) => record(id, "status", ev.target.value) },
+          S.cfg.statuses.map((s) => h("option", { value: s, selected: s === st }, s))))),
+    h("p", { class: "muted" }, isNew ? `Registrada el ${d.date}` : `${d.company} · ${d.date} · ${d.sub_product}`));
+
+  box.append(h("h3", {}, "Texto"));
+  if (isNew) box.append(h("div", { class: "text" }, d.text));
+  else {
+    const tr = value(id, "translation");
+    box.append(h("div", { class: "cols" },
+      h("div", {}, h("div", { class: "muted" }, "Original en inglés"), h("div", { class: "text" }, d.text)),
+      h("div", {}, h("div", { class: "muted" }, "Espejo en español (traducido por un modelo)"), h("div", { class: "text" }, d.text_es))),
+      h("div", { class: "row", style: "margin-top:8px" }, h("span", {}, "¿La traducción es fiel?"),
+        seg([["fine", "Correcta", "yes"], ["wrong", "Incorrecta", "no"]], tr, (v) => record(id, "translation", v))));
+  }
+
+  box.append(h("h3", {}, "Categoría"));
+  const noDecision = S.cfg.no_decision, fin = finalOf(id);
+  const kv = h("dl", { class: "kv" },
+    !isNew && [h("dt", {}, "Etiqueta del cliente (CFPB)"), h("dd", {}, d.cfpb_label)],
+    h("dt", {}, "Modelo local"), h("dd", {}, `${d.local_label} · confianza ${Math.round(d.local_confidence * 100)} % · equipo ${d.team}`));
+  if (!isNew) {
+    kv.append(h("dt", {}, "Modelos fuertes"),
+      h("dd", {}, Object.entries(d.votes).map(([m, v]) => h("div", {}, `${m}: ${v || "(sin respuesta válida)"}`))));
+  }
+  box.append(kv);
+  box.append(h("label", { class: "field", style: "margin-top:12px" }, "Categoría final",
+    h("select", { onchange: (ev) => record(id, "final_label", ev.target.value || null) },
+      h("option", { value: "" }, "Sin decidir"),
+      S.cfg.labels.map((l) => h("option", { value: l, selected: fin === l }, `${l} · ${S.cfg.team_of[l]}`)),
+      h("option", { value: noDecision, selected: fin === noDecision }, "No se puede decidir (sale del conjunto de oro)"))));
+  box.append(h("details", { style: "margin-top:8px" }, h("summary", {}, "Guía de categorías"),
+    h("dl", { class: "kv" }, S.cfg.labels.map((l) => [h("dt", {}, l), h("dd", {}, S.cfg.guide[l])]))));
+
+  box.append(h("h3", {}, "Borradores de respuesta"));
+  if (isNew) renderNewDraft(box, d); else if (!d.drafts.length) box.append(h("p", { class: "muted" }, "Esta queja no tiene borradores guardados."));
+  else for (const dr of d.drafts) box.append(renderDraft(id, dr));
+
+  box.append(h("h3", {}, "Cierre"));
+  const out = value(id, "outcome");
+  box.append(h("div", { class: "row" },
+    h("label", { class: "field" }, "Resultado para la CFPB",
+      h("select", { id: "outcome" }, h("option", { value: "" }, "Elige…"),
+        S.cfg.outcomes.map((o) => h("option", { value: o, selected: o === out }, o)))),
+    h("button", { class: "primary", onclick: () => { const v = $("outcome").value; if (v) record(id, "outcome", v); else say("Elige un resultado para cerrar la queja."); } }, "Cerrar queja")));
+
+  const mine = log().filter((e) => e.id === id);
+  box.append(h("h3", {}, `Registro de correcciones · ${mine.length}`),
+    mine.length ? h("ul", { class: "log" }, mine.map((e) => h("li", {}, `${e.at.slice(0, 19).replace("T", " ")} · ${e.reviewer} · ${e.field}: ${JSON.stringify(e.before)} → ${e.field === "complaint" ? "…" : JSON.stringify(e.after)}`)))
+      : h("p", { class: "muted" }, "Sin cambios todavía."));
+}
+
+function sourceCite(c) {
+  return h("details", { class: "cite" }, h("summary", {}, `${c.id} · ${c.title}`), h("pre", {}, c.text || "(texto no disponible)"));
+}
+
+function renderDraft(id, dr) {
+  const n = dr.claims.length;
+  const given = dr.claims.map((_, i) => value(id, `claim:${dr.model}:${i + 1}`));
+  const rated = given.filter((g) => g !== null).length, complete = rated === n;
+  const dec = value(id, "draft:" + dr.model);
+  const el = h("div", { class: "draft" },
+    h("div", { class: "row between" }, h("strong", {}, dr.model), h("span", { class: "badge" }, `borrador en ${dr.language === "es" ? "español" : "inglés"}`)),
+    h("p", {}, dr.greeting));
+  dr.claims.forEach((c, i) => {
+    el.append(h("div", { class: "claim" }, h("p", {}, `${i + 1}. ${c.text}`), c.cites.map(sourceCite),
+      h("div", { class: "row" }, h("span", {}, "¿La fuente lo respalda?"),
+        seg([[true, "Sí", "yes"], [false, "No", "no"]], given[i], (v) => record(id, `claim:${dr.model}:${i + 1}`, v)),
+        complete && dr.verdicts.map((v) => h("span", { class: "badge " + (v.supported[i] ? "ok" : "bad"), title: v.notes[i] }, `${v.judge}: ${v.supported[i] ? "sí" : "no"}`)))));
+  });
+  el.append(h("p", {}, dr.closing));
+  if (!complete) el.append(h("p", { class: "muted" }, `${rated} de ${n} afirmaciones calificadas. El veredicto del juez aparece cuando califiques todas.`));
+  else {
+    const mine = given.every(Boolean);
+    el.append(h("div", { class: "verdict" }, `Tu calificación: ${mine ? "fiel" : "no fiel"}. `,
+      dr.verdicts.map((v) => `${v.judge}: ${v.supported.every(Boolean) ? "fiel" : "no fiel"}. `).join(""),
+      dr.verdicts.some((v) => v.supported.every(Boolean) !== mine) ? "No coinciden." : "Coinciden."));
+  }
+  el.append(h("div", { class: "row", style: "margin-top:8px" },
+    seg([["approved", "Aprobar borrador", "yes"], ["rejected", "Rechazar borrador", "no"]], dec, (v) => {
+      if (v === "approved" && !complete) say("Califica todas las afirmaciones antes de aprobar el borrador."); else record(id, "draft:" + dr.model, v);
+    })));
+  return el;
+}
+
+function renderNewDraft(box, d) {
+  const r = d.data;
+  if (r.notice) box.append(h("p", { class: "notice" }, r.notice));
+  if (!r.reply) { box.append(h("p", { class: "muted" }, "Sin borrador: el modo en vivo no respondió.")); return; }
+  const dec = value(d.id, "draft:live");
+  box.append(h("div", { class: "draft" }, h("div", { class: "text" }, r.reply),
+    h("details", {}, h("summary", {}, "Fuentes citadas"), h("ul", {}, Object.entries(r.sources).map(([k, t]) => h("li", {}, `${k}: ${t}`)))),
+    h("div", { class: "row", style: "margin-top:8px" },
+      seg([["approved", "Aprobar borrador", "yes"], ["rejected", "Rechazar borrador", "no"]], dec, (v) => record(d.id, "draft:live", v)))));
+}
+
+// ---- new complaint, export, quality ---------------------------------------------------------
+
+function newPanel() {
+  const p = $("new-panel"); p.hidden = !p.hidden; if (p.hidden) return;
+  const L = S.cfg.limits;
+  p.replaceChildren(
+    h("p", {}, "Pega una queja. Si el modo en vivo está activo se redacta un borrador con citas; si no, responde solo el modelo local."),
+    h("p", { class: "muted" }, `Límites del modo en vivo: ${L.per_visitor_per_day} por visitante y ${L.total_per_day} en total al día; ${L.min_chars} a ${L.max_chars} caracteres. No pegues datos personales: se revisan antes de enviar.`),
+    h("textarea", { id: "new-text", placeholder: "Texto en inglés o español" }),
+    h("div", { class: "row", style: "margin-top:8px" },
+      h("button", { class: "primary", id: "new-go", onclick: sendNew }, "Clasificar y redactar"), h("button", { onclick: () => { p.hidden = true; } }, "Cancelar")));
+}
+
+async function sendNew() {
+  const text = $("new-text").value;
+  if (!$("reviewer").value.trim()) { say("Escribe tu nombre en «Revisor» primero."); $("reviewer").focus(); return; }
+  $("new-go").disabled = true; say("");
+  try {
+    const out = await api("/api/bandeja/new", { text });
+    const id = "N-" + Date.now().toString(36);
+    await record(id, "complaint", out);
+    $("new-panel").hidden = true;
+    select(id);
+  } catch (e) { say(e.message); }
+  $("new-go").disabled = false;
+}
+
+async function exportFiles() {
+  const panel = $("export-panel");
+  try {
+    const files = await api("/api/bandeja/export", { log: log() });
+    panel.hidden = false;
+    panel.replaceChildren(h("p", {}, "Archivos listos. Cópialos a la carpeta data/ del repositorio y corre triage-evals run --offline y triage-agent agreement."),
+      h("ul", {}, Object.entries(files).map(([name, text]) => {
+        const lines = text.split("\n").filter(Boolean).length;
+        return h("li", {}, h("a", { download: name, href: URL.createObjectURL(new Blob([text], { type: "application/x-ndjson" })) }, `data/${name}`), ` · ${lines} ${lines === 1 ? "línea" : "líneas"}`);
+      })));
+  } catch (e) { say(e.message); }
+}
+
+const pct = (x) => `${(x * 100).toFixed(1)}`;
+async function quality() {
+  const box = $("quality"); box.replaceChildren(h("p", { class: "muted" }, "Calculando…"));
+  try {
+    const q = await api("/api/quality", { log: log() });
+    const a = q.agreement;
+    box.replaceChildren(
+      h("p", {}, `Conjunto de oro: ${q.n_gold} quejas (${q.n_published} publicadas); decisiones tuyas: ${q.decisions}.`),
+      h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Modelo"), h("th", { class: "num" }, "Publicado, %"), h("th", { class: "num" }, "Con tu revisión, % (IC 95 %)"), h("th", { class: "num" }, "Cambio, pts"))),
+        h("tbody", {}, q.models.map((m) => h("tr", {}, h("td", {}, m.model + (m.protocol === "free_text" ? "" : ` (${m.protocol})`)),
+          h("td", { class: "num" }, pct(m.published.value)),
+          h("td", { class: "num" }, `${pct(m.reviewed.value)} [${pct(m.reviewed.low)}, ${pct(m.reviewed.high)}]`),
+          h("td", { class: "num" }, ((m.reviewed.value - m.published.value) * 100).toFixed(1)))))),
+      h("h3", {}, "Acuerdo entre tú y el juez"),
+      a.n ? h("p", {}, `${a.n} borradores calificados por ti: coinciden ${a.agree} (${pct(a.agreement)} %); kappa de Cohen ${a.kappa.toFixed(2)}.`)
+        : h("p", { class: "muted" }, "Todavía no calificaste todas las afirmaciones de ningún borrador."));
+  } catch (e) { box.replaceChildren(h("p", { class: "notice" }, e.message)); }
+}
+
+// ---- start ---------------------------------------------------------------------------------
+
+function render() { renderFilters(); renderList(); renderDetail(); }
+
+function tab(name) {
+  for (const t of ["bandeja", "calidad"]) {
+    $(`tab-${t}`).setAttribute("aria-selected", String(t === name)); $(`view-${t}`).hidden = t !== name;
+  }
+}
+
+async function start() {
+  $("tab-bandeja").onclick = () => tab("bandeja"); $("tab-calidad").onclick = () => tab("calidad");
+  $("quality-btn").onclick = quality; $("export-btn").onclick = exportFiles; $("new-btn").onclick = newPanel;
+  $("reviewer").value = localStorage.getItem(WHO) || "";
+  $("reviewer").addEventListener("change", (e) => localStorage.setItem(WHO, e.target.value.trim()));
+  try {
+    [S.cfg, S.list, S.seed] = await Promise.all([api("/api/bandeja/config"), api("/api/bandeja/complaints"), api("/api/bandeja/examples")]);
+  } catch (e) { say(`No pude cargar la Bandeja: ${e.message}`); return; }
+  const teams = $("team");
+  for (const t of S.cfg.teams) teams.append(h("option", { value: t }, t));
+  teams.onchange = () => { S.team = teams.value; render(); };
+  if (S.cfg.storage === "file") {
+    S.mine = await api("/api/bandeja/log").catch(() => []);
+    $("storage").textContent = "Guardado en el archivo del equipo: todas las personas ven el mismo registro.";
+    $("reset-btn").hidden = true;
+  } else {
+    S.mine = JSON.parse(localStorage.getItem(STORE) || "[]");
+    $("storage").textContent = "Guardado solo en este navegador: no llega al servidor. Exporta los archivos para llevarlos al repositorio.";
+    $("reset-btn").onclick = () => { if (confirm("¿Borrar los cambios guardados en este navegador?")) { S.mine = []; localStorage.removeItem(STORE); render(); } };
+  }
+  render();
+}
+start();
