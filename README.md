@@ -521,13 +521,15 @@ Two stops act if usage still goes past the free tier:
   To bring the demo back, the order matters, because the budget's notifications queued while
   billing was off still carry the old amount and unlink billing again within a minute of a relink:
 
-  1. Make the stop's amount higher than the month's cost so far (`BILLING_STOP_AMOUNT`, or the
-     budget in the console), or wait for the first of the month.
+  1. Raise the budget in the console above the month's cost so far, or wait for the first of
+     the month. Note the new amount: step 5 must carry it.
   2. Disable the `triage-billing-stop` service account (IAM allows this without billing).
   3. Link the billing account in the console.
   4. Seek the Pub/Sub subscription of the `billing-stop` trigger to now, so the queued
      notifications are dropped: `gcloud pubsub subscriptions seek <subscription> --time=<now, UTC>`.
-  5. Enable the service account again, run `bootstrap.sh` and push to `main`.
+  5. Enable the service account again, run `bootstrap.sh` with `BILLING_STOP_AMOUNT` set to the
+     amount from step 1 (otherwise Terraform lowers the budget back and the stop acts again),
+     and push to `main`.
 
 Neither stop is instant: Google says spend caps act on estimates faster than the billing
 reports but not immediately, and the cost a budget reports can lag by a day. A deliberate flood
