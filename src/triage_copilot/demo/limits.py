@@ -18,11 +18,12 @@ MSG_TOTAL = "La demo alcanzó hoy su límite de {} solicitudes en vivo."
 MSG_BROKEN = "No pude verificar el límite de uso; el modo en vivo está en pausa."
 # Every model call of one live request, the draft's steps, the verifier and the one repair round.
 MAX_MODEL_CALLS = 14
-# The free tier's requests a day for gemini-3.1-flash-lite, read in Google AI Studio (Rate Limit,
-# project triage-copilot-gemini) on 22 December 2026. The quota resets at midnight Pacific time.
+# The free tier's requests a day for gemini-3.1-flash-lite, read in Google AI Studio on
+# 22 December 2026. The quota resets at midnight Pacific time.
 GEMINI_FREE_REQUESTS_PER_DAY = 500
 PER_VISITOR_PER_DAY = 10
-# Even if every request used the whole call cap, the day's calls stay inside the free quota.
+# Even if every request used the whole call cap, the day's counted calls stay inside the free
+# quota; a failed call's automatic retries are not counted.
 TOTAL_PER_DAY = GEMINI_FREE_REQUESTS_PER_DAY // MAX_MODEL_CALLS
 PACIFIC = ZoneInfo("America/Los_Angeles")
 

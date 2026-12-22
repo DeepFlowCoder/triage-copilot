@@ -10,7 +10,7 @@ A local MCP server built on the official [MCP Python SDK](https://github.com/mod
 | `draft_reply(complaint)` | A reply in the complaint's language where every claim cites a retrieved case, a paragraph of 12 CFR part 1005 or a section of the synthetic PayCo policy. A model from another provider then checks each claim against its cited text; an unsupported claim is rewritten once or removed. A draft that fails the citation checks, or has no supported claim left, is not returned. |
 
 "Read-only" means the server changes nothing outside its own cache: it writes no repository
-files, sends nothing but the complaint text to the model provider and the embedding service, and
+files, sends nothing but the complaint text to the model provider, the embedding service and, for `draft_reply`, the verifier's provider (with the draft and the cited texts), and
 keeps its answer and embedding caches under `~/.cache/triage-copilot` (override with
 `TRIAGE_MCP_CACHE`).
 
@@ -31,7 +31,7 @@ claude plugin marketplace add <owner>/triage-copilot
 claude plugin install triage-copilot@triage-copilot
 ```
 
-Export `GEMINI_API_KEY` and the key of your model (`ANTHROPIC_API_KEY` by default) before starting
+Export `GEMINI_API_KEY` and `ANTHROPIC_API_KEY` (the key of the default model, and the verifier's key when you choose a Gemini model) before starting
 `claude`; the server inherits them. Choose another model with `TRIAGE_MCP_MODEL`. The skill is
 `/triage-copilot:triage-complaint`. Check it with `claude plugin details triage-copilot`.
 
@@ -72,4 +72,4 @@ the test environment, so its manifest is checked against the documented fields o
 4. Restart the client. Try: "Classify this complaint, then draft a reply: ..." with a complaint.
 
 Each `draft_reply` call costs a few thousand tokens of the chosen small model and of its verifier (US$2 to 6 per 1,000 drafts, see the README's `agent_v2` table). Complaint text is
-sent to that provider; do not paste real personal data.
+sent to that provider and to the verifier's (Google for Haiku and Luna, Anthropic for Gemini); do not paste real personal data.

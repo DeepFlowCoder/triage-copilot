@@ -1,8 +1,9 @@
 """Local MCP server: classify a complaint, search similar cases, draft a cited reply.
 
-Every tool is read-only: nothing is sent anywhere but the model provider and the embedding
-service, and nothing is written to the repository. Calls it makes are cached under the user's
-cache folder (TRIAGE_MCP_CACHE) so the committed evaluation files stay untouched.
+Every tool is read-only: nothing is sent anywhere but the model provider, the embedding
+service and the verifier's provider (draft_reply), and nothing is written to the repository.
+Calls it makes are cached under the user's cache folder (TRIAGE_MCP_CACHE) so the committed
+evaluation files stay untouched.
 """
 
 from __future__ import annotations

@@ -13,7 +13,7 @@ nothing in the user's files.
 - The user gives a complaint (English or Spanish) and asks what it is about, who should handle
   it, or how to answer it.
 - Do not use it for questions that are not a complaint, or for legal advice. Do not paste real
-  personal data: the complaint text goes to the model provider and the embedding service.
+  personal data: the complaint text goes to the model provider, the embedding service and the verifier's provider.
 
 ## Steps
 

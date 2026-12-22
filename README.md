@@ -478,8 +478,9 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   searches and at most 14 model calls in the draft: the drafting steps, the verifier (the same Gemini
   model, since the demo has no other key), the one repair round and the verifier's second read.
   The 35 is the free quota of gemini-3.1-flash-lite, 500 requests a day (read in Google AI Studio
-  on 22 December 2026, counted per Pacific day), divided by the 14-call cap, so the day cannot pass
-  it. The cascade's own LLM fallback call comes before the draft and is not in that count; it is one
+  on 22 December 2026, counted per Pacific day), divided by the 14-call cap, so counted calls stay
+  inside it. A failed call's automatic retries (up to three) are outside that count; the recorded
+  average of 7.6 calls a draft keeps a normal day well under 500. The cascade's own LLM fallback call comes before the draft and is not in that count; it is one
   call, and at the threshold the demo uses (0.00) it is never made.
   Every call is counted and traced; a draft the verifier leaves with no supported claim shows
   only the local cascade's answer. A limit already reached is remembered in
