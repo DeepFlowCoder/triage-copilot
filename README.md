@@ -414,7 +414,7 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   images. It is skipped until the four repository variables printed by the bootstrap exist.
 
 One-time setup, run by the project owner on the existing Google Cloud project. Open Google Cloud
-Shell (it has `gcloud`, `terraform` and your sign-in), clone this repository there and run:
+Shell (it has `gcloud` and your sign-in), clone this repository there and run:
 
 ```
 GCP_PROJECT=<project id> BILLING_ACCOUNT=<billing account id> ALERT_EMAIL=<address> ./infra/bootstrap.sh
@@ -424,8 +424,9 @@ It creates the Terraform state bucket, applies `infra/` (Terraform shows its pla
 you to type yes), sets the Cloud Run spend cap, asks for the Gemini key (read hidden, stored in
 Secret Manager, never on a command line) and sets the four repository variables when `gh` is
 signed in, or prints them. A billing account billed in another currency than US dollars needs
-`CLOUD_RUN_CAP` set in that currency. On another computer, run `gcloud auth login` and
-`gcloud auth application-default login` first.
+`CLOUD_RUN_CAP` set in that currency. Without `terraform` on the PATH, the script fetches a
+checksum-verified Terraform, which needs `curl` and `unzip`. On another computer, run
+`gcloud auth login` and `gcloud auth application-default login` first.
 
 ### Cost: the always-free tier and two stops
 

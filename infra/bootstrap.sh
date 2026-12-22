@@ -12,8 +12,9 @@
 # project once its cost after free-tier credits reaches one cent. A billing account in another
 # currency must set CLOUD_RUN_CAP in that currency.
 #
-# Runs in Google Cloud Shell, which has gcloud, terraform and your sign-in: clone the repository
-# there and run this script from its checkout. On another computer sign in first with
+# Runs in Google Cloud Shell, which has gcloud and your sign-in: clone the repository there and
+# run this script from its checkout. Without terraform on the PATH it fetches Terraform, which
+# needs curl and unzip. On another computer sign in first with
 # `gcloud auth login` and `gcloud auth application-default login`.
 # Terraform shows its plan and waits for you to type yes. The Gemini key is read from the
 # terminal, never from an argument.
@@ -106,6 +107,11 @@ if ! terraform version 2>/dev/null | grep -q '^Terraform v'; then
         exit 1
         ;;
     esac
+    # Checked before the download, so a computer without unzip fetches nothing it cannot unpack.
+    if ! command -v unzip >/dev/null 2>&1; then
+      echo "Fetching Terraform needs unzip; install unzip or terraform and run again." >&2
+      exit 1
+    fi
     TF_ZIP="terraform_${TERRAFORM_VERSION}_linux_${TF_ARCH}.zip"
     TF_URL="https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}"
     TF_TMP="$(mktemp -d)"
