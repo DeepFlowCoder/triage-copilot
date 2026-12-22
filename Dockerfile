@@ -15,6 +15,15 @@ RUN uv sync --locked --no-default-groups --no-install-project
 COPY . .
 RUN uv sync --locked --no-default-groups
 
+# The image stays under the 450 MiB check only because these are dropped: packages' own test
+# suites (pandas alone is about 10 MiB compressed) and phonenumbers' geocoding, carrier and
+# time-zone tables, which Presidio's phone matcher never imports. This must run in the build
+# stage; deleting in the final stage would leave the files in the copied layer.
+RUN find /opt/venv/lib -type d -name tests -prune -exec rm -rf {} + \
+    && rm -rf /opt/venv/lib/python3.12/site-packages/phonenumbers/geodata \
+              /opt/venv/lib/python3.12/site-packages/phonenumbers/carrierdata \
+              /opt/venv/lib/python3.12/site-packages/phonenumbers/tzdata
+
 FROM python:3.12-slim
 COPY --from=build /opt/venv /opt/venv
 COPY --from=build /app /app
