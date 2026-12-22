@@ -5,6 +5,7 @@ and a rerun after that partial run (services on, state bucket made) must carry o
 """
 
 import hashlib
+import json
 import os
 import shutil
 import stat
@@ -179,16 +180,19 @@ def test_rerun_with_existing_state_bucket_does_not_create_it(tmp_path):
 HOOK_TERRAFORM = "#!/usr/bin/env bash\necho \"Command 'terraform' not found\" >&2\nexit 0\n"
 
 
-def run_key_step(tmp_path, terraform, secret_exists, offline=False):
+def run_key_step(tmp_path, terraform, secret_exists, offline=False, budget_api=None):
     bindir = tmp_path / "bin"
     bindir.mkdir()
+    (tmp_path / "tmp").mkdir()
+    # A Budget API stand-in means the spend cap is not set yet, so the script calls it.
+    budgets = "" if budget_api else "Triage Copilot Cloud Run spend cap"
     gcloud = f"""#!/usr/bin/env bash
 echo "$*" >> "{tmp_path}/calls"
 case "$1 $2" in
   "billing accounts") echo USD ;;
   "services list") printf '%s\\n' serviceusage.googleapis.com cloudresourcemanager.googleapis.com \\
     iam.googleapis.com cloudbilling.googleapis.com ;;
-  "billing budgets") echo "Triage Copilot Cloud Run spend cap" ;;
+  "billing budgets") echo "{budgets}" ;;
   "secrets describe") [ "{int(secret_exists)}" = 1 ] ;;
   "secrets versions") [ "$3" = add ] && echo projects/1/secrets/gemini-api-key/versions/2 ;;
 esac
@@ -200,6 +204,8 @@ esac
     }
     if offline:
         stubs["curl"] = "#!/usr/bin/env bash\nexit 22\n"
+    if budget_api:
+        stubs["curl"] = budget_api
     for name, body in stubs.items():
         (bindir / name).write_text(body)
         (bindir / name).chmod(0o755)
@@ -207,6 +213,8 @@ esac
         **os.environ,
         "PATH": f"{bindir}:{SYSTEM_PATH}",
         "HOME": str(tmp_path / "home"),
+        "TMPDIR": str(tmp_path / "tmp"),
+        "STUB_DIR": str(tmp_path),
         "GCP_PROJECT": "triage-copilot-demo",
         "BILLING_ACCOUNT": "013353-E4B0CB-77C3EF",
         "ALERT_EMAIL": "me@example.com",
@@ -255,3 +263,25 @@ def test_creates_the_secret_before_adding_a_version_when_missing(tmp_path):
 def test_does_not_recreate_an_existing_secret(tmp_path):
     run_key_step(tmp_path, WORKING_TERRAFORM, secret_exists=True)
     assert "secrets create" not in (tmp_path / "calls").read_text()
+
+
+# Source: a Budget API call that failed under set -e left its request, which names the project
+# and billing account, in a mktemp file in the temp directory.
+@pytest.mark.parametrize("curl_exit", [0, 22])
+def test_the_spend_cap_call_leaves_no_request_file(tmp_path, curl_exit):
+    # Takes the token header from standard input as curl -H @- does, keeps the request it was
+    # given, then succeeds or fails as curl --fail-with-body does on an HTTP 403.
+    budget_api = f"""#!/usr/bin/env bash
+cat >/dev/null
+for arg in "$@"; do
+  case "$arg" in @-) ;; @*) cat "${{arg#@}}" > "$STUB_DIR/request.json" ;; esac
+done
+exit {curl_exit}
+"""
+    result = run_key_step(tmp_path, WORKING_TERRAFORM, secret_exists=True, budget_api=budget_api)
+    assert result.returncode == curl_exit, result.stderr
+    assert ("Set a Cloud Run spend cap" in result.stdout) == (curl_exit == 0)
+    request = json.loads((tmp_path / "request.json").read_text())
+    assert request["budgetFilter"]["projects"] == ["projects/triage-copilot-demo"]
+    assert request["spendCap"] == {"inputState": "CONFIGURED"}
+    assert list((tmp_path / "tmp").iterdir()) == []

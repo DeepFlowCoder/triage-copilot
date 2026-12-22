@@ -155,8 +155,8 @@ if grep -Fxq "$CAP_NAME" <<<"$BUDGETS"; then
 else
   read -r CAP_UNITS CAP_NANOS < <(awk -v a="$CLOUD_RUN_CAP" \
     'BEGIN { u = int(a); printf "%d %d\n", u, int((a - u) * 1e9 + 0.5) }')
-  body="$(mktemp)"
-  cat >"$body" <<JSON
+  body="$(
+    cat <<JSON
 {
   "displayName": "${CAP_NAME}",
   "budgetFilter": {
@@ -173,15 +173,17 @@ else
   "spendCap": {"inputState": "CONFIGURED"}
 }
 JSON
+  )"
   # The access token goes in through standard input, so it never shows in the process list.
+  # The request goes in through a pipe, not a file, so no exit, a failed call included, leaves
+  # the project and billing account ids on disk.
   printf 'Authorization: Bearer %s\n' "$(gcloud auth print-access-token)" |
     curl -sS --fail-with-body -X POST -H @- \
       -H "x-goog-user-project: ${GCP_PROJECT}" \
       -H "Content-Type: application/json; charset=utf-8" \
-      --data-binary @"$body" \
+      --data-binary @<(printf '%s\n' "$body") \
       "https://billingbudgets.googleapis.com/v1/billingAccounts/${BILLING_ACCOUNT}/budgets" \
       >/dev/null
-  rm -f "$body"
   echo "Set a Cloud Run spend cap of ${CLOUD_RUN_CAP} ${CURRENCY} a month."
 fi
 
