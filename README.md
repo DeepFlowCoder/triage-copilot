@@ -516,7 +516,7 @@ the same billing account, so other free-tier use on that account leaves less for
 | Secret Manager | 6 active secret versions, 10,000 access operations | Two versions (the placeholder and the key); the bootstrap destroys older keys. An instance reads the key once when it starts. |
 | Cloud Trace | 2.5 million spans ([pricing](https://cloud.google.com/products/observability/pricing)) | Spans only for live requests: about 12 each (the recorded agent runs average 5.8 model calls), so about 75,000 a month at the daily limit. |
 | Cloud Logging | 50 GiB per project ([pricing](https://cloud.google.com/products/observability/pricing)) | A request log entry and an access log line per request, about 2 KB; the spend cap pauses Cloud Run long before 50 GiB. |
-| Pub/Sub, Eventarc, Workflows | 10 GiB of messages; Pub/Sub events free ([pricing](https://cloud.google.com/eventarc/pricing)); 5,000 internal steps ([pricing](https://cloud.google.com/workflows/pricing)) | The billing stop: a budget message of about 1 KB every 20 to 25 minutes, so at most about 2,200 a month. In a live run, Google's `internal_step_count` metric counted one workflow step per message (two once it unlinks billing), although the execution history lists nine entries for it. |
+| Pub/Sub, Eventarc, Workflows | 10 GiB of messages; Pub/Sub events free ([pricing](https://cloud.google.com/eventarc/pricing)); 5,000 internal steps ([pricing](https://cloud.google.com/workflows/pricing)) | The billing stop: a budget message of about 1 KB every 20 to 25 minutes, so at most about 2,200 a month. In a live run, Google's `internal_step_count` metric counted one workflow step per message (two once it unlinks billing), although the execution history also lists each function call in the check as an entry. |
 | Cloud Storage | 5 GB-months in us-central1, us-east1 or us-west1 | The Terraform state, a few kilobytes; the bootstrap refuses other regions. |
 | Gemini API | Free tier of a key from a project without billing | The bootstrap asks for such a key; its project has no billing to charge. A key from a project with billing is billed from the first request, and the billing stop would then turn the demo off. |
 
@@ -537,20 +537,20 @@ Two stops act if usage still goes past the free tier:
   Google may delete some resources. Cloud Run's free outbound allowance covers only North
   America, so visits from another continent are billed from the first byte, a few thousandths
   of a US cent each: the stop must leave room for them (the first stop, MX$0.01 in a peso
-  account, acted on a handful of such visits).
+  account, acted on a handful of such visits). The workflow skips any notification published
+  more than 30 minutes earlier; a fresh one arrives every 20 to 25 minutes, so a real overspend
+  is still acted on.
 
-  To bring the demo back, the order matters, because the budget's notifications queued while
-  billing was off still carry the old amount and unlink billing again within a minute of a relink:
+  To bring the demo back:
 
   1. Raise the budget in the console above the month's cost so far, or wait for the first of
-     the month. Note the new amount: step 5 must carry it.
-  2. Disable the `triage-billing-stop` service account (IAM allows this without billing).
-  3. Link the billing account in the console.
-  4. Seek the Pub/Sub subscription of the `billing-stop` trigger to now, so the queued
-     notifications are dropped: `gcloud pubsub subscriptions seek <subscription> --time=<now, UTC>`.
-  5. Enable the service account again, run `bootstrap.sh` with `BILLING_STOP_AMOUNT` set to the
-     amount from step 1 (otherwise Terraform lowers the budget back and the stop acts again),
-     and push to `main`.
+     the month. Note the new amount: step 3 must carry it.
+  2. Wait 30 minutes, then link the billing account in the console. Pub/Sub keeps the
+     notifications it could not deliver while billing was off and delivers them within a minute
+     of the relink; those from before step 1 still carry the old amount, and the wait makes
+     them old enough for the workflow to skip.
+  3. Run `bootstrap.sh` with `BILLING_STOP_AMOUNT` set to the amount from step 1 (otherwise
+     Terraform lowers the budget back and the stop acts again), and push to `main`.
 
 Neither stop is instant: Google says spend caps act on estimates faster than the billing
 reports but not immediately, and the cost a budget reports can lag by a day. A deliberate flood
