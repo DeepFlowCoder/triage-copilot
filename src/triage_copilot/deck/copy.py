@@ -137,6 +137,18 @@ DECK = {
             ],
         ),
         dict(
+            id="bandeja",
+            kicker="The Bandeja",
+            fig=None,
+            title="A company's own staff can review the {flagged} doubtful labels and correct the model",
+            body=[
+                "The Bandeja lists the {gold_n} gold candidates with the local model's label and the team that would take each one.",
+                "A reviewer picks the final category, checks the Spanish translation, rates every cited claim of the drafts on {n_drafted} complaints before seeing the judge, and closes the complaint.",
+                "One export writes the three review files the evals already read, and the quality tab recomputes accuracy and agreement with no model calls, at no cost.",
+                "Corrections measure the model; they do not train it.",
+            ],
+        ),
+        dict(
             id="spanish",
             kicker="Spanish",
             fig="spanish",
@@ -266,6 +278,18 @@ DECK = {
             body=[
                 "La etiqueta es lo que el consumidor eligió de un menú. Donde la mayoría de tres modelos fuertes no coincide ({disagree}) o no hay mayoría ({no_majority}), una persona debe decidir.",
                 "Esa revisión no está hecha, así que las exactitudes en el conjunto oro son provisionales y buena parte de la distancia a 100% puede ser ruido.",
+            ],
+        ),
+        dict(
+            id="bandeja",
+            kicker="La Bandeja",
+            fig=None,
+            title="El equipo de una empresa puede revisar las {flagged} etiquetas dudosas y corregir al modelo",
+            body=[
+                "La Bandeja lista los {gold_n} candidatos a oro con la etiqueta del modelo local y el equipo que atendería cada uno.",
+                "Quien revisa elige la categoría final, comprueba la traducción al español, califica cada afirmación con cita de los borradores de {n_drafted} quejas antes de ver al juez, y cierra la queja.",
+                "Una exportación escribe los tres archivos de revisión que las evaluaciones ya leen, y la pestaña de calidad recalcula exactitud y acuerdo sin llamar a ningún modelo y sin costo.",
+                "Las correcciones miden al modelo; no lo entrenan.",
             ],
         ),
         dict(

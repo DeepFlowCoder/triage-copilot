@@ -1,8 +1,10 @@
 """The always-on copy of the demo: static files for GitHub Pages, built from committed data.
 
-It holds the same three parts as the live app (precomputed examples, eval tables, ROI
-calculator) and needs no server, key or Google Cloud service, so it keeps answering when the live
-demo is paused by one of its cost stops. Only the ROI arithmetic runs in the browser.
+It holds the same parts as the live app (precomputed examples, eval tables, ROI calculator and the
+Bandeja) and needs no server, key or Google Cloud service, so it keeps answering when the live demo
+is paused by one of its cost stops. The ROI arithmetic and the Bandeja's corrections run in the
+browser: the Bandeja loads one JSON bundle of the 200 gold candidates with their drafts and the
+local model's predictions, keeps corrections in the browser and writes the same review files.
 """
 
 from __future__ import annotations
@@ -10,9 +12,13 @@ from __future__ import annotations
 import html
 import json
 import shutil
+import threading
 from dataclasses import asdict
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from triage_copilot.demo import bandeja as B
 from triage_copilot.demo import examples as EX
 from triage_copilot.demo import roi as R
 from triage_copilot.demo import texts as T
@@ -22,6 +28,8 @@ ASSETS = Path(__file__).parent / "site_assets"
 LIVE_DEMO_URL = "https://triage-copilot-vakaxedora-uc.a.run.app"
 REPO_URL = "https://github.com/DeepFlowCoder/triage-copilot"
 SWEEP_JSON = EC.RESULTS / "cascade_sweep.json"
+BANDEJA_SHOT = "bandeja.png"
+KIT_DOC_URL = f"{REPO_URL}/blob/main/docs/support-ops-kit/reviewing-with-the-bandeja.md"
 
 ROI_FIELDS = (
     ("complaints_per_month", "Quejas por mes", "1"),
@@ -183,7 +191,8 @@ def page(rows: list[dict]) -> str:
 <p class="notice">Esta es la copia siempre disponible: resultados precalculados y calculadora,
 sin servidor. La <a href="{_e(LIVE_DEMO_URL)}">demo en vivo</a> también acepta quejas pegadas,
 pero puede estar en pausa. El código está en <a href="{_e(REPO_URL)}">GitHub</a>.</p>
-<nav><a href="#probar">Probar</a><a href="#evals">Evals</a><a href="#roi">ROI</a></nav>
+<nav><a href="#probar">Probar</a><a href="#evals">Evals</a><a href="#roi">ROI</a>
+<a href="bandeja/">Bandeja</a><a href="kit/bandeja.html">Revisar con la Bandeja</a></nav>
 <section id="probar"><h2>Probar</h2>
 <p>Abre una de las {len(rows)} quejas reales precalculadas: la respuesta de la cascada y el
 borrador con citas. Pegar una queja propia solo se puede en la demo en vivo.</p>
@@ -201,8 +210,146 @@ borrador con citas. Pegar una queja propia solo se puede en la demo en vivo.</p>
 """
 
 
-def build(out: Path, rows: list[dict] | None = None) -> Path:
-    """Writes the site into `out` and returns its index.html."""
+def bandeja_bundle(bandeja: B.Bandeja) -> dict:
+    """What the Bandeja's API answers, in one file: settings, the listing, every complaint's detail
+    and the example decisions. Corrections are not part of it; the page keeps them."""
+    listing = bandeja.listing()
+    return {
+        "config": {
+            **bandeja.settings(),
+            "storage": "browser",
+            "live": False,
+            "live_url": LIVE_DEMO_URL,
+            "limits": {},
+        },
+        "complaints": listing,
+        "details": {str(c["id"]): bandeja.detail(c["id"]) for c in listing},
+        "examples": B.read_log(B.EXAMPLES_LOG),
+    }
+
+
+def bandeja_page() -> str:
+    """The live page's HTML pointed at files beside it, so it works under any Pages path."""
+    html_ = (B.STATIC / "index.html").read_text(encoding="utf-8")
+    html_ = html_.replace("/bandeja/assets/", "").replace('href="/bandeja"', 'href="./"')
+    html_ = html_.replace('href="/"', 'href="../"').replace("Probar · Evals · ROI", "Inicio")
+    marker = '<script src="bandeja.js"></script>'
+    return html_.replace(
+        marker,
+        '<script>window.BANDEJA_BUNDLE = "bundle.json";</script>\n'
+        '  <script src="review_files.js"></script>\n  ' + marker,
+    )
+
+
+def write_bandeja(out: Path, bandeja: B.Bandeja) -> dict:
+    folder = out / "bandeja"
+    folder.mkdir(parents=True, exist_ok=True)
+    bundle = bandeja_bundle(bandeja)
+    (folder / "bundle.json").write_text(
+        json.dumps(bundle, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+    )
+    (folder / "index.html").write_text(bandeja_page(), encoding="utf-8")
+    for name in ("bandeja.css", "bandeja.js", "review_files.js"):
+        shutil.copy(B.STATIC / name, folder / name)
+    return bundle
+
+
+def kit_page(bundle: dict, with_picture: bool) -> str:
+    """The support-team page on reviewing with the Bandeja. Its counts come from the bundle."""
+    rows = bundle["complaints"]
+    n, flagged = len(rows), sum(1 for c in rows if c["flagged"])
+    drafts = sum(c["drafts"] for c in rows)
+    with_drafts = sum(1 for c in rows if c["drafts"])
+    cfg = bundle["config"]
+    teams = ", ".join(cfg["teams"])
+    picture = (
+        f'<figure><img src="../{BANDEJA_SHOT}" alt="La Bandeja con una queja abierta: a la '
+        "izquierda la lista de quejas con la etiqueta del modelo local y el equipo, a la derecha "
+        'el texto, la categoría final y los borradores para calificar."></figure>'
+        if with_picture
+        else ""
+    )
+    steps = [
+        "Escribe tu nombre en «Revisor». Cada cambio queda con quién lo hizo y cuándo.",
+        f"Filtra por «Por revisar»: son las {flagged} de {n} quejas donde tres modelos fuertes no "
+        "coinciden con la etiqueta del consumidor, o entre ellos.",
+        "Abre una queja. Lee el texto, y si hay espejo en español, marca si la traducción es fiel.",
+        "Elige la categoría final con la guía de categorías a la vista, o «No se puede decidir» "
+        "si ninguna encaja. Ese caso sale del conjunto de oro.",
+        "Califica cada afirmación del borrador contra el texto que cita: ¿la fuente la respalda? "
+        "El veredicto del juez aparece hasta que calificas todas, para que no te influya.",
+        "Aprueba o rechaza cada borrador. Aprobar pide haber calificado todas sus afirmaciones.",
+        "Cierra la queja con el resultado que la CFPB publica: explicación, compensación "
+        "monetaria o compensación no monetaria.",
+        "Pulsa «Exportar archivos» y guarda los tres archivos en la carpeta data/ del repositorio.",
+    ]
+    li = "".join(f"<li>{_e(x)}</li>" for x in steps)
+    return f"""<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Revisar con la Bandeja · Triage Copilot</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="../style.css"></head>
+<body><main>
+<p><a href="../">Triage Copilot</a> · <a href="../bandeja/">Abrir la Bandeja</a></p>
+<h1>Revisar con la Bandeja</h1>
+<p>Esta página es para el equipo de soporte que corrige al modelo. La Bandeja lista {n} quejas
+públicas con la etiqueta del modelo local y el equipo que la atendería ({_e(teams)}).
+{with_drafts} de ellas traen {drafts} borradores de respuesta con citas. Tu trabajo es decidir
+la categoría correcta, revisar si cada cita respalda lo que dice el borrador y cerrar la queja.
+El sistema es para que lo use una empresa con sus propias quejas;
+estas {n} son públicas y sirven para practicar.</p>
+{picture}
+<h2>Paso a paso</h2><ol>{li}</ol>
+<h2>Qué se guarda y dónde</h2>
+<p>En esta copia las correcciones se quedan solo en tu navegador: no llegan a ningún servidor y
+otra persona no las ve. «Reiniciar» las borra. Si instalas la Bandeja en tu red, un archivo del
+equipo guarda el registro de todas las personas.</p>
+<h2>Qué hacen los archivos exportados</h2>
+<ul>
+<li><code>data/gold_review.jsonl</code>: tus decisiones de categoría; <code>triage-evals run
+--offline</code> recalcula la exactitud de cada modelo con ellas.</li>
+<li><code>data/judge_ratings.jsonl</code>: tus calificaciones de borradores;
+<code>triage-agent agreement</code> mide cuánto coincide el juez automático contigo.</li>
+<li><code>data/translation_review.jsonl</code>: tu revisión de las traducciones.</li>
+</ul>
+<p>La pestaña Calidad de esta copia cuenta lo que hiciste. Para recalcular exactitud y kappa sin
+instalar nada, abre la <a href="{_e(LIVE_DEMO_URL)}/bandeja">demo en vivo</a> y exporta ahí
+los mismos archivos; no llama a ningún modelo y no tiene costo.</p>
+<p class="meta">Método general de revisión: <a href="{_e(KIT_DOC_URL)}">documento del kit</a>.</p>
+</main></body></html>
+"""
+
+
+def screenshot(out: Path, complaint_id: int, size: tuple[int, int] = (1280, 1900)) -> Path:
+    """Renders the static Bandeja with one complaint open to `out`/bandeja.png through the runner's
+    Chrome. The page fetches its bundle, which `file:` URLs forbid, so a local server hosts it."""
+    from triage_copilot.deck import build as deck
+
+    class Quiet(SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    handler = partial(Quiet, directory=str(out))
+    server = ThreadingHTTPServer(("127.0.0.1", 0), handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    png = out / BANDEJA_SHOT
+    try:
+        url = f"http://127.0.0.1:{server.server_port}/bandeja/index.html#{complaint_id}"
+        deck.shot_url(url, png, *size, wait_ms=8000)
+    finally:
+        server.shutdown()
+        server.server_close()
+    return png
+
+
+def build(
+    out: Path,
+    rows: list[dict] | None = None,
+    bandeja: B.Bandeja | None = None,
+    picture: bool = False,
+) -> Path:
+    """Writes the site into `out` and returns its index.html. `picture` also renders the Bandeja's
+    screenshot, which needs Chrome."""
     out.mkdir(parents=True, exist_ok=True)
     rows = rows if rows is not None else EX.load()
     index = out / "index.html"
@@ -210,4 +357,17 @@ def build(out: Path, rows: list[dict] | None = None) -> Path:
     shutil.copy(ASSETS / "roi.js", out / "roi.js")
     shutil.copy(ASSETS / "style.css", out / "style.css")
     shutil.copy(EC.RESULTS / "cost_curve.png", out / "cost_curve.png")
+    bundle = write_bandeja(out, bandeja or B.Bandeja())
+    if picture:
+        # The shortest complaint with drafts and no example decision on it, so the picture holds
+        # the translation, the category and the first claims of a blank review in one frame.
+        decided = {e["id"] for e in bundle["examples"]}
+        shown = min(
+            (c for c in bundle["complaints"] if c["drafts"] and c["id"] not in decided),
+            key=lambda c: len(bundle["details"][str(c["id"])]["text"]),
+        )
+        screenshot(out, shown["id"])
+    kit = out / "kit"
+    kit.mkdir(exist_ok=True)
+    (kit / "bandeja.html").write_text(kit_page(bundle, picture), encoding="utf-8")
     return index

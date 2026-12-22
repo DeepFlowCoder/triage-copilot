@@ -36,3 +36,9 @@ not change. Corrections measure and never train the classifier: the 200 public c
   data, validate every line and call no model. Their cost is CPU, a bootstrap of about a second.
 - The judge's verdict is hidden until a draft is rated by a rule of the page, not by the server.
 - Retraining from dated corrections stays a separate, later decision.
+- The always-on Pages copy serves the same page with `bandeja/bundle.json` in place of the API:
+  the 200 gold candidates, their drafts and the local model's answers, built from the committed
+  files. Corrections stay in the browser, the browser writes the same three files
+  (`review_files.js`, tested against the Python exporter), and Calidad there counts decisions and
+  links the live demo for the accuracy and kappa recomputation, which needs a server. The Pages
+  workflow also renders the kit page's screenshot from that page with Chrome.

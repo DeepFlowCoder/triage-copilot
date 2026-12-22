@@ -22,7 +22,30 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 
+// The static copy (GitHub Pages) has no server: its page sets BANDEJA_BUNDLE to a JSON file holding
+// what the API would answer. Corrections stay in the browser and the review files are written here.
+let BUNDLE = null;
+const STATIC = typeof window.BANDEJA_BUNDLE === "string";
+
+async function staticApi(path, body) {
+  BUNDLE = BUNDLE || await (await fetch(window.BANDEJA_BUNDLE)).json();
+  const one = path.match(/^\/api\/bandeja\/complaints\/(\d+)$/);
+  if (one) return BUNDLE.details[one[1]];
+  if (path === "/api/bandeja/config") return BUNDLE.config;
+  if (path === "/api/bandeja/complaints") return BUNDLE.complaints;
+  if (path === "/api/bandeja/examples") return BUNDLE.examples;
+  if (path === "/api/bandeja/export") {
+    const cfpb = {}, drafts = [];
+    for (const c of BUNDLE.complaints) cfpb[c.id] = c.cfpb_label;
+    for (const d of Object.values(BUNDLE.details))
+      for (const dr of d.drafts) drafts.push({ id: d.id, model: dr.model, claims: dr.claims.length });
+    return BandejaFiles.files(body.log, cfpb, drafts);
+  }
+  throw new Error("Esta copia no tiene servidor: eso solo funciona en la demo en vivo.");
+}
+
 async function api(path, body) {
+  if (STATIC) return staticApi(path, body);
   const res = await fetch(path, body === undefined ? {} : {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   });
@@ -275,10 +298,34 @@ async function exportFiles() {
   } catch (e) { say(e.message); }
 }
 
+// The static copy cannot recompute accuracy or kappa (that runs on a server), so it counts what the
+// reviewer did and points to the live demo, which recomputes with no model calls.
+async function qualityStatic() {
+  const box = $("quality");
+  const files = await api("/api/bandeja/export", { log: S.mine });
+  const rows = (name) => files[name].split("\n").filter(Boolean).map((x) => JSON.parse(x));
+  const gold = rows("gold_review.jsonl"), judged = rows("judge_ratings.jsonl"), tr = rows("translation_review.jsonl");
+  const by = (d) => gold.filter((r) => r.decision === d).length;
+  const closed = new Set(S.mine.filter((e) => e.field === "outcome" && e.after).map((e) => e.id)).size;
+  const counts = [
+    ["Categorías decididas", gold.length], ["…que confirman la etiqueta de la CFPB", by("keep")],
+    ["…que la cambian", by("relabel")], ["…que no se pueden decidir", by("drop")],
+    ["Borradores con todas las afirmaciones calificadas", judged.length],
+    ["Traducciones revisadas", tr.length], ["Quejas cerradas", closed],
+  ];
+  box.replaceChildren(
+    h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Lo que has hecho en este navegador"), h("th", { class: "num" }, "Cantidad"))),
+      h("tbody", {}, counts.map(([k, v]) => h("tr", {}, h("td", {}, k), h("td", { class: "num" }, String(v)))))),
+    h("p", {}, "Para recalcular la exactitud de cada modelo y el acuerdo con el juez, exporta los archivos y ábrelos en ",
+      h("a", { href: `${S.cfg.live_url}/bandeja` }, "la demo en vivo"), " (pestaña Calidad), o corre ",
+      h("code", {}, "triage-evals run --offline"), " y ", h("code", {}, "triage-agent agreement"), " en el repositorio."));
+}
+
 const pct = (x) => `${(x * 100).toFixed(1)}`;
 async function quality() {
   const box = $("quality"); box.replaceChildren(h("p", { class: "muted" }, "Calculando…"));
   try {
+    if (STATIC) return await qualityStatic();
     const q = await api("/api/quality", { log: S.mine });
     const a = q.agreement;
     box.replaceChildren(
@@ -312,6 +359,11 @@ async function start() {
   try {
     [S.cfg, S.list, S.seed] = await Promise.all([api("/api/bandeja/config"), api("/api/bandeja/complaints"), api("/api/bandeja/examples")]);
   } catch (e) { say(`No pude cargar la Bandeja: ${e.message}`); return; }
+  if (STATIC) {
+    $("new-btn").hidden = true;
+    $("quality-intro").textContent = "Esta copia no tiene servidor, así que aquí solo se cuentan tus decisiones. Costo: US$0.";
+    $("quality-btn").textContent = "Contar mis decisiones";
+  }
   const teams = $("team");
   for (const t of S.cfg.teams) teams.append(h("option", { value: t }, t));
   teams.onchange = () => { S.team = teams.value; render(); };
@@ -321,9 +373,13 @@ async function start() {
     $("reset-btn").hidden = true;
   } else {
     S.mine = JSON.parse(localStorage.getItem(STORE) || "[]");
-    $("storage").textContent = "Guardado solo en este navegador: no llega al servidor. Exporta los archivos para llevarlos al repositorio.";
+    $("storage").textContent = STATIC
+      ? "Guardado solo en este navegador: esta copia no tiene servidor. Exporta los archivos para llevarlos al repositorio; pegar una queja nueva solo se puede en la demo en vivo."
+      : "Guardado solo en este navegador: no llega al servidor. Exporta los archivos para llevarlos al repositorio.";
     $("reset-btn").onclick = () => { if (confirm("¿Borrar los cambios guardados en este navegador?")) { S.mine = []; localStorage.removeItem(STORE); render(); } };
   }
   render();
+  const linked = location.hash.match(/^#(\d+)$/);
+  if (linked) select(Number(linked[1]));
 }
 start();

@@ -50,7 +50,7 @@ def cmd_site(args) -> int:
 
     from triage_copilot.demo import site
 
-    print(f"wrote {site.build(Path(args.out))}")
+    print(f"wrote {site.build(Path(args.out), picture=args.picture)}")
     return 0
 
 
@@ -77,6 +77,9 @@ def main(argv: list[str] | None = None) -> int:
     sm.set_defaults(fn=cmd_smoke)
     st = sub.add_parser("site", help="build the static GitHub Pages copy of the demo")
     st.add_argument("--out", default="site")
+    st.add_argument(
+        "--picture", action="store_true", help="also render the Bandeja screenshot (needs Chrome)"
+    )
     st.set_defaults(fn=cmd_site)
     args = ap.parse_args(argv)
     return args.fn(args)

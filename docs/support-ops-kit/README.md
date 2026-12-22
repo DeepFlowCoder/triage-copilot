@@ -12,6 +12,7 @@ first replies. The repository's MIT license already allows you to copy, adapt an
 | Decide what to ask before anyone builds anything | [Discovery worksheet](discovery-worksheet.md) |
 | Read a vendor's or a team's accuracy claims | [Metrics and how to read their intervals](metrics.md) |
 | Build a set of correct answers you can trust | [Gold-set review method and label guide template](gold-set-review.md) |
+| Run a review session with the Bandeja page | [Reviewing with the Bandeja](reviewing-with-the-bandeja.md) |
 | Keep a person in charge of every answer | [Human-review checklist](human-review-checklist.md) |
 | Stop personal data reaching an outside model | [Personal-data checklist](personal-data-checklist.md) |
 | Judge a vendor's AI triage pitch | [Vendor checklist](vendor-checklist.md) |

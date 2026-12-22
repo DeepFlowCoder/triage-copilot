@@ -28,7 +28,7 @@ jobs:
         with:
           enable-cache: true
       - run: uv sync --locked
-      - run: uv run triage-demo site --out site
+      - run: uv run triage-demo site --out site --picture
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

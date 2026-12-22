@@ -136,8 +136,8 @@ def test_every_figure_has_alt_text_in_each_language(fx):
     assert en != es
 
 
-def test_deck_has_about_twelve_slides_in_both_languages(fx):
-    assert len(pages.deck_slides(fx, "en")) == len(pages.deck_slides(fx, "es")) == 12
+def test_deck_has_about_thirteen_slides_in_both_languages(fx):
+    assert len(pages.deck_slides(fx, "en")) == len(pages.deck_slides(fx, "es")) == 13
 
 
 def test_post_drafts_in_the_repo_match_the_results(fx):
@@ -173,6 +173,7 @@ def _copy_results(tmp_path):
         "results/gold_flags.jsonl",
         "results/spend.csv",
         "results/agent/summary.json",
+        "results/agent/drafts.jsonl",
         "results/agent/spend.csv",
         "config/case.yaml",
         "config/prices.yaml",
