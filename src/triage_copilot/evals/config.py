@@ -27,7 +27,7 @@ SETS_BY_TIER = {
 
 
 # How a model is asked to format its answer. The prompt is the same in both; only the request
-# changes: json_schema sends the provider's constrained-output mode through response_format.
+# changes: json_schema sends each provider's own constrained-output field (see providers.py).
 FREE_TEXT = "free_text"
 JSON_SCHEMA = "json_schema"
 PROTOCOLS = (FREE_TEXT, JSON_SCHEMA)
