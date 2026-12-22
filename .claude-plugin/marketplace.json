@@ -1,0 +1,13 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "triage-copilot",
+  "description": "Triage Copilot: read-only MCP server and skill for triaging financial complaints.",
+  "owner": { "name": "triage-copilot maintainers" },
+  "plugins": [
+    {
+      "name": "triage-copilot",
+      "source": "./",
+      "description": "Classify a complaint, find similar CFPB cases and draft a cited reply, with a skill that says when and how."
+    }
+  ]
+}

@@ -14,7 +14,49 @@ files, sends nothing but the complaint text to the model provider and the embedd
 keeps its answer and embedding caches under `~/.cache/triage-copilot` (override with
 `TRIAGE_MCP_CACHE`).
 
-## Setup
+## Install in one step
+
+Both installs run the same server (`uv run triage-mcp`) from a copy of this repository and ship
+the same skill, `skills/triage-complaint/SKILL.md`, which tells the agent when and how to use the
+three tools on a complaint. Nothing is published to a registry or gallery: you install from this
+repository. You need [uv](https://docs.astral.sh/uv/) and the keys listed under Manual setup step 2.
+
+### Claude Code plugin
+
+`.claude-plugin/marketplace.json` makes this repository a plugin marketplace with one plugin,
+`triage-copilot` (`.claude-plugin/plugin.json`: the MCP server and the skill).
+
+```
+claude plugin marketplace add <owner>/triage-copilot
+claude plugin install triage-copilot@triage-copilot
+```
+
+Export `GEMINI_API_KEY` and the key of your model (`ANTHROPIC_API_KEY` by default) before starting
+`claude`; the server inherits them. Choose another model with `TRIAGE_MCP_MODEL`. The skill is
+`/triage-copilot:triage-complaint`. Check it with `claude plugin details triage-copilot`.
+
+### Gemini CLI extension
+
+`gemini-extension.json` at the repository root defines the extension; `GEMINI.md` is its context
+and `skills/` its skill.
+
+```
+gemini extensions install https://github.com/<owner>/triage-copilot
+```
+
+The install asks for the settings in the manifest (`GEMINI_API_KEY`, `ANTHROPIC_API_KEY`,
+`OPENAI_API_KEY`, `TRIAGE_MCP_MODEL`); keys are stored in the system keychain. Change them later
+with `gemini extensions config triage-copilot`. Leave a key blank if its provider is not used.
+
+### Tests
+
+`tests/test_mcp_packaging.py` checks both manifests (and runs `claude plugin validate` when the
+`claude` CLI is installed) and starts the server with each manifest's own command to confirm it
+lists `classify_complaint`, `search_cases` and `draft_reply`. The Gemini CLI has no validator in
+the test environment, so its manifest is checked against the documented fields only.
+
+## Manual setup
+
 
 1. `uv sync` in the repository.
 2. Keys go in the client's `env` block, never in the repository: `GEMINI_API_KEY` is always

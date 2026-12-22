@@ -1,0 +1,46 @@
+{
+  "name": "triage-copilot",
+  "version": "0.1.0",
+  "description": "Read-only MCP server (classify_complaint, search_cases, draft_reply) and a skill for triaging financial complaints.",
+  "mcpServers": {
+    "triage-copilot": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "${extensionPath}",
+        "triage-mcp"
+      ],
+      "cwd": "${extensionPath}",
+      "timeout": 120000
+    }
+  },
+  "contextFileName": "GEMINI.md",
+  "settings": [
+    {
+      "name": "Gemini API key",
+      "description": "Embeds the search query; always required.",
+      "envVar": "GEMINI_API_KEY",
+      "sensitive": true
+    },
+    {
+      "name": "Anthropic API key",
+      "description": "Only when the model is claude-haiku-5-5 (the default).",
+      "envVar": "ANTHROPIC_API_KEY",
+      "sensitive": true
+    },
+    {
+      "name": "OpenAI API key",
+      "description": "Only when the model is gpt-6-luna.",
+      "envVar": "OPENAI_API_KEY",
+      "sensitive": true
+    },
+    {
+      "name": "Model",
+      "description": "claude-haiku-5-5 (default), gpt-6-luna or gemini-3.1-flash-lite.",
+      "envVar": "TRIAGE_MCP_MODEL",
+      "sensitive": false
+    }
+  ]
+}
