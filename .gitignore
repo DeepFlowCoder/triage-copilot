@@ -12,5 +12,5 @@ mlflow/
 # Terraform working files; the provider lock file is committed.
 infra/.terraform/
 *.tfstate*
-# Presentation renders are built by the presentation workflow, never committed.
+# Build output of the presentation workflow and of `triage-demo site`; never committed.
 site/
