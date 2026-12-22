@@ -16,6 +16,7 @@ from triage_copilot.demo.limits import Limiter, MemoryUsage
 from triage_copilot.demo.live import LiveResult
 from triage_copilot.evals import config as EC
 from triage_copilot.evals.sets import load_review, load_set
+from triage_copilot.privacy.mask import Masked
 
 WHO, WHEN = "Ana Soporte", "2026-12-22T10:00:00+00:00"
 MONEY = "Money was not available when promised"
@@ -38,9 +39,11 @@ def line(cid, field, after, before=None):
 class FakeLive:
     def __init__(self):
         self.calls = 0
+        self.seen = []
 
     def run(self, text):
         self.calls += 1
+        self.seen.append(text)
         return LiveResult(
             "Fraud or scam", "llm", 0.9, "Hola [complaint]", [{"text": "x", "cites": []}], {}
         )
@@ -230,11 +233,24 @@ def test_with_a_review_log_every_person_appends_to_one_team_file(tmp_path):
     assert refused.status_code == 422 and len(path.read_text(encoding="utf-8").splitlines()) == 2
 
 
-def test_a_new_complaint_with_personal_data_or_wrong_length_reaches_no_model(live):
-    before = live.calls
+def test_a_new_complaint_is_masked_before_any_model_or_the_log_sees_it(live):
+    """Intent: the Bandeja takes pasted text under the same masking rule as the demo."""
+    live.seen.clear()
     c = TestClient(A.create_app(settings(live=live)))
     card = "My card 4111 1111 1111 1111 was charged twice and nobody answers my messages."
-    assert c.post("/api/bandeja/new", json={"text": card}).status_code == 422
+    got = c.post("/api/bandeja/new", json={"text": card}).json()
+    assert "4111" not in got["text"] and "[CARD" in got["text"]
+    assert "Enmascaré" in got["notice"]
+    assert live.seen == [got["text"]]
+
+
+def test_text_still_holding_personal_data_after_masking_or_of_wrong_length_reaches_no_model(live):
+    before = live.calls
+    s = settings(live=live)
+    leaky = "My card 4111 1111 1111 1111 was charged twice and nobody answers my messages."
+    s.masker = lambda text: Masked(leaky, {"PERSON": 1}, "en")
+    c = TestClient(A.create_app(s))
+    assert c.post("/api/bandeja/new", json={"text": leaky}).status_code == 422
     assert c.post("/api/bandeja/new", json={"text": "too short"}).status_code == 422
     assert live.calls == before
 

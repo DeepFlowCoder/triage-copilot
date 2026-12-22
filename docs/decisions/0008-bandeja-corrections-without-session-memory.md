@@ -18,8 +18,8 @@ browser, and `triage-demo serve --review-log FILE` keeps it in a team file inste
 derives `data/gold_review.jsonl`, `data/judge_ratings.jsonl` and `data/translation_review.jsonl`
 from the log with the code the evals already use, and `POST /api/quality` recomputes gold accuracy
 and person-judge kappa from the committed answers. Teams per label live in
-`config/routing.yaml`. New complaints go through the live path with its limits and personal-data
-check. A test fails if the Gradio app asks for the heartbeat.
+`config/routing.yaml`. New complaints go through the live path with its limits and the demo's personal-data
+masking, so the log stores the masked text. A test fails if the Gradio app asks for the heartbeat.
 
 The earlier relabels of 18459922 and 18587231 appear in the Bandeja as examples
 (`data/bandeja_examples.jsonl`), shown as decided but never exported or counted in Calidad; no `data/gold_review.jsonl` is published, so the README numbers do
