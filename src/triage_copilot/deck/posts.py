@@ -17,9 +17,6 @@ IMAGES = {
     "en": "Images: `social/en/{theme}/light/1.png` to `{n}.png` (carousel, 1080x1350), `link.png` (1200x627); dark variants beside them.",
     "es": "Imágenes: `social/es/{theme}/light/1.png` a `{n}.png` (carrusel, 1080x1350), `link.png` (1200x627); variantes oscuras al lado.",
 }
-PENDING = {
-    "pii": "Today's text describes the refusal rule. Update it before posting if the masking work has merged and its recall is measured."
-}
 
 
 def render_all(fx: Facts) -> dict[Path, str]:
@@ -36,8 +33,6 @@ def render_all(fx: Facts) -> dict[Path, str]:
     out[DIR / "README.md"] = readme
     for theme, langs in copy_social.SOCIAL.items():
         parts = [f"# Theme: {theme}\n"]
-        if theme in PENDING:
-            parts.append(f"> {PENDING[theme]}\n")
         for lang, spec in langs.items():
             parts.append(f"## {HEAD[lang]}\n")
             parts.append(spec["post"].format_map(fx.t) + "\n")
