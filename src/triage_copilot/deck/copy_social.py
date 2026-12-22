@@ -172,7 +172,7 @@ SOCIAL = {
     },
     "pii": {
         "en": dict(
-            link="Refuse personal data, or mask it?",
+            link="Mask personal data before triage, not refuse it",
             slides=[
                 (
                     "Refuse personal data, or mask it?",
@@ -180,25 +180,25 @@ SOCIAL = {
                     None,
                 ),
                 (
-                    "Today: refuse",
-                    "In the public demo, text that looks like a card number, email, phone or SSN is never sent to a model. Safe, but the complaint gets no triage.",
+                    "Today: mask",
+                    "The public demo replaces card numbers, emails, phones, SSNs, names, addresses and account numbers with placeholders before any model sees the text. The complaint still gets triage, and the page shows what was masked.",
                     None,
                 ),
                 (
-                    "Next: mask, then triage",
-                    "Replace the personal data with placeholders and keep the triage. Masking must never be weaker than refusing, and its recall is measured, not assumed.",
+                    "If anything is left: refuse",
+                    "The old pattern check runs again on the masked text. If it still finds personal data, the demo refuses, so masking is never weaker than refusing.",
                     None,
                 ),
                 (
-                    "Before an outside model sees text",
-                    "Decide what counts as personal data, mask it, test recall on synthetic examples, and keep a person in the loop.",
+                    "What it does not do",
+                    "On synthetic data, cards, emails, phones, SSNs, addresses and accounts were masked in full. Names were the weak spot, and a lone first name can pass. Masking reduces risk; it does not anonymize.",
                     None,
                 ),
             ],
-            post="Complaints carry card numbers, emails and phone numbers. My demo refuses any text that looks like personal data, which is safe and also useless for that complaint. The next step is masking before triage, held to one rule: never weaker than refusing, with recall measured on synthetic data. I will post the result once it is built; the checklist for removing personal data is in the support operations kit.",
+            post="Complaints carry card numbers, emails, phone numbers and names. My demo used to refuse any text that looked like personal data, which was safe but left that complaint untriaged. Now it masks cards, emails, phones, SSNs, names, addresses and account numbers before any model reads the text, and refuses only if the old check still finds personal data after masking. On synthetic data, cards, emails, phones, SSNs, addresses and accounts were masked in full; names are the weak spot, and a lone first name can pass. This reduces risk, it does not anonymize. The method and the recall and precision table are in the repository.",
         ),
         "es": dict(
-            link="¿Rechazar los datos personales o taparlos?",
+            link="Tapar los datos personales antes de clasificar",
             slides=[
                 (
                     "¿Rechazar los datos personales o taparlos?",
@@ -206,22 +206,22 @@ SOCIAL = {
                     None,
                 ),
                 (
-                    "Hoy: rechazar",
-                    "En la demo pública, el texto que parece número de tarjeta, correo, teléfono o SSN nunca se envía a un modelo. Es seguro, pero esa queja no se clasifica.",
+                    "Hoy: tapar",
+                    "La demo pública cambia tarjetas, correos, teléfonos, SSN, nombres, direcciones y cuentas por marcas antes de que un modelo vea el texto. La queja se clasifica igual, y la página muestra qué tapó.",
                     None,
                 ),
                 (
-                    "Después: tapar y clasificar",
-                    "Cambiar los datos personales por marcas y conservar la clasificación. Taparlos nunca debe ser más débil que rechazar, y su recall se mide, no se supone.",
+                    "Si queda algo: rechazar",
+                    "El chequeo de patrones vuelve a correr sobre el texto tapado. Si aún encuentra un dato personal, la demo rechaza el texto, así que tapar nunca es más débil que rechazar.",
                     None,
                 ),
                 (
-                    "Antes de que un modelo externo vea el texto",
-                    "Decidir qué cuenta como dato personal, taparlo, probar el recall con ejemplos sintéticos y mantener a una persona en el proceso.",
+                    "Lo que no resuelve",
+                    "Con datos sintéticos, se taparon completos tarjetas, correos, teléfonos, SSN, direcciones y cuentas. Los nombres son lo más débil, y un nombre suelto puede pasar. Reduce el riesgo; no anonimiza.",
                     None,
                 ),
             ],
-            post="Las quejas traen números de tarjeta, correos y teléfonos. Mi demo rechaza cualquier texto que parezca dato personal: es seguro, pero inútil para esa queja. El siguiente paso es taparlos antes de clasificar, con una regla: nunca más débil que rechazar, con el recall medido en datos sintéticos. Publicaré el resultado cuando esté hecho; la lista para quitar datos personales está en el kit para operaciones de soporte.",
+            post="Las quejas traen números de tarjeta, correos, teléfonos y nombres. Mi demo rechazaba cualquier texto con datos personales: era seguro, pero esa queja no se clasificaba. Ahora tapa tarjetas, correos, teléfonos, SSN, nombres, direcciones y cuentas antes de que un modelo lea el texto, y rechaza solo si el chequeo aún encuentra un dato personal después de taparlo. Con datos sintéticos se taparon completos tarjetas, correos, teléfonos, SSN, direcciones y cuentas; los nombres son lo más débil, y un nombre suelto puede pasar. Reduce el riesgo, no anonimiza. El método y la tabla de recall y precisión están en el repositorio.",
         ),
     },
     "roi": {
