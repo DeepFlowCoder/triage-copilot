@@ -26,6 +26,12 @@ def built(tmp_path_factory):
     return out
 
 
+def test_the_static_copy_does_not_link_the_bandeja_it_lacks(built):
+    """Intent: the Pages copy has no server, so the Bandeja link belongs to the served demo only."""
+    page = (built / "index.html").read_text(encoding="utf-8")
+    assert "](/bandeja)" not in page and "/bandeja" not in page
+
+
 def test_the_page_holds_every_precomputed_example_in_spanish(built):
     page = (built / "index.html").read_text(encoding="utf-8")
     rows = EX.load()

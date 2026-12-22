@@ -7,6 +7,10 @@ Clasifica quejas públicas de la CFPB sobre transferencias de dinero con una cas
 (modelo local primero, un LLM pequeño si la confianza es baja) y redacta una respuesta
 que cita casos pasados, el Reglamento E y una política sintética de soporte."""
 
+# Only the served demo has the page; the static copy builds its intro from HEADER alone.
+BANDEJA_LINK = """[Bandeja de quejas](/bandeja): el equipo de soporte de una empresa gestiona
+las quejas con el modelo y lo corrige."""
+
 PROBAR_INTRO = """Elige una de las quejas reales precalculadas o pega la tuya.
 El modo precalculado no llama a ningún modelo externo. El modo en vivo usa una clave gratuita
 de Gemini: hasta 10 solicitudes al día por visitante y 200 al día en total; al llegar al
@@ -35,13 +39,20 @@ ENTITY_NAMES = {  # singular, plural
 }
 
 
-def mask_notice(masked) -> str:
-    """What was masked and the text the models saw; empty when nothing was found."""
+def mask_summary(masked) -> str:
+    """What was masked, in plain text; empty when nothing was found."""
     if not masked.counts:
         return ""
     found = ", ".join(f"{n} {ENTITY_NAMES[e][n > 1]}" for e, n in sorted(masked.counts.items()))
+    return f"Enmascaré {found}."
+
+
+def mask_notice(masked) -> str:
+    """The Markdown notice of the Gradio demo: what was masked and the text the models saw."""
+    if not masked.counts:
+        return ""
     return (
-        f"**Enmascaré {found}.** Los modelos solo vieron este texto:\n\n"
+        f"**{mask_summary(masked)}** Los modelos solo vieron este texto:\n\n"
         f"> {' '.join(masked.text.split())}\n\n"
     )
 

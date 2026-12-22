@@ -1,0 +1,35 @@
+# Which team gets a complaint, by the category the model (or the person) decides, and the short
+# guide the Bandeja shows next to the 12 categories. A company edits this file to match its own
+# desks; every one of the 12 categories in data/labels.json must appear exactly once under `teams`
+# and in `guide`. The text is shown on screen, so it is in Spanish.
+teams:
+  Fraude:
+    - Fraud or scam
+    - Unauthorized transactions or other transaction problem
+  Pagos:
+    - Money was not available when promised
+    - Wrong amount charged or received
+    - Other transaction problem
+    - Unexpected or other fees
+  Cuentas:
+    - Trouble accessing funds in your mobile or digital wallet
+    - Managing, opening, or closing your mobile wallet account
+    - Other
+  Atención:
+    - Problem with customer service
+    - Other service problem
+    - Confusing or missing disclosures
+
+guide:
+  Fraud or scam: Engañaron al cliente para que pagara o diera acceso (vendedor falso, oferta de trabajo, llamada o mensaje que suplanta al banco).
+  Unauthorized transactions or other transaction problem: Otra persona movió el dinero sin permiso del cliente (tarjeta o teléfono robado, cuenta intervenida); en billeteras móviles también cubre otros problemas con una sola transacción.
+  Money was not available when promised: El dinero no llegó, o llegó tarde, al destinatario o a la cuenta.
+  Other transaction problem: Una transferencia salió mal de una forma que ninguna categoría específica describe.
+  Trouble accessing funds in your mobile or digital wallet: El cliente no puede retirar ni usar un saldo.
+  Managing, opening, or closing your mobile wallet account: La cuenta se abre, cierra, limita, suspende o bloquea para verificación.
+  Wrong amount charged or received: El monto cobrado o recibido no es el que el cliente esperaba.
+  Unexpected or other fees: Cargos o comisiones que el cliente no esperaba.
+  Problem with customer service: La atención al cliente no responde, es lenta o es hostil.
+  Other service problem: Un problema del servicio que no es de una transacción ni de la cuenta.
+  Confusing or missing disclosures: Condiciones, costos o plazos que no se explicaron o se explicaron mal.
+  Other: Casos poco frecuentes agrupados, como publicidad engañosa, tipo de cambio, cheque o giro perdido, sobregiro, ahorros o recompensas, problemas al agregar dinero.

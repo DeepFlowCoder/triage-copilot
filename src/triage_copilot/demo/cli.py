@@ -6,10 +6,12 @@ import argparse
 import sys
 
 
-def cmd_serve(_args) -> int:
+def cmd_serve(args) -> int:
+    from pathlib import Path
+
     from triage_copilot.demo.app import main as serve
 
-    serve()
+    serve(Path(args.review_log) if args.review_log else None)
     return 0
 
 
@@ -55,7 +57,13 @@ def cmd_site(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="triage-demo", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("serve", help="run the app on $PORT").set_defaults(fn=cmd_serve)
+    sv = sub.add_parser("serve", help="run the app on $PORT")
+    sv.add_argument(
+        "--review-log",
+        help="append the Bandeja's correction log to this file, so a team shares one inbox; "
+        "the page has no sign-in, so use it only on a company's internal network",
+    )
+    sv.set_defaults(fn=cmd_serve)
     sub.add_parser("precompute", help="rebuild data/demo_examples.jsonl").set_defaults(
         fn=cmd_precompute
     )
