@@ -144,6 +144,14 @@ What the numbers say:
 - Without the public demo: [`docs/mcp/README.md`](docs/mcp/README.md) connects the tools to
   Claude Desktop or the Gemini CLI.
 
+## Presentation
+
+A slide deck, social images, a one-page case study (English and Spanish) and a
+[support operations kit](docs/support-ops-kit/README.md) for people who run a queue. The deck,
+images and case study are drawn from `results/` by `uv run triage-deck build --out site/presentation`
+(needs Chrome; the images are built by the presentation workflow and not committed). Post drafts
+for the author to publish are in [`docs/social/`](docs/social/README.md).
+
 ## Technical reference
 
 The sections below document how each piece works and how to reproduce it.

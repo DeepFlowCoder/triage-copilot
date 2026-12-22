@@ -1,0 +1,26 @@
+name: presentation
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths: [deck/**, src/triage_copilot/deck/**, results/**, data/MANIFEST.json, config/case.yaml, docs/decisions/**]
+  workflow_dispatch:
+
+# Renders are rebuilt from the result files on every run and never committed, so each merge that
+# changes a result refreshes the numbers. Chrome is the runner's own; the Pages workflow that
+# publishes the site calls the same command and takes `site/presentation`.
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run triage-deck build --out site/presentation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: presentation
+          path: site/presentation
+          retention-days: 14

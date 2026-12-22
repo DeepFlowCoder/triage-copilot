@@ -38,6 +38,7 @@ triage-agent = "triage_copilot.agent.cli:main"
 triage-mcp = "triage_copilot.agent.mcp_server:main"
 triage-demo = "triage_copilot.demo.cli:main"
 triage-case = "triage_copilot.case.cli:main"
+triage-deck = "triage_copilot.deck.cli:main"
 
 [tool.uv]
 default-groups = ["dev", "train"]
@@ -55,6 +56,10 @@ src = ["src", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# Presentation copy and SVG drawing lines are prose and path data, not logic.
+"src/triage_copilot/deck/*" = ["E501"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
