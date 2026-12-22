@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 
 from triage_copilot.demo import app as A
 from triage_copilot.demo import limits
+from triage_copilot.demo import texts as T
 from triage_copilot.demo.bandeja import (
     EXAMPLES_LOG,
     MAX_ENTRIES_PER_POST,
@@ -121,9 +122,10 @@ def mount(app: FastAPI, demo: A.Demo, review_log: Path | None, bandeja: Bandeja 
     @api.post("/bandeja/new")
     def new_complaint(body: NewBody, request: Request) -> dict:
         text = body.text.strip()
-        text, mask_notice, refused = demo.prepare(text)
+        text, masked, refused = demo.prepare(text)
         if refused:
             raise HTTPException(422, refused)
+        mask_notice = T.mask_summary(masked) + " " if masked and masked.counts else ""
         pred = demo.cascade().predict([text])
         label, confidence = pred.labels[0], float(pred.confidence[0])
         result, reason = demo.try_live(text, A.client_ip(request))

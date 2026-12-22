@@ -38,13 +38,20 @@ ENTITY_NAMES = {  # singular, plural
 }
 
 
-def mask_notice(masked) -> str:
-    """What was masked and the text the models saw; empty when nothing was found."""
+def mask_summary(masked) -> str:
+    """What was masked, in plain text; empty when nothing was found."""
     if not masked.counts:
         return ""
     found = ", ".join(f"{n} {ENTITY_NAMES[e][n > 1]}" for e, n in sorted(masked.counts.items()))
+    return f"Enmascaré {found}."
+
+
+def mask_notice(masked) -> str:
+    """The Markdown notice of the Gradio demo: what was masked and the text the models saw."""
+    if not masked.counts:
+        return ""
     return (
-        f"**Enmascaré {found}.** Los modelos solo vieron este texto:\n\n"
+        f"**{mask_summary(masked)}** Los modelos solo vieron este texto:\n\n"
         f"> {' '.join(masked.text.split())}\n\n"
     )
 

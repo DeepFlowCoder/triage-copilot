@@ -399,7 +399,7 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   translation, decides the final label among the 12 or marks it undecidable, rates each claim of
   each draft against its cited text (the judge's verdict shows only after every claim is rated),
   approves or rejects drafts, and closes with a CFPB company response. A pasted complaint uses
-  live mode with its limits and personal-data check. Every change is a line
+  live mode with its limits, after the demo's personal-data masking. Every change is a line
   `{id, field, before, after, reviewer, at}` of a correction log, kept in the browser in the
   public demo and in a team file with `--review-log` (no sign-in: internal networks only).
   **Exportar archivos** writes `data/gold_review.jsonl`, `data/judge_ratings.jsonl` and

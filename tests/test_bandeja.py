@@ -240,7 +240,7 @@ def test_a_new_complaint_is_masked_before_any_model_or_the_log_sees_it(live):
     card = "My card 4111 1111 1111 1111 was charged twice and nobody answers my messages."
     got = c.post("/api/bandeja/new", json={"text": card}).json()
     assert "4111" not in got["text"] and "[CARD" in got["text"]
-    assert "Enmascaré" in got["notice"]
+    assert got["notice"] == "Enmascaré 1 tarjeta. "
     assert live.seen == [got["text"]]
 
 

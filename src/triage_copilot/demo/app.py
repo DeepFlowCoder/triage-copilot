@@ -23,6 +23,7 @@ from triage_copilot.evals import config as EC
 
 if TYPE_CHECKING:
     from triage_copilot.demo.live import LiveResult
+    from triage_copilot.privacy.mask import Masked
 
 MIN_PASTE_CHARS, MAX_PASTE_CHARS = 30, 3000
 # What Terraform stores in the secret until the owner adds the real key.
@@ -150,9 +151,10 @@ class Demo:
             if example is None:
                 return "Elige una queja o pega una.", "", "", ""
             return self.precomputed(example)
-        pasted, mask_notice, refused = self.prepare(pasted)
+        pasted, masked, refused = self.prepare(pasted)
         if refused:
             return refused, "", "", ""
+        mask_notice = T.mask_notice(masked)
         if mode != LIVE:
             return self.local_only(
                 pasted,
@@ -168,19 +170,19 @@ class Demo:
             T.meter_line(result),
         )
 
-    def prepare(self, pasted: str) -> tuple[str, str, str | None]:
-        """The text to send on and its masking notice, or a reason no model may see it."""
+    def prepare(self, pasted: str) -> tuple[str, Masked | None, str | None]:
+        """The text to send on and what masking did to it, or a reason no model may see it."""
         if len(pasted) < MIN_PASTE_CHARS or len(pasted) > MAX_PASTE_CHARS:
             msg = f"La queja debe tener entre {MIN_PASTE_CHARS} y {MAX_PASTE_CHARS} caracteres."
-            return pasted, "", msg
+            return pasted, None, msg
         # Imported here: Presidio and spaCy add about a second to every cold start otherwise.
         from triage_copilot.privacy.mask import get_masker
 
         masked = (self.settings.masker or get_masker().mask)(pasted)
         # Never weaker than refusing: whatever the old check still finds after masking stops here.
         if find_pii(masked.text):
-            return pasted, "", T.PII_REFUSED
-        return masked.text, T.mask_notice(masked), None
+            return pasted, None, T.PII_REFUSED
+        return masked.text, masked, None
 
     def try_live(self, pasted: str, ip: str) -> tuple[LiveResult | None, str]:
         """The live result, or None with the reason the local model answers instead."""
