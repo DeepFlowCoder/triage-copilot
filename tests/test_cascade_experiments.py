@@ -9,10 +9,9 @@ from dataclasses import replace
 
 import pytest
 
-from triage_copilot.cascade import cli
+from triage_copilot.cascade import cli, tracking, validation
 from triage_copilot.cascade import experiments as E
 from triage_copilot.cascade import model as M
-from triage_copilot.cascade import tracking, validation
 from triage_copilot.data.build import read_jsonl
 from triage_copilot.evals import config as C
 

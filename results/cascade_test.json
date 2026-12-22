@@ -1,12 +1,12 @@
 {
- "llm": "gemini-3.1-flash-lite",
+ "llm": "claude-haiku-5-5 (triage_v2, JSON schema)",
  "n": 2000,
  "rows": {
   "cascade": {
    "accuracy": {
-    "high": 0.532,
-    "low": 0.487,
-    "value": 0.51
+    "high": 0.537,
+    "low": 0.4915,
+    "value": 0.5145
    },
    "cost_per_1000_usd": 0.0,
    "coverage": {
@@ -16,13 +16,27 @@
    },
    "threshold": 0.0
   },
+  "cascade_accuracy_first": {
+   "accuracy": {
+    "high": 0.5265,
+    "low": 0.4805,
+    "value": 0.5025
+   },
+   "cost_per_1000_usd": 0.2483,
+   "coverage": {
+    "high": 0.5025,
+    "low": 0.456,
+    "value": 0.4795
+   },
+   "threshold": 0.46
+  },
   "llm_only": {
    "accuracy": {
-    "high": 0.497,
-    "low": 0.451,
-    "value": 0.475
+    "high": 0.4965,
+    "low": 0.4515,
+    "value": 0.4745
    },
-   "cost_per_1000_usd": 0.2323,
+   "cost_per_1000_usd": 0.4718,
    "coverage": {
     "high": 0.0,
     "low": 0.0,
@@ -32,9 +46,9 @@
   },
   "local_only": {
    "accuracy": {
-    "high": 0.532,
-    "low": 0.487,
-    "value": 0.51
+    "high": 0.537,
+    "low": 0.4915,
+    "value": 0.5145
    },
    "cost_per_1000_usd": 0.0,
    "coverage": {

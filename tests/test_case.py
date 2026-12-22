@@ -27,7 +27,7 @@ def test_spend_sums_model_rows_per_provider_and_skips_total_rows(tmp_path):
 
 
 def test_roi_row_follows_from_the_assumptions():
-    test = {"rows": {"cascade": {"coverage": {"value": 0.5}}}}
+    test = {"rows": {"cascade_accuracy_first": {"coverage": {"value": 0.5}}}}
     cfg = {
         "complaints_per_month": 1000,
         "hourly_cost_usd": 30.0,
@@ -44,7 +44,7 @@ def test_the_committed_readme_block_matches_the_result_files():
 
 
 def test_a_stale_number_in_the_block_is_detected():
-    text = README.read_text(encoding="utf-8").replace("Cascade at threshold", "Cascade at limit")
+    text = README.read_text(encoding="utf-8").replace("Cascade, coverage rule", "Cascade at limit")
     assert render.with_block(text, render.block()) != text
 
 

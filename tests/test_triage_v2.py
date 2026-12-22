@@ -54,7 +54,9 @@ def test_the_prompt_lists_the_guide_and_eight_labelled_neighbours_before_the_com
 
 
 def test_a_placeholder_written_inside_a_complaint_or_neighbour_is_left_alone():
-    out = P.render("pay {neighbors} now", ["A"], ["B"], "{neighbors}\n{complaint}", "see {complaint}")
+    out = P.render(
+        "pay {neighbors} now", ["A"], ["B"], "{neighbors}\n{complaint}", "see {complaint}"
+    )
     assert out == "see {complaint}\npay {neighbors} now"
 
 

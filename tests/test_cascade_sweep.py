@@ -76,3 +76,42 @@ def test_monthly_drift_groups_by_month_and_ignores_months_without_narratives():
     assert [r["period"] for r in rows] == ["2026-01", "2026-02"]
     assert jan["n"] == 2 and jan["coverage"] == 0.5 and jan["local_accuracy"] == 1.0
     assert feb["n"] == 1 and feb["model_accuracy"] == 1.0
+
+
+def test_accuracy_first_takes_the_most_accurate_point_then_the_largest_coverage():
+    # Intent: the second rule of decision 0008 maximizes accuracy, never the coverage margin.
+    # Worked by hand: accuracy 4/5 holds for thresholds 0.61 to 0.80 with coverage 2/5.
+    chosen = sweep.choose_accuracy_first(sweep.sweep(CASES))
+    assert (chosen.accuracy, chosen.coverage, chosen.threshold) == (
+        pytest.approx(4 / 5),
+        pytest.approx(2 / 5),
+        0.61,
+    )
+    tied = [sweep.Point(0.3, 0.9, 0.50, 0.0), sweep.Point(0.5, 0.4, 0.50, 1.0)]
+    assert sweep.choose_accuracy_first(tied).coverage == 0.9
+
+
+def test_the_cascade_llm_is_the_route_with_the_best_validation_accuracy_not_bank_accuracy():
+    from triage_copilot.cascade import llm
+    from triage_copilot.evals import config as C
+
+    registry = C.load_registry()
+    row = lambda acc, bank: {  # noqa: E731
+        "validation": {"accuracy": {"value": acc}, "cost_per_1000_usd": 0.3},
+        "bank": {"accuracy": {"value": bank}},
+    }
+    summary = {
+        "models": {
+            "gemini-3.1-flash-lite": row(0.414, 0.475),  # best on the bank, worst on validation
+            "claude-haiku-5-5@json_schema#triage_v2": row(0.432, 0.4745),
+            "gpt-6-luna@json_schema#triage_v2": row(0.429, 0.465),
+            "claude-sonnet-5-5": {"gold": {}},  # strong and without validation: never a route
+        }
+    }
+    route = llm.best_route(summary, registry)
+    assert (route.model.name, route.prompt, route.protocol) == (
+        "claude-haiku-5-5",
+        "triage_v2",
+        "json_schema",
+    )
+    assert route.label == "claude-haiku-5-5 (triage_v2, JSON schema)"

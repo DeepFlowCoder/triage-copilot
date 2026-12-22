@@ -205,6 +205,9 @@ def cmd_finetune(args) -> int:
     spec = M.Spec.from_json(best["chosen"])
     base = M.pipeline(spec).fit([r["narrative"] for r in train], [r["label"] for r in train])
     classes = list(base.classes_)
+    import torch
+
+    torch.set_num_threads(args.threads)
     model, tok = finetune.train(train, classes, args.hours)
     out = {}
     for name, records in (("tuning", tuning), ("confirm", confirm)):
@@ -283,7 +286,7 @@ def cmd_drift(args) -> int:
         M.load(),
         read_jsonl(PROCESSED / "test.jsonl"),
         read_jsonl(PROCESSED / "train.jsonl"),
-        s["chosen"]["threshold"],
+        s["accuracy_first"]["threshold"],
         validation.load_sample(),
     )
     _dump(DRIFT_JSON, d)
@@ -319,6 +322,7 @@ def main(argv: list[str] | None = None) -> int:
     e.set_defaults(fn=cmd_experiment)
     f = sub.add_parser("finetune", help="CPU fine-tune of a small multilingual encoder")
     f.add_argument("--hours", type=float, default=3.0, help="wall-clock cap, scoring included")
+    f.add_argument("--threads", type=int, default=3, help="CPU threads; match the load line")
     f.set_defaults(fn=cmd_finetune)
     d = sub.add_parser("drift", help="monthly drift report for January to July 2026")
     d.set_defaults(fn=cmd_drift)

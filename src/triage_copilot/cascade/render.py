@@ -17,17 +17,21 @@ def _pct(i: dict) -> str:
     return f"{i['value'] * 100:.1f} [{i['low'] * 100:.1f}, {i['high'] * 100:.1f}]"
 
 
+def _first_up(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
 def sweep_text(s: dict) -> str:
     c, a = s["chosen"], s["accuracy_first"]
     return (
         f"Two thresholds were chosen on {s['n']:,} validation complaints answered by "
         f"`{s['llm']}` (the LLM alone scores {s['llm_accuracy']['value'] * 100:.1f}% there and "
         f"the local model alone {s['local_accuracy']['value'] * 100:.1f}%):\n\n"
-        f"- **Coverage rule, {c['threshold']:.2f}.** {s['rule'].capitalize()}. "
+        f"- **Coverage rule, {c['threshold']:.2f}.** {_first_up(s['rule'])}. "
         f"The cascade answers {c['coverage'] * 100:.1f}% of them without an LLM and scores "
         f"{c['accuracy'] * 100:.1f}%.\n"
         f"- **Accuracy-first rule, {a['threshold']:.2f}.** "
-        f"{s['accuracy_first_rule'].capitalize()}. "
+        f"{_first_up(s['accuracy_first_rule'])}. "
         f"The cascade answers {a['coverage'] * 100:.1f}% without an LLM and scores "
         f"{a['accuracy'] * 100:.1f}%.\n"
     )

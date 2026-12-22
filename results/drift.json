@@ -1,87 +1,87 @@
 {
  "baseline": {
-  "coverage": 1.0,
+  "coverage": 0.39039039039039036,
   "label_psi": 0.2106232063905485,
-  "local_accuracy": 0.4364364364364364,
-  "mean_confidence": 0.4715471031460556,
-  "model_accuracy": 0.4364364364364364,
+  "local_accuracy": 0.6692307692307692,
+  "mean_confidence": 0.44937707640828556,
+  "model_accuracy": 0.4444444444444444,
   "n": 999,
   "period": "validation sample"
  },
  "months": [
   {
-   "coverage": 1.0,
+   "coverage": 0.45014245014245013,
    "label_psi": 0.2282131039106242,
-   "local_accuracy": 0.5025641025641026,
-   "mean_confidence": 0.4872856535351679,
+   "local_accuracy": 0.6506329113924051,
+   "mean_confidence": 0.47233858809661466,
    "model_accuracy": 0.5025641025641026,
    "n": 1755,
    "period": "2026-01"
   },
   {
-   "coverage": 1.0,
+   "coverage": 0.4805876180482686,
    "label_psi": 0.20814898463599757,
-   "local_accuracy": 0.5068205666316894,
-   "mean_confidence": 0.49188373587291867,
-   "model_accuracy": 0.5068205666316894,
+   "local_accuracy": 0.6637554585152838,
+   "mean_confidence": 0.4734883703947145,
+   "model_accuracy": 0.5078698845750262,
    "n": 953,
    "period": "2026-02"
   },
   {
-   "coverage": 1.0,
+   "coverage": 0.48123076923076924,
    "label_psi": 0.16881155886730106,
-   "local_accuracy": 0.5003076923076923,
-   "mean_confidence": 0.502749355355594,
-   "model_accuracy": 0.5003076923076923,
+   "local_accuracy": 0.6892583120204604,
+   "mean_confidence": 0.48585242792662947,
+   "model_accuracy": 0.5027692307692307,
    "n": 1625,
    "period": "2026-03"
   },
   {
-   "coverage": 1.0,
+   "coverage": 0.5035812672176309,
    "label_psi": 0.16015674837105406,
-   "local_accuracy": 0.5195592286501377,
-   "mean_confidence": 0.5170256999047299,
-   "model_accuracy": 0.5195592286501377,
+   "local_accuracy": 0.6838074398249453,
+   "mean_confidence": 0.4932907826084977,
+   "model_accuracy": 0.5035812672176309,
    "n": 1815,
    "period": "2026-04"
   },
   {
-   "coverage": 1.0,
+   "coverage": 0.4616467276565799,
    "label_psi": 0.14583630239121506,
-   "local_accuracy": 0.525686136523575,
-   "mean_confidence": 0.49594154701038273,
-   "model_accuracy": 0.525686136523575,
+   "local_accuracy": 0.7027439024390244,
+   "mean_confidence": 0.4765391117627148,
+   "model_accuracy": 0.5292047853624209,
    "n": 1421,
    "period": "2026-05"
   },
   {
-   "coverage": 1.0,
+   "coverage": 0.46555639666919,
    "label_psi": 0.12044921835194645,
-   "local_accuracy": 0.5306585919757759,
-   "mean_confidence": 0.49252717303762156,
-   "model_accuracy": 0.5306585919757759,
+   "local_accuracy": 0.7073170731707317,
+   "mean_confidence": 0.47552711766470673,
+   "model_accuracy": 0.5268735806207419,
    "n": 1321,
    "period": "2026-06"
   },
   {
-   "coverage": 1.0,
+   "coverage": 0.49352331606217614,
    "label_psi": 0.16355715417695849,
-   "local_accuracy": 0.49870466321243523,
-   "mean_confidence": 0.49808004943703876,
-   "model_accuracy": 0.49870466321243523,
+   "local_accuracy": 0.6587926509186351,
+   "mean_confidence": 0.4773288809480211,
+   "model_accuracy": 0.4948186528497409,
    "n": 772,
    "period": "2026-07"
   },
   {
-   "coverage": 1.0,
+   "coverage": 0.4756779134754709,
    "label_psi": 0.16105986740794487,
-   "local_accuracy": 0.512730283585179,
-   "mean_confidence": 0.49877872097607967,
-   "model_accuracy": 0.512730283585179,
+   "local_accuracy": 0.6808093994778068,
+   "mean_confidence": 0.48011311335672596,
+   "model_accuracy": 0.5099358310908715,
    "n": 9662,
    "period": "2026-01..07"
   }
  ],
- "threshold": 0.0,
+ "threshold": 0.46,
  "train_n": 33791
 }

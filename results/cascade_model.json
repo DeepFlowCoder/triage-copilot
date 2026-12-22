@@ -1,10 +1,10 @@
 {
  "file": "models/cascade.joblib",
  "held_out_validation_sample": {
-  "accuracy": 0.4364,
-  "ece": 0.0483,
-  "log_loss": 1.5237,
-  "mean_confidence": 0.4715
+  "accuracy": 0.4444,
+  "ece": 0.0526,
+  "log_loss": 1.5319,
+  "mean_confidence": 0.4494
  },
  "mlflow": {
   "experiment": "triage-cascade",
@@ -12,18 +12,21 @@
   "version": 1
  },
  "params": {
-  "alpha": 1.0,
   "calibration": "sigmoid",
   "calibration_n": 17923,
   "classes": 12,
-  "tfidf_max_features": 100000,
-  "tfidf_min_df": 3,
-  "tfidf_ngram_range": [
+  "experiment_run": "exp-20261222T075539",
+  "spec_alpha": 0.5,
+  "spec_char_ngrams": null,
+  "spec_class_weight": "balanced",
+  "spec_max_features": 100000,
+  "spec_min_df": 2,
+  "spec_sublinear": true,
+  "spec_word_ngrams": [
    1,
-   2
+   3
   ],
-  "tfidf_sublinear_tf": true,
   "train_n": 33791
  },
- "sha256": "21b65521f7fdf816fe56b3c6264df60b05b8e7ee3e35ae15218186973e90e984"
+ "sha256": "4b27055adc01c8c0d73ad6e2f8730b802294a40bbf41af0eecc8d7a28838254f"
 }
