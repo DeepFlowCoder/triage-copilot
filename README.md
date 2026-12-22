@@ -149,8 +149,11 @@ What the numbers say:
   visit after a quiet period waits while an instance starts. It pauses when one of its two cost
   stops acts (see [Cost](#cost-the-always-free-tier-and-two-stops)) and then answers 503.
 - Always-on page: <https://deepflowcoder.github.io/triage-copilot/>. A static copy with the 14
-  precomputed examples, the evals and agent tables and the ROI calculator, in Spanish. It needs no
-  server, so it keeps working while the live demo is paused; it cannot classify a pasted complaint.
+  precomputed examples, the evals and agent tables, the ROI calculator and the Bandeja, in Spanish.
+  It needs no server, so it keeps working while the live demo is paused. The Bandeja there loads
+  one JSON bundle of the 200 gold candidates with their drafts and the local model's answers, keeps
+  corrections in the browser and exports the same three files; its Calidad tab counts decisions and
+  links the live demo to recompute accuracy and kappa. It cannot classify a pasted complaint.
 - Locally, with no key: `uv run triage-demo serve`, then open http://localhost:8080.
 - A 3-minute walkthrough script is in [`docs/video-script.md`](docs/video-script.md).
 - Without the public demo: [`docs/mcp/README.md`](docs/mcp/README.md) connects the tools to
@@ -158,8 +161,9 @@ What the numbers say:
 
 ## Presentation
 
-A slide deck, social images, a one-page case study (English and Spanish) and a
-[support operations kit](docs/support-ops-kit/README.md) for people who run a queue. The deck,
+A slide deck (with a slide on the Bandeja), social images, a one-page case study (English and
+Spanish) and a [support operations kit](docs/support-ops-kit/README.md) for people who run a queue,
+including a page on [reviewing with the Bandeja](docs/support-ops-kit/reviewing-with-the-bandeja.md). The deck,
 images and case study are drawn from `results/` by `uv run triage-deck build --out site/presentation`
 (needs Chrome; the images are built by the presentation workflow and not committed). Post drafts
 for the author to publish are in [`docs/social/`](docs/social/README.md).

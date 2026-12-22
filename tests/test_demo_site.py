@@ -26,10 +26,11 @@ def built(tmp_path_factory):
     return out
 
 
-def test_the_static_copy_does_not_link_the_bandeja_it_lacks(built):
-    """Intent: the Pages copy has no server, so the Bandeja link belongs to the served demo only."""
+def test_the_static_copy_links_its_own_bandeja_and_kit_page_not_the_served_route(built):
+    """Intent: the Pages copy has no server, so its links must stay inside the copy (relative)."""
     page = (built / "index.html").read_text(encoding="utf-8")
-    assert "](/bandeja)" not in page and "/bandeja" not in page
+    assert 'href="bandeja/"' in page and 'href="kit/bandeja.html"' in page
+    assert 'href="/bandeja' not in page and "](/bandeja)" not in page
 
 
 def test_the_page_holds_every_precomputed_example_in_spanish(built):

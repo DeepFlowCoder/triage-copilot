@@ -57,9 +57,15 @@ def _run(args: list[str]) -> None:
         return
 
 
-def shot(html: Path, png: Path, w: int, h: int) -> None:
+def shot_url(url: str, png: Path, w: int, h: int, wait_ms: int = 0) -> None:
+    """Screenshot of a page; `wait_ms` lets its scripts fetch and draw before Chrome captures."""
     png.parent.mkdir(parents=True, exist_ok=True)
-    _run([f"--window-size={w},{h}", f"--screenshot={png}", html.as_uri()])
+    wait = [f"--virtual-time-budget={wait_ms}"] if wait_ms else []
+    _run([f"--window-size={w},{h}", *wait, f"--screenshot={png}", url])
+
+
+def shot(html: Path, png: Path, w: int, h: int) -> None:
+    shot_url(html.as_uri(), png, w, h)
 
 
 def pdf(html: Path, out: Path) -> None:

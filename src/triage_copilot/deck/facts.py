@@ -228,6 +228,16 @@ def load(root: Path = C.ROOT) -> Facts:
                 hi=hi_ * 100,
             )
         )
+    drafted = {
+        r["id"]
+        for r in (
+            json.loads(x)
+            for x in (root / "results/agent/drafts.jsonl").read_text(encoding="utf-8").splitlines()
+            if x
+        )
+        if r.get("draft")
+    }
+    t["n_drafted"] = str(len(drafted))
     hi_a, lo_a = max(f.agent, key=lambda x: x["share"]), min(f.agent, key=lambda x: x["share"])
     t["faith_hi_name"], t["faith_hi"] = hi_a["name"], f"{hi_a['share']:.0f}"
     t["faith_hi_judge"] = hi_a["judge"]
