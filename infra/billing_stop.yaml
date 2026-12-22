@@ -2,15 +2,23 @@
 # 2,200 a month. The month's cost, net of free-tier credits, is compared with the budget amount;
 # at or past it, the project is unlinked from its billing account. Workflows counts that check
 # as one billed internal step, as its internal_step_count metric showed in a live run, although
-# the execution history lists nine entries for it, six of them the calls in the condition.
+# the execution history also lists each function call in the condition as an entry.
 # Keep the check in this one switch step: each step added to the no-action path costs about
 # 2,200 steps a month, so a third step would pass the 5,000 always-free steps.
+#
+# A notification published more than 30 minutes (1,800 seconds) ago is skipped. Pub/Sub keeps
+# and retries the notifications it could not deliver while billing was off, and they carry the
+# budget amount from before, so without this they unlink billing again within a minute of a
+# relink. A real overspend is still acted on: a fresh notification arrives every 20 to 25
+# minutes. publishTime keeps the time Pub/Sub first accepted the message across retries. It is
+# cut to whole seconds because time.parse accepts at most six fractional digits and Google's
+# JSON timestamps may carry nine; a parse error would fail every run, and the stop with it.
 main:
   params: [event]
   steps:
     - check_cost:
         switch:
-          - condition: ${map.get(json.decode(base64.decode(event.data.message.data)), "costAmount") >= map.get(json.decode(base64.decode(event.data.message.data)), "budgetAmount")}
+          - condition: ${sys.now() - time.parse(text.substring(event.data.message.publishTime, 0, 19) + "Z") < 1800 and map.get(json.decode(base64.decode(event.data.message.data)), "costAmount") >= map.get(json.decode(base64.decode(event.data.message.data)), "budgetAmount")}
             next: unlink_billing
         next: end
     - unlink_billing:
