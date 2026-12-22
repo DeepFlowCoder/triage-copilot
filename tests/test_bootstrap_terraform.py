@@ -6,14 +6,25 @@ and a rerun after that partial run (services on, state bucket made) must carry o
 
 import hashlib
 import os
+import shutil
 import stat
 import subprocess
 import zipfile
 from pathlib import Path
 
+import pytest
+
 SCRIPT = Path(__file__).parent.parent / "infra" / "bootstrap.sh"
 VERSION = "1.9.8"
 ZIP = f"terraform_{VERSION}_linux_amd64.zip"
+# The script runs with the stubs and these directories as its PATH, so unzip is looked up here,
+# not on the PATH pytest runs with.
+SYSTEM_PATH = "/usr/bin:/bin:/sbin"
+# bootstrap.sh checks for unzip before it downloads anything, so every run that reaches the
+# download needs it.
+needs_unzip = pytest.mark.skipif(
+    shutil.which("unzip", path=SYSTEM_PATH) is None, reason="unzip is not installed"
+)
 
 # `buckets describe` answers per $BUCKET_EXISTS; every call is logged.
 GCLOUD = """#!/usr/bin/env bash
@@ -37,7 +48,7 @@ cp "$SERVE_DIR/${url##*/}" "$out"
 """
 
 
-def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False):
+def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False, path=SYSTEM_PATH):
     bindir = tmp_path / "bin"
     serve = tmp_path / "serve"
     home = tmp_path / "home"
@@ -67,7 +78,7 @@ def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False):
     (serve / f"terraform_{VERSION}_SHA256SUMS").write_text(f"{digest}  {ZIP}\n")
     env = {
         **os.environ,
-        "PATH": f"{bindir}:/usr/bin:/bin:/sbin",
+        "PATH": f"{bindir}:{path}",
         "HOME": str(home),
         "STUB_DIR": str(tmp_path),
         "SERVE_DIR": str(serve),
@@ -84,6 +95,7 @@ def run(tmp_path, tamper=False, bucket_exists=True, with_terraform=False):
     return result, tf.read_text().split() if tf.exists() else [], home
 
 
+@needs_unzip
 def test_fetches_verified_terraform_into_home_when_missing(tmp_path):
     result, ran, home = run(tmp_path)
     assert result.returncode == 42, result.stderr  # the fetched terraform ran at init
@@ -99,10 +111,26 @@ def test_uses_terraform_already_installed(tmp_path):
     assert not (home / ".local").exists()
 
 
+@needs_unzip
 def test_rejects_a_download_that_fails_the_checksum(tmp_path):
     result, ran, home = run(tmp_path, tamper=True)
     assert result.returncode == 1
     assert "checksum" in result.stderr
+    assert ran == []
+    assert not (home / ".local").exists()
+
+
+def test_stops_before_fetching_when_unzip_is_missing(tmp_path):
+    tools = tmp_path / "tools"
+    tools.mkdir()
+    # Every command the script runs before its unzip check, linked so that unzip stays out of
+    # reach even on a computer that has it.
+    for name in ("bash", "dirname", "grep"):
+        (tools / name).symlink_to(shutil.which(name, path=SYSTEM_PATH))
+    result, ran, home = run(tmp_path, path=str(tools))
+    assert result.returncode == 1, result.stderr
+    assert "Fetching Terraform needs unzip" in result.stderr
+    assert not (tmp_path / "urls").exists()
     assert ran == []
     assert not (home / ".local").exists()
 
@@ -145,7 +173,7 @@ esac
         (bindir / name).chmod(0o755)
     env = {
         **os.environ,
-        "PATH": f"{bindir}:/usr/bin:/bin:/sbin",
+        "PATH": f"{bindir}:{SYSTEM_PATH}",
         "HOME": str(tmp_path / "home"),
         "GCP_PROJECT": "triage-copilot-demo",
         "BILLING_ACCOUNT": "013353-E4B0CB-77C3EF",
@@ -170,6 +198,7 @@ esac
 """
 
 
+@needs_unzip
 def test_a_terraform_that_only_prints_the_hint_is_not_used(tmp_path):
     result = run_key_step(tmp_path, HOOK_TERRAFORM, secret_exists=True, offline=True)
     assert result.returncode != 0
