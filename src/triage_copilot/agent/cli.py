@@ -19,6 +19,7 @@ from triage_copilot.evals.cache import Cache
 TRAIN = EC.DATA / "processed" / "train.jsonl"
 DEFAULT_CASES = 3000
 README_START, README_END = "<!-- agent-table:start -->", "<!-- agent-table:end -->"
+V2_START, V2_END = "<!-- agent-v2:start -->", "<!-- agent-v2:end -->"
 
 
 def cmd_index(args) -> int:
@@ -49,16 +50,19 @@ def cmd_select(args) -> int:
     return 0
 
 
-def with_readme(readme: str, table_md: str) -> str:
-    block = f"{README_START}\n{table_md}{README_END}"
-    if README_START in readme:
-        head, rest = readme.split(README_START, 1)
-        return head + block + rest.split(README_END, 1)[1]
+def with_readme(
+    readme: str, table_md: str, start: str = README_START, end: str = README_END
+) -> str:
+    block = f"{start}\n{table_md}{end}"
+    if start in readme:
+        head, rest = readme.split(start, 1)
+        return head + block + rest.split(end, 1)[1]
     return readme.rstrip("\n") + "\n\n" + block + "\n"
 
 
 def cmd_run(args) -> int:
-    ctx = PL.make_context(offline=args.offline)
+    version = PL.V2 if args.prompt == PL.V2 else PL.V1
+    ctx = PL.make_context(offline=args.offline, version=version)
     items = PL.load_set()
     if args.limit:
         items = items[: args.limit]
@@ -73,6 +77,8 @@ def cmd_run(args) -> int:
         print(f"{len(crashed)} drafts failed to run; rerun to resume, nothing was written")
         print(crashed[0]["errors"][0])
         return 1
+    if version == PL.V2:
+        return finish_v2(rows, ctx, args.check)
     summary = PL.write_outputs(rows, ctx)
     write_agent_spend(ctx)
     print(PL.TABLE_MD.read_text(encoding="utf-8"))
@@ -83,9 +89,21 @@ def cmd_run(args) -> int:
     return 0
 
 
-def check_replay(summary: dict) -> int:
+def finish_v2(rows: list[dict], ctx: PL.Context, check: bool) -> int:
+    summary = PL.write_outputs_v2(rows, ctx)
+    write_agent_spend(ctx)
+    table = PL.BEFORE_AFTER_MD.read_text(encoding="utf-8")
+    print(table)
+    readme = EC.ROOT / "README.md"
+    readme.write_text(
+        with_readme(readme.read_text(encoding="utf-8"), table, V2_START, V2_END), "utf-8"
+    )
+    return check_replay(summary, PL.SUMMARY_V2_JSON) if check else 0
+
+
+def check_replay(summary: dict, path: Path = PL.SUMMARY_JSON) -> int:
     """After an offline replay, the summary must equal the committed one."""
-    committed = json.loads(PL.SUMMARY_JSON.read_text(encoding="utf-8"))
+    committed = json.loads(path.read_text(encoding="utf-8"))
     return 0 if committed == summary else 1
 
 
@@ -165,6 +183,12 @@ def main(argv: list[str] | None = None) -> None:
     s.add_argument("--offline", action="store_true")
     s.add_argument(
         "--check", action="store_true", help="fail if the replay differs from the commit"
+    )
+    s.add_argument(
+        "--prompt",
+        choices=[PL.V1, PL.V2],
+        default=PL.V1,
+        help="agent_v2 adds the verify-and-repair step and writes drafts_v2.jsonl",
     )
     s.add_argument("--models", nargs="*")
     s.add_argument("--limit", type=int, default=0)

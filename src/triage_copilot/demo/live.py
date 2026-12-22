@@ -12,9 +12,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from triage_copilot import telemetry
-from triage_copilot.agent.drafter import Drafter, triage_runner
+from triage_copilot.agent.drafter import AGENT_PROMPT_V2, Drafter, triage_runner
 from triage_copilot.agent.embed import QueryEmbedder
 from triage_copilot.agent.index import Index
+from triage_copilot.agent.llm import REQUEST_ID_V2, paced
 from triage_copilot.cascade import model as M
 from triage_copilot.cascade.router import Router, chosen_threshold
 from triage_copilot.evals import config as EC
@@ -26,6 +27,11 @@ LIVE_MODEL = "gemini-3.1-flash-lite"  # free tier, and the cascade's fallback mo
 # Case searches one live request may send to BigQuery. With the daily limit of live requests
 # and the bytes each job may bill, a month at the limit stays inside the free 1 TiB of queries.
 MAX_CASE_SEARCHES = 4
+# Every model call of one live request, the drafting steps, the verifier and the one repair
+# round included, counts against this cap: the recorded runs average 5.8 drafting calls, and the
+# verifier adds at most two more and the repair a few. At the 200 requests a day the demo allows,
+# the free Gemini key sees at most 200 times this many calls.
+MAX_MODEL_CALLS = 14
 
 
 @dataclass
@@ -62,6 +68,9 @@ class LiveService:
         self.budget = Budget(registry, self.cache)
         self.embed = QueryEmbedder(work_dir / "queries.jsonl", online=online)
         self.runner = triage_runner(self.cache, self.budget, provider)
+        self.verify_runner = triage_runner(
+            self.cache, self.budget, paced(provider) if provider else None
+        )
         self.router = Router(cascade, threshold, self.model, self.runner)
 
     @classmethod
@@ -108,11 +117,21 @@ class LiveService:
             offline=False,
             classify=classify,
             max_case_searches=MAX_CASE_SEARCHES,
+            prompt=AGENT_PROMPT_V2,
+            request_id=REQUEST_ID_V2,
+            # The demo has only the free Gemini key, so the model that drafts also verifies;
+            # offline the verifier comes from another provider (agent/verifier.py).
+            verifier=self.model,
+            verify_runner=self.verify_runner,
+            max_calls=MAX_MODEL_CALLS,
         )
         with telemetry.tracer().start_as_current_span("agent.draft") as span:
             res = drafter.draft(complaint)
             span.set_attribute("triage.attempts", res.attempts)
             span.set_attribute("triage.delivered", res.delivered)
+            if res.verification is not None:
+                span.set_attribute("triage.verification", res.verification["outcome"])
+                span.set_attribute("triage.claims_dropped", res.verification["dropped"])
         if res.delivered and res.check.draft is not None:
             d = res.check.draft
             result.reply = d.text()

@@ -12,9 +12,16 @@ from pathlib import Path
 
 from triage_copilot.agent import citations as K
 from triage_copilot.agent import judge as J
-from triage_copilot.agent.drafter import Drafter, DraftResult, triage_runner
+from triage_copilot.agent import verifier as V
+from triage_copilot.agent.drafter import (
+    AGENT_PROMPT_V2,
+    Drafter,
+    DraftResult,
+    triage_runner,
+)
 from triage_copilot.agent.embed import QUERY_CACHE, QueryEmbedder
 from triage_copilot.agent.index import Index, load_index
+from triage_copilot.agent.llm import REQUEST_ID, REQUEST_ID_V2, paced
 from triage_copilot.evals import config as EC
 from triage_copilot.evals.budget import Budget, BudgetExceeded
 from triage_copilot.evals.cache import Cache, CacheMiss
@@ -23,10 +30,15 @@ from triage_copilot.evals.runner import Runner
 
 AGENT_DIR = EC.RESULTS / "agent"
 AGENT_CACHE_DIR = AGENT_DIR / "cache"
+V1, V2 = "agent_v1", "agent_v2"
 DRAFTS_JSONL = AGENT_DIR / "drafts.jsonl"
 SUMMARY_JSON = AGENT_DIR / "summary.json"
 TABLE_MD = AGENT_DIR / "table.md"
 SPEND_CSV = AGENT_DIR / "spend.csv"
+DRAFTS_V2_JSONL = AGENT_DIR / "drafts_v2.jsonl"
+SUMMARY_V2_JSON = AGENT_DIR / "summary_v2.json"
+BEFORE_AFTER_JSON = AGENT_DIR / "before_after.json"
+BEFORE_AFTER_MD = AGENT_DIR / "before_after.md"
 RATINGS_JSONL = EC.DATA / "judge_ratings.jsonl"
 SET_JSONL = EC.DATA / "agent_set.jsonl"
 DRAFT_MODELS = ("claude-haiku-5-5", "gpt-6-luna", "gemini-3.1-flash-lite")
@@ -83,6 +95,7 @@ class Context:
     agent_cache: Cache
     budget: Budget
     offline: bool
+    version: str = V1
 
     def triage(self) -> Runner:
         provider = None if self.offline else litellm_provider
@@ -92,15 +105,29 @@ class Context:
         provider = None if self.offline else litellm_provider
         return triage_runner(self.agent_cache, self.budget, provider)
 
+    def verify_runner(self) -> Runner:
+        provider = None if self.offline else paced(litellm_provider)
+        return triage_runner(self.agent_cache, self.budget, provider)
+
     def drafter(self, name: str) -> Drafter:
+        model = self.registry.models[name]
+        extra = {}
+        if self.version == V2:
+            extra = {
+                "prompt": AGENT_PROMPT_V2,
+                "request_id": REQUEST_ID_V2,
+                "verifier": V.verifier_for(model, self.registry),
+                "verify_runner": self.verify_runner(),
+            }
         return Drafter(
-            self.registry.models[name],
+            model,
             self.index,
             self.embed,
             self.agent_cache,
             self.triage(),
             self.budget,
             self.offline,
+            **extra,
         )
 
 
@@ -109,6 +136,7 @@ def make_context(
     eval_cache_dir: Path = EC.CACHE_DIR,
     agent_cache_dir: Path = AGENT_CACHE_DIR,
     query_cache: Path = QUERY_CACHE,
+    version: str = V1,
 ) -> Context:
     """Committed caches by default; the MCP server passes folders of its own so it writes none."""
     registry = EC.load_registry()
@@ -122,6 +150,7 @@ def make_context(
         agent_cache,
         budget,
         offline,
+        version,
     )
 
 
@@ -142,6 +171,12 @@ def draft_one(ctx: Context, model: str, item: dict) -> dict:
         "retrieved": res.retrieved,
         "raw": res.raw,
     }
+    if res.verification is not None:
+        row["verification"] = res.verification
+        row["calls"] = res.tally.calls
+        row["agent_cost_usd"] = round(res.tally.agent_cost_usd, 8)
+        row["verifier_cost_usd"] = round(res.tally.verifier_cost_usd, 8)
+        row["latency_s"] = round(res.tally.latency_s, 4)
     if res.delivered and res.check.draft:
         draft = res.check.draft
         row["draft"] = {
@@ -307,7 +342,6 @@ def summarize(rows: list[dict], ctx: Context) -> dict:
         cites_total = sum(r["first_try_cites_total"] for r in mine)
         cites_valid = sum(r["first_try_cites_valid"] for r in mine)
         first_ok = sum(not r["first_try_errors"] for r in mine)
-        ents = [e for e in ctx.agent_cache.entries(model) if e.prompt_id == "agent_request_v1"]
         ok = sum(bool(faithful(r)) for r in judged)
         out[model] = {
             "n": len(mine),
@@ -322,14 +356,60 @@ def summarize(rows: list[dict], ctx: Context) -> dict:
             "judged": len(judged),
             "faithful_drafts": ok,
             "faithful_drafts_ci95": list(wilson(ok, len(judged))),
+            "faithful_of_n_ci95": list(wilson(ok, len(mine))),
             "claims": len(claims),
             "supported_claims": sum(claims),
-            "agent_calls_cost_usd": round(sum(e.cost_usd for e in ents), 6),
         }
+        out[model].update(_cost_and_latency(model, mine, ctx))
         cross = cross_summary(mine)
         if cross:
             out[model]["cross"] = cross
     return out
+
+
+def _percentile(values: list[float], q: float) -> float:
+    ordered = sorted(values)
+    return ordered[min(len(ordered) - 1, math.ceil(q * len(ordered)) - 1)] if ordered else 0.0
+
+
+def _cost_and_latency(model: str, mine: list[dict], ctx: Context) -> dict:
+    """Cost per 1,000 drafts attempted and seconds of model time per draft.
+
+    A draft with a verification record carries its own tally. An agent_v1 draft has none, so its
+    cost and latency are those of the model's recorded agent calls divided by the drafts.
+    """
+    n = len(mine)
+    if any("verification" in r for r in mine):
+        agent = sum(r.get("agent_cost_usd", 0.0) for r in mine)
+        verifier = sum(r.get("verifier_cost_usd", 0.0) for r in mine)
+        times = [r.get("latency_s", 0.0) for r in mine]
+        outcomes = [r["verification"]["outcome"] for r in mine if "verification" in r]
+        return {
+            "agent_calls_cost_usd": round(agent + verifier, 6),
+            "agent_cost_per_1000_usd": agent / n * 1000,
+            "verifier_cost_per_1000_usd": verifier / n * 1000,
+            "cost_per_1000_usd": (agent + verifier) / n * 1000,
+            "latency_mean_s": sum(times) / n,
+            "latency_p95_s": _percentile(times, 0.95),
+            "model_calls_mean": sum(r.get("calls", 0) for r in mine) / n,
+            "verifier": mine[0]["verification"]["verifier"] if "verification" in mine[0] else None,
+            "verification": {k: outcomes.count(k) for k in ("verified", "repaired", "undelivered")}
+            | {
+                "claims_dropped": sum(
+                    r["verification"]["dropped"] for r in mine if "verification" in r
+                ),
+                "repair_round_failed_checks": sum(
+                    "repair_failed_checks" in r["verification"] for r in mine if "verification" in r
+                ),
+            },
+        }
+    ents = [e for e in ctx.agent_cache.entries(model) if e.prompt_id == REQUEST_ID]
+    cost = sum(e.cost_usd for e in ents)
+    return {
+        "agent_calls_cost_usd": round(cost, 6),
+        "cost_per_1000_usd": cost / n * 1000,
+        "latency_mean_s": sum(e.latency_s for e in ents) / n,
+    }
 
 
 def _judges(s: dict) -> list[str]:
@@ -382,6 +462,78 @@ def table(summary: dict) -> str:
             f"drafts ({c['agreement']:.0%}); Cohen's kappa between them is {c['kappa']:.2f}.\n"
         )
     return out
+
+
+def before_after(before: dict, after: dict) -> dict:
+    """Per draft model, agent_v1 beside agent_v2; every rate is over the drafts judged."""
+    out = {}
+    for model, b in before.items():
+        if model not in after:
+            continue
+        a = after[model]
+        out[model] = {
+            "judge": a["judge"],
+            "verifier": a["verifier"],
+            "before": _side(b),
+            "after": _side(a),
+        }
+    return out
+
+
+def _side(s: dict) -> dict:
+    keys = (
+        "n",
+        "delivered",
+        "judged",
+        "faithful_drafts",
+        "faithful_drafts_ci95",
+        "faithful_of_n_ci95",
+        "claims",
+        "supported_claims",
+        "cost_per_1000_usd",
+        "latency_mean_s",
+    )
+    out = {k: s[k] for k in keys}
+    for k in ("verifier_cost_per_1000_usd", "latency_p95_s", "model_calls_mean", "verification"):
+        if k in s:
+            out[k] = s[k]
+    return out
+
+
+def before_after_table(comparison: dict) -> str:
+    head = (
+        "| Draft model | Prompt | Delivered | Faithful drafts, of those judged (95% CI) | "
+        "Faithful, of 100 complaints (95% CI) | Supported claims | US$ per 1,000 drafts | "
+        "Seconds per draft |\n|---|---|---:|---|---|---:|---:|---:|\n"
+    )
+    lines = []
+    for model, c in comparison.items():
+        for label, s in (("agent_v1", c["before"]), (c["verifier"], c["after"])):
+            lo, hi = s["faithful_drafts_ci95"]
+            nlo, nhi = s["faithful_of_n_ci95"]
+            name = "agent_v1" if label == "agent_v1" else "agent_v2, verified by " + label
+            lines.append(
+                f"| {model} | {name} | {s['delivered']}/{s['n']} | "
+                f"{s['faithful_drafts']}/{s['judged']} ({lo:.0%} to {hi:.0%}) | "
+                f"{s['faithful_drafts']}/{s['n']} ({nlo:.0%} to {nhi:.0%}) | "
+                f"{s['supported_claims']}/{s['claims']} | {s['cost_per_1000_usd']:.2f} | "
+                f"{s['latency_mean_s']:.1f} |"
+            )
+    return head + "\n".join(lines) + "\n"
+
+
+def write_outputs_v2(rows: list[dict], ctx: Context) -> dict:
+    AGENT_DIR.mkdir(parents=True, exist_ok=True)
+    with DRAFTS_V2_JSONL.open("w", encoding="utf-8") as f:
+        for r in sorted(rows, key=lambda r: (r["model"], r["id"])):
+            f.write(json.dumps(r, ensure_ascii=False, sort_keys=True) + "\n")
+    summary = summarize(rows, ctx)
+    SUMMARY_V2_JSON.write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n", "utf-8")
+    before = json.loads(SUMMARY_JSON.read_text(encoding="utf-8"))
+    comparison = before_after(before, summary)
+    BEFORE_AFTER_JSON.write_text(json.dumps(comparison, indent=1, sort_keys=True) + "\n", "utf-8")
+    BEFORE_AFTER_MD.write_text(before_after_table(comparison), encoding="utf-8")
+    return summary
 
 
 def write_outputs(rows: list[dict], ctx: Context) -> dict:
