@@ -491,6 +491,8 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
 - **Deploy.** `.github/workflows/deploy.yml` runs on `main`: tests, image build and push, case
   upload, Cloud Run rollout, `triage-demo smoke` on the public URL, then removal of the older
   images. It is skipped until the four repository variables printed by the bootstrap exist.
+  It does not apply `infra/`: a change there reaches the live project only when someone reruns
+  `infra/bootstrap.sh` or redeploys the changed resource by hand.
   `.github/workflows/pages.yml` publishes the static copy from `main` to GitHub Pages; it needs
   no Google Cloud access.
 
