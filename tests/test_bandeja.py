@@ -283,7 +283,9 @@ def test_the_page_is_static_and_the_gradio_header_links_to_it(client):
     page = client.get("/bandeja")
     assert page.status_code == 200 and "Bandeja" in page.text
     assert client.get("/bandeja/assets/bandeja.js").status_code == 200
-    assert "(/bandeja)" in A.T.HEADER
+    config = A.build_blocks(A.Demo(settings())).get_config_file()
+    shown = [c["props"].get("value", "") for c in config["components"] if c["type"] == "markdown"]
+    assert any("](/bandeja)" in str(v) for v in shown)
 
 
 def test_the_gradio_app_does_not_ask_for_the_heartbeat():

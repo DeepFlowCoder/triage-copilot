@@ -5,10 +5,11 @@ from __future__ import annotations
 HEADER = """# Triage Copilot
 Clasifica quejas públicas de la CFPB sobre transferencias de dinero con una cascada
 (modelo local primero, un LLM pequeño si la confianza es baja) y redacta una respuesta
-que cita casos pasados, el Reglamento E y una política sintética de soporte.
+que cita casos pasados, el Reglamento E y una política sintética de soporte."""
 
-[Bandeja de quejas](/bandeja): el equipo de soporte de una empresa gestiona las quejas con el
-modelo y lo corrige."""
+# Only the served demo has the page; the static copy builds its intro from HEADER alone.
+BANDEJA_LINK = """[Bandeja de quejas](/bandeja): el equipo de soporte de una empresa gestiona
+las quejas con el modelo y lo corrige."""
 
 PROBAR_INTRO = """Elige una de las quejas reales precalculadas o pega la tuya.
 El modo precalculado no llama a ningún modelo externo. El modo en vivo usa una clave gratuita

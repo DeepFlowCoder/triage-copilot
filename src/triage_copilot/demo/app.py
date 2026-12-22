@@ -257,7 +257,7 @@ def _roi_tab() -> None:
 
 def build_blocks(demo: Demo) -> gr.Blocks:
     with gr.Blocks(title="Triage Copilot") as page:
-        gr.Markdown(T.HEADER)
+        gr.Markdown(T.HEADER + "\n\n" + T.BANDEJA_LINK)
         with gr.Tabs():
             with gr.Tab("Probar"):
                 gr.Markdown(T.PROBAR_INTRO)
