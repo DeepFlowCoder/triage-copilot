@@ -28,8 +28,8 @@ def render_all(fx: Facts) -> dict[Path, str]:
         "# Social post drafts\n\n"
         "Drafts for the author to publish, one file per theme, in English and Spanish. They are "
         "generated from `results/` by `uv run triage-deck posts`, and CI fails if they differ. The "
-        "images come from the presentation build (`uv run triage-deck build`; the Pages workflow "
-        "publishes them). Nothing is posted automatically and no draft names an employer.\n\n"
+        "images come from the presentation build (`uv run triage-deck build`; the presentation workflow "
+        "keeps them as a build artifact). Nothing is posted automatically and no draft names an employer.\n\n"
         + "\n".join(f"- [{t}]({t}.md)" for t in copy_social.SOCIAL)
         + "\n"
     )

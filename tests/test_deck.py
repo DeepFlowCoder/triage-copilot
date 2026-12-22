@@ -7,6 +7,7 @@ import csv
 import json
 import shutil
 import struct
+import subprocess
 from html.parser import HTMLParser
 
 import pytest
@@ -72,12 +73,10 @@ def all_pages(fx):
 
 
 def test_every_number_shown_comes_from_the_results(fx):
-    allowed = fx.allowed
-    # Built after the pages above ran, so figure labels are registered too.
+    # Figure labels register their numbers while the pages are built, so check after building.
     bad = {i: unexplained(h, fx.allowed) for i, h in enumerate(all_pages(fx))}
     bad = {i: n for i, n in bad.items() if n}
     assert not bad
-    assert allowed <= fx.allowed
 
 
 def test_a_typed_number_is_caught(fx):
@@ -98,7 +97,7 @@ def test_facts_match_the_result_files_read_directly(fx):
             if row["model"] != "TOTAL":
                 spent += float(row["spent_usd"])
     assert fx.t["local_acc"] == f"{test['rows']['local_only']['accuracy']['value'] * 100:.1f}"
-    assert fx.t["best_llm"] == best[1]
+    assert next(r for r in fx.routes if r["kind"] == "llm")["name"] == best[1]
     assert fx.t["best_llm_acc"] == f"{best[0] * 100:.1f}"
     assert fx.t["flagged"] == str(len(flags))
     assert int(fx.t["disagree"]) + int(fx.t["no_majority"]) == len(flags)
@@ -107,7 +106,12 @@ def test_facts_match_the_result_files_read_directly(fx):
 
 def test_pages_name_a_bundled_font_and_load_nothing_from_the_network(fx):
     html = build.pages.shell("en", "t", "".join(pages.deck_slides(fx, "en")), "fonts/", "light")
-    assert "Liberation Sans" in html
+    for family, f in (
+        ("Sans", "LiberationSans-Regular.ttf"),
+        ("Sans", "LiberationSans-Bold.ttf"),
+        ("Mono", "LiberationMono-Regular.ttf"),
+    ):
+        assert f"@font-face{{font-family:'Liberation {family}';src:url('fonts/{f}')" in html
     assert "http://" not in html.replace("http://www.w3.org/2000/svg", "")
     assert "https://" not in html
     for f in (
@@ -157,3 +161,62 @@ def test_slide_png_and_deck_pdf_have_the_promised_size(fx, tmp_path):
     out = tmp_path / "d.pdf"
     build.pdf(html, out)
     assert out.read_bytes().startswith(b"%PDF")
+
+
+def test_a_comparison_that_stops_being_true_fails_the_build_naming_the_sentence(tmp_path):
+    for rel in (
+        "data/MANIFEST.json",
+        "data/labels.json",
+        "results/summary.json",
+        "results/cascade_test.json",
+        "results/cascade_sweep.json",
+        "results/gold_flags.jsonl",
+        "results/spend.csv",
+        "results/agent/summary.json",
+        "results/agent/spend.csv",
+        "config/case.yaml",
+        "config/prices.yaml",
+    ):
+        (tmp_path / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(C.ROOT / rel, tmp_path / rel)
+    shutil.copytree(C.ROOT / "docs" / "decisions", tmp_path / "docs" / "decisions")
+    facts.load(tmp_path)
+    test = json.loads((tmp_path / "results/cascade_test.json").read_text())
+    test["rows"]["local_only"]["accuracy"] = {"value": 0.30, "low": 0.28, "high": 0.32}
+    (tmp_path / "results/cascade_test.json").write_text(json.dumps(test))
+    with pytest.raises(facts.ClaimError, match="scored above every language model"):
+        facts.load(tmp_path)
+
+
+@pytest.mark.skipif(
+    not (shutil.which("google-chrome") or shutil.which("chromium")), reason="no Chrome"
+)
+# 500 px is the narrowest window headless Chrome opens, the nearest it gets to a phone.
+@pytest.mark.parametrize("width", [500, 1280, 2400])
+def test_viewable_deck_fits_the_window_without_growing_past_full_size(fx, tmp_path, width):
+    page = tmp_path / "index.html"
+    page.write_text(
+        pages.shell(
+            "en", "t", "".join(pages.deck_slides(fx, "en")), build.FONTS.as_uri() + "/", "auto"
+        ),
+        encoding="utf-8",
+    )
+    dom = subprocess.run(
+        [
+            build.chrome_path(),
+            "--headless",
+            "--no-sandbox",
+            "--disable-gpu",
+            "--hide-scrollbars",
+            f"--user-data-dir={tmp_path / 'p'}",
+            f"--window-size={width},800",
+            "--dump-dom",
+            page.as_uri(),
+        ],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        check=True,
+    ).stdout
+    fit = float(dom.split("--fit: ", 1)[1].split(";", 1)[0])
+    assert fit == pytest.approx(min(1.0, width / 1920), abs=0.01)

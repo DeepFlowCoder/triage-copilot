@@ -76,9 +76,19 @@ svg{display:block;overflow:visible}
 .case h2{font-size:13px;margin-top:14px;text-transform:uppercase;letter-spacing:.05em}
 .case p{margin-top:4px}
 .case figure{margin-top:12px}
+@media screen{body.auto .slide{zoom:var(--fit,1);margin-bottom:12px}}
 @page{size:1920px 1080px;margin:0}
 @media print{body{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 """
+
+
+# Slides are drawn at a fixed pixel size; on screen each shrinks to the window, never above 1:1.
+# Print and the PNG renders use other themes and stay 1:1.
+FIT = (
+    "<script>(function(){function f(){document.querySelectorAll('.slide').forEach(function(s){"
+    "s.style.setProperty('--fit',Math.min(1,document.documentElement.clientWidth/(s.classList.contains('case')?794:1920)))})}"
+    "addEventListener('resize',f);f()})()</script>"
+)
 
 
 def shell(lang: str, title: str, body: str, fonts: str, theme: str, page: str = "") -> str:
@@ -89,7 +99,7 @@ def shell(lang: str, title: str, body: str, fonts: str, theme: str, page: str = 
         f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
         f'<meta name="viewport" content="width=device-width,initial-scale=1">'
         f'<meta name="color-scheme" content="light dark"><title>{escape(title)}</title>'
-        f'<style>{css}</style></head><body class="{theme}">{body}</body></html>'
+        f'<style>{css}</style></head><body class="{theme}">{body}{FIT if theme == "auto" else ""}</body></html>'
     )
 
 
@@ -103,7 +113,7 @@ def para(s: str, fx: Facts) -> str:
 
 def stat_block(theme: str, lang: str, fx: Facts) -> str:
     table = copy_social.STAT if lang == "en" else copy_social.STAT_ES
-    items = table.get(theme, table["local"])
+    items = table[theme]
     cells = "".join(
         f'<div class="stat{" hot" if i == 0 else ""}"><b>{escape(fill(n, fx))}</b>'
         f"<span>{escape(fill(lbl, fx))}</span></div>"
@@ -138,7 +148,6 @@ def figure(
                     note=(f"US${fx.num(r['cost'], 4)}" if r["kind"] == "llm" else ""),
                 )
             )
-        lw = 400 if w < 1000 else 400
         return figures.interval_chart(
             fx,
             rows,
@@ -146,7 +155,7 @@ def figure(
             w=w,
             fs=fs,
             lo_axis=int(min(r["lo"] for r in fx.routes) // 10 * 10),
-            label_w=lw,
+            label_w=400,
             right_w=90,
         )
     if name == "curve":
@@ -195,8 +204,7 @@ def figure(
             fx, rows, F["alt_faith"], w=w, fs=fs, label_w=400, right_w=130
         )
     if name == "roi":
-        labels = dict(F)
-        return figures.savings_chart(fx, F["alt_roi"], labels, w=w, fs=fs)
+        return figures.savings_chart(fx, F["alt_roi"], F, w=w, fs=fs)
     if name == "meter":
         return figures.meter(fx, F["alt_meter"], fx.spend["total"], fx.spend["cap"], F, w=w, fs=fs)
     raise KeyError(name)

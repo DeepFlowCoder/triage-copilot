@@ -67,83 +67,70 @@ def pdf(html: Path, out: Path) -> None:
     _run(["--no-pdf-header-footer", f"--print-to-pdf={out}", html.as_uri()])
 
 
-def build(fx: Facts, out: Path, jobs: int = 4, png: bool = True) -> list[Path]:
-    """Write the whole site under `out`; return the files made."""
+def build(fx: Facts, out: Path, jobs: int = 4, png: bool = True) -> int:
+    """Write the whole site under `out`; return how many files it holds."""
     out.mkdir(parents=True, exist_ok=True)
     shutil.copytree(FONTS, out / "fonts", dirs_exist_ok=True)
-    work = Path(tempfile.mkdtemp(prefix="deck-"))
-    shots: list[tuple[Path, Path, int, int]] = []
-    made: list[Path] = []
+    with tempfile.TemporaryDirectory(prefix="deck-") as scratch_dir:
+        work = Path(scratch_dir)
 
-    def write(path: Path, html: str) -> Path:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(html, encoding="utf-8")
-        made.append(path)
-        return path
+        def write(path: Path, html: str) -> None:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(html, encoding="utf-8")
 
-    def scratch(name: str, lang: str, body: str, theme: str, page: str = "") -> Path:
-        p = work / name
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(
-            pages.shell(lang, "triage-copilot", body, FONTS.as_uri() + "/", theme, page),
-            encoding="utf-8",
-        )
-        return p
+        def scratch(name: str, lang: str, body: str, theme: str, page: str = "") -> Path:
+            p = work / name
+            write(p, pages.shell(lang, "triage-copilot", body, FONTS.as_uri() + "/", theme, page))
+            return p
 
-    for lang in copy.LANGS:
-        ui = copy_social.UI[lang]
-        font_rel = "../../fonts/"
-        # Viewable pages follow the reader's colour scheme.
-        slides = pages.deck_slides(fx, lang)
-        write(
-            out / "deck" / lang / "index.html",
-            pages.shell(lang, ui["deck"], "".join(slides), font_rel, "auto"),
-        )
-        write(
-            out / "case" / lang / "index.html",
-            pages.shell(lang, ui["case"], pages.case_page(fx, lang), font_rel, "auto", "A4"),
-        )
-        for theme in THEMES:
-            for i, body in enumerate(slides, 1):
-                p = scratch(f"deck-{lang}-{theme}-{i:02d}.html", lang, body, theme)
-                shots.append(
-                    (p, out / "deck" / lang / f"slides-{theme}" / f"{i:02d}.png", 1920, 1080)
-                )
-            case = scratch(
-                f"case-{lang}-{theme}.html", lang, pages.case_page(fx, lang), theme, "A4"
+        for lang in copy.LANGS:
+            ui = copy_social.UI[lang]
+            shots: list[tuple[Path, Path, int, int]] = []
+            # Viewable pages follow the reader's colour scheme.
+            slides = pages.deck_slides(fx, lang)
+            font_rel = "../../fonts/"
+            write(
+                out / "deck" / lang / "index.html",
+                pages.shell(lang, ui["deck"], "".join(slides), font_rel, "auto"),
             )
-            shots.append((case, out / "case" / lang / f"case-{theme}.png", 794, 1123))
-            for t in THEME_IDS:
-                for i, body in enumerate(pages.social_slides(fx, lang, t), 1):
-                    p = scratch(f"social-{lang}-{t}-{theme}-{i}.html", lang, body, theme)
-                    shots.append((p, out / "social" / lang / t / theme / f"{i}.png", 1080, 1350))
-                p = scratch(
-                    f"link-{lang}-{t}-{theme}.html", lang, pages.link_image(fx, lang, t), theme
+            write(
+                out / "case" / lang / "index.html",
+                pages.shell(lang, ui["case"], pages.case_page(fx, lang), font_rel, "auto", "A4"),
+            )
+            for theme in THEMES:
+                for i, body in enumerate(slides, 1):
+                    p = scratch(f"deck-{lang}-{theme}-{i:02d}.html", lang, body, theme)
+                    shots.append(
+                        (p, out / "deck" / lang / f"slides-{theme}" / f"{i:02d}.png", 1920, 1080)
+                    )
+                case = scratch(
+                    f"case-{lang}-{theme}.html", lang, pages.case_page(fx, lang), theme, "A4"
                 )
-                shots.append((p, out / "social" / lang / t / theme / "link.png", 1200, 627))
-        deck_print = scratch(
-            f"deck-{lang}-print.html", lang, "".join(slides), "light", "1920px 1080px"
-        )
-        case_print = scratch(
-            f"case-{lang}-print.html", lang, pages.case_page(fx, lang), "light", "A4"
-        )
-        try:
+                shots.append((case, out / "case" / lang / f"case-{theme}.png", 794, 1123))
+                for t in THEME_IDS:
+                    for i, body in enumerate(pages.social_slides(fx, lang, t), 1):
+                        p = scratch(f"social-{lang}-{t}-{theme}-{i}.html", lang, body, theme)
+                        shots.append(
+                            (p, out / "social" / lang / t / theme / f"{i}.png", 1080, 1350)
+                        )
+                    p = scratch(
+                        f"link-{lang}-{t}-{theme}.html", lang, pages.link_image(fx, lang, t), theme
+                    )
+                    shots.append((p, out / "social" / lang / t / theme / "link.png", 1200, 627))
             if png:
                 with ThreadPoolExecutor(jobs) as pool:
-                    list(
-                        pool.map(
-                            lambda a: shot(*a), [s for s in shots if f"/{lang}/" in s[1].as_posix()]
-                        )
-                    )
-                made += [s[1] for s in shots if f"/{lang}/" in s[1].as_posix()]
+                    list(pool.map(lambda a: shot(*a), shots))
+            deck_print = scratch(
+                f"deck-{lang}-print.html", lang, "".join(slides), "light", "1920px 1080px"
+            )
+            case_print = scratch(
+                f"case-{lang}-print.html", lang, pages.case_page(fx, lang), "light", "A4"
+            )
             pdf(deck_print, out / "deck" / lang / "deck.pdf")
             pdf(case_print, out / "case" / lang / "case.pdf")
-            made += [out / "deck" / lang / "deck.pdf", out / "case" / lang / "case.pdf"]
-        finally:
-            pass
-    shutil.rmtree(work, ignore_errors=True)
-    write(out / "index.html", index_page(fx))
-    return made
+    write_index = out / "index.html"
+    write_index.write_text(index_page(fx), encoding="utf-8")
+    return sum(1 for p in out.rglob("*") if p.is_file())
 
 
 def index_page(fx: Facts) -> str:

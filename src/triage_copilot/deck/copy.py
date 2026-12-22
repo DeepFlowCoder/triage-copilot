@@ -10,7 +10,6 @@ FIG = {
         "local": "Local TF-IDF model",
         "baseline_short": "Always one label",
         "baseline": "Always answer “{name}”",
-        "acc": "accuracy on the test bank, with 95% interval",
         "chosen": "chosen on validation",
         "llm": "language model only",
         "x": "model cost, US$ per 1,000 complaints",
@@ -35,7 +34,6 @@ FIG = {
         "local": "Modelo local TF-IDF",
         "baseline_short": "Siempre una etiqueta",
         "baseline": "Siempre responder «{name}»",
-        "acc": "exactitud en el banco de prueba, con intervalo de 95%",
         "chosen": "elegido en validación",
         "llm": "solo modelo de lenguaje",
         "x": "costo del modelo, US$ por 1,000 quejas",
@@ -121,11 +119,11 @@ DECK = {
             id="cascade",
             kicker="The cascade",
             fig="curve",
-            title="The cascade's best rule sends nothing to a language model",
+            title="The cascade's chosen rule sends nothing to a language model",
             body=[
                 "A cascade answers locally when it is confident and asks a language model otherwise.",
                 "Choosing the threshold on validation ({sweep_n} complaints), never on test, picked {chosen_threshold}: {chosen_coverage}% answered locally, cost US${chosen_cost}.",
-                "The cascade is built and tested; on this data it has nothing to save.",
+                "Middle thresholds scored higher on validation ({sweep_best}% against {sweep_chosen_acc}%), so a different rule could use the cascade.",
             ],
         ),
         dict(
@@ -152,7 +150,7 @@ DECK = {
             id="faithful",
             kicker="Faithful drafts",
             fig="faith",
-            title="Whether a draft counts as faithful depends on who judges it",
+            title="Whether a draft counts as faithful depends on who drafts it and who judges it",
             body=[
                 "Each draft cites its sources, and a judge from another provider checks every claim.",
                 "{faith_hi_name} scored {faith_hi}% under {faith_hi_judge}; {faith_lo_name} scored {faith_lo}% under {faith_lo_judge}. Cited claims were valid {cite_valid}% of the time once delivered.",
@@ -253,11 +251,11 @@ DECK = {
             id="cascade",
             kicker="La cascada",
             fig="curve",
-            title="La mejor regla de la cascada no manda nada a un modelo de lenguaje",
+            title="La regla elegida de la cascada no manda nada a un modelo de lenguaje",
             body=[
                 "Una cascada responde en local cuando tiene confianza y consulta un modelo de lenguaje si no.",
                 "El umbral se eligió en validación ({sweep_n} quejas), nunca en prueba: {chosen_threshold}, con {chosen_coverage}% respondido en local y costo de US${chosen_cost}.",
-                "La cascada está construida y probada; con estos datos no tiene nada que ahorrar.",
+                "Los umbrales intermedios obtuvieron más en validación ({sweep_best}% contra {sweep_chosen_acc}%), así que otra regla podría aprovechar la cascada.",
             ],
         ),
         dict(
@@ -284,7 +282,7 @@ DECK = {
             id="faithful",
             kicker="Borradores fieles",
             fig="faith",
-            title="Que un borrador sea fiel depende de quién lo juzga",
+            title="Que un borrador sea fiel depende de quién lo redacta y de quién lo juzga",
             body=[
                 "Cada borrador cita sus fuentes y un juez de otro proveedor revisa cada afirmación.",
                 "{faith_hi_name} obtuvo {faith_hi}% con {faith_hi_judge}; {faith_lo_name} obtuvo {faith_lo}% con {faith_lo_judge}. Las citas entregadas fueron válidas {cite_valid}% de las veces.",

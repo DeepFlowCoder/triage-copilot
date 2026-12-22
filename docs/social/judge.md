@@ -10,7 +10,7 @@ Carousel text:
 
 1. **Same job, 83% against 8% faithful** gpt-6-luna under claude-sonnet-5-5; claude-haiku-5-5 under gpt-6-2-sol.
 2. **Faithful drafts by drafting model** Every draft cites its sources. A judge from another provider checks each claim.
-3. **What it means** Whether a draft counts as faithful depends on who judges it. The two judges disagree about how strict to be.
+3. **What it means** Whether a draft counts as faithful depends on who drafts it and who judges it. The two judges disagree about how strict to be.
 4. **What I do about it** Draft and judge come from different providers, and the rates stay provisional until a person rates a sample of drafts.
 
 ## Borrador en español
@@ -23,5 +23,5 @@ Carousel text:
 
 1. **Mismo trabajo, 83% contra 8% fiel** gpt-6-luna con claude-sonnet-5-5; claude-haiku-5-5 con gpt-6-2-sol.
 2. **Borradores fieles por modelo redactor** Cada borrador cita sus fuentes. Un juez de otro proveedor revisa cada afirmación.
-3. **Qué significa** Que un borrador sea fiel depende de quién lo juzga. Los dos jueces no coinciden en qué tan estrictos ser.
+3. **Qué significa** Que un borrador sea fiel depende de quién lo redacta y de quién lo juzga. Los dos jueces no coinciden en qué tan estrictos ser.
 4. **Qué hago al respecto** Redactor y juez son de proveedores distintos, y las tasas siguen siendo provisionales hasta que una persona califique una muestra.

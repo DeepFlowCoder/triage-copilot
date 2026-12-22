@@ -137,17 +137,11 @@ def savings_chart(fx: Facts, alt: str, labels: dict, w: int = 1000, fs: int = 24
     vmax = max(x["manual"] for x in rows)
     sx = lambda v: x0 + v / vmax * (r - x0)  # noqa: E731
     out = [
-        text(x0, fs, labels["hand"], "tick", "start", fs * 0.8),
-        text(x0 + 330, fs, labels["auto"], "tick hot", "start", fs * 0.8),
+        f'<rect x="{x0}" y="{fs * 0.1:.0f}" width="{fs * 0.9:.0f}" height="{fs * 0.9:.0f}" class="bar"/>',
+        text(x0 + fs * 1.3, fs * 0.95, labels["hand"], "tick", "start", fs * 0.8),
+        f'<rect x="{x0 + 330}" y="{fs * 0.1:.0f}" width="{fs * 0.9:.0f}" height="{fs * 0.9:.0f}" class="bar hot"/>',
+        text(x0 + 330 + fs * 1.3, fs * 0.95, labels["auto"], "tick", "start", fs * 0.8),
     ]
-    out[0] = (
-        f'<rect x="{x0}" y="{fs * 0.1:.0f}" width="{fs * 0.9:.0f}" height="{fs * 0.9:.0f}" class="bar"/>'
-        + text(x0 + fs * 1.3, fs * 0.95, labels["hand"], "tick", "start", fs * 0.8)
-    )
-    out[1] = (
-        f'<rect x="{x0 + 330}" y="{fs * 0.1:.0f}" width="{fs * 0.9:.0f}" height="{fs * 0.9:.0f}" class="bar hot"/>'
-        + text(x0 + 330 + fs * 1.3, fs * 0.95, labels["auto"], "tick", "start", fs * 0.8)
-    )
     for i, x in enumerate(rows):
         y = top + row_h * i
         out.append(

@@ -10,16 +10,16 @@ from __future__ import annotations
 SOCIAL = {
     "local": {
         "en": dict(
-            link="A free local model beat {n_llms} language models",
+            link="A free local model scored above {n_llms} language models",
             slides=[
                 (
-                    "A free local model beat {n_llms} language models",
+                    "A free local model scored above {n_llms} language models",
                     "{local_acc}% against {best_llm_acc}% for the best one, on {n_bank} public complaints.",
                     "stat",
                 ),
                 (
                     "Same complaints, same prompt",
-                    "Accuracy with {ci_level}% intervals. The local model is the only one that costs nothing.",
+                    "Accuracy with {ci_level}% intervals. The local models cost nothing per call.",
                     "eval",
                 ),
                 (
@@ -29,23 +29,23 @@ SOCIAL = {
                 ),
                 (
                     "How to read it",
-                    "The cascade threshold was chosen on validation, never on test. Here the best rule sends nothing to a language model, and that is a result, not a failure.",
+                    "The cascade threshold was chosen on validation, never on test. Here the chosen rule sends nothing to a language model, yet middle thresholds scored higher on validation ({sweep_best}% against {sweep_chosen_acc}%), so another rule could use them.",
                     None,
                 ),
             ],
-            post="I compared {n_llms} language models with a small local model on {n_bank} public complaints about money transfers. The local model scored {local_acc}%; the best language model {best_llm_acc}%. The intervals overlap a little, so I will not claim a win, but I will claim the local model is free. The cascade I built to send hard cases to a language model found nothing worth sending on this data. Method and numbers are in the repository.",
+            post="I compared {n_llms} language models with a small local model on {n_bank} public complaints about money transfers. The local model scored {local_acc}%; the best language model {best_llm_acc}%. The intervals overlap a little, so I will not claim a win, but I will claim the local model is free. The cascade rule I chose on validation sends nothing to a language model, although middle thresholds scored {sweep_best}% on validation against {sweep_chosen_acc}% for the chosen one. Method and numbers are in the repository.",
         ),
         "es": dict(
-            link="Un modelo local gratuito superó a {n_llms} modelos de lenguaje",
+            link="Un modelo local gratuito obtuvo más que {n_llms} modelos de lenguaje",
             slides=[
                 (
-                    "Un modelo local gratuito superó a {n_llms} modelos de lenguaje",
+                    "Un modelo local gratuito obtuvo más que {n_llms} modelos de lenguaje",
                     "{local_acc}% contra {best_llm_acc}% del mejor, con {n_bank} quejas públicas.",
                     "stat",
                 ),
                 (
                     "Mismas quejas, mismo prompt",
-                    "Exactitud con intervalos de {ci_level}%. El modelo local es el único que no cuesta nada.",
+                    "Exactitud con intervalos de {ci_level}%. Los modelos locales no cuestan nada por llamada.",
                     "eval",
                 ),
                 (
@@ -55,11 +55,11 @@ SOCIAL = {
                 ),
                 (
                     "Cómo leerlo",
-                    "El umbral de la cascada se eligió en validación, nunca en prueba. Aquí la mejor regla no manda nada a un modelo de lenguaje, y eso es un resultado, no un fallo.",
+                    "El umbral de la cascada se eligió en validación, nunca en prueba. Aquí la regla elegida no manda nada a un modelo de lenguaje, pero los umbrales intermedios obtuvieron más en validación ({sweep_best}% contra {sweep_chosen_acc}%), así que otra regla podría aprovecharlos.",
                     None,
                 ),
             ],
-            post="Comparé {n_llms} modelos de lenguaje con un modelo local pequeño en {n_bank} quejas públicas sobre envíos de dinero. El local obtuvo {local_acc}%; el mejor modelo de lenguaje, {best_llm_acc}%. Los intervalos se traslapan un poco, así que no digo que ganó, pero sí que es gratis. La cascada que construí para mandar los casos difíciles a un modelo de lenguaje no encontró nada que valiera la pena mandar con estos datos. El método y los números están en el repositorio.",
+            post="Comparé {n_llms} modelos de lenguaje con un modelo local pequeño en {n_bank} quejas públicas sobre envíos de dinero. El local obtuvo {local_acc}%; el mejor modelo de lenguaje, {best_llm_acc}%. Los intervalos se traslapan un poco, así que no digo que ganó, pero sí que es gratis. La regla de cascada que elegí en validación no manda nada a un modelo de lenguaje, aunque los umbrales intermedios obtuvieron {sweep_best}% en validación contra {sweep_chosen_acc}% de la elegida. El método y los números están en el repositorio.",
         ),
     },
     "noise": {
@@ -118,7 +118,7 @@ SOCIAL = {
     },
     "judge": {
         "en": dict(
-            link="Same drafts, different judge, different verdict",
+            link="Faithful drafts: {faith_hi}% to {faith_lo}%, depending on drafter and judge",
             slides=[
                 (
                     "Same job, {faith_hi}% against {faith_lo}% faithful",
@@ -132,7 +132,7 @@ SOCIAL = {
                 ),
                 (
                     "What it means",
-                    "Whether a draft counts as faithful depends on who judges it. The two judges disagree about how strict to be.",
+                    "Whether a draft counts as faithful depends on who drafts it and who judges it. The two judges disagree about how strict to be.",
                     None,
                 ),
                 (
@@ -144,7 +144,7 @@ SOCIAL = {
             post="A drafting agent that cites its sources still needs a checker. I used a judge from a different provider than the drafter, and the verdicts swung from {faith_lo}% faithful ({faith_lo_name}, judged by {faith_lo_judge}) to {faith_hi}% ({faith_hi_name}, judged by {faith_hi_judge}). That spread is the finding: the rates stay provisional until a person rates a sample.",
         ),
         "es": dict(
-            link="Mismos borradores, otro juez, otro veredicto",
+            link="Borradores fieles: de {faith_hi}% a {faith_lo}%, según redactor y juez",
             slides=[
                 (
                     "Mismo trabajo, {faith_hi}% contra {faith_lo}% fiel",
@@ -158,7 +158,7 @@ SOCIAL = {
                 ),
                 (
                     "Qué significa",
-                    "Que un borrador sea fiel depende de quién lo juzga. Los dos jueces no coinciden en qué tan estrictos ser.",
+                    "Que un borrador sea fiel depende de quién lo redacta y de quién lo juzga. Los dos jueces no coinciden en qué tan estrictos ser.",
                     None,
                 ),
                 (
@@ -317,7 +317,7 @@ CASE = {
             ),
             (
                 "What I found",
-                "The local model scored {local_acc}% and the best language model {best_llm_acc}%, with overlapping intervals, so the cascade's best rule sends nothing to a language model. {flagged} of {gold_n} gold labels are in doubt. Faithful drafts ranged from {faith_lo}% to {faith_hi}% depending on the judge. Everything cost US${spend_total}.",
+                "The local model scored {local_acc}% and the best language model {best_llm_acc}%, with overlapping intervals. The cascade rule chosen on validation sends nothing to a language model. {flagged} of {gold_n} gold labels are in doubt. Faithful drafts ranged from {faith_lo}% to {faith_hi}% depending on drafter and judge. Everything cost US${spend_total}.",
             ),
             (
                 "Limits",
@@ -328,7 +328,6 @@ CASE = {
                 "Run the person review of the gold set and of a sample of drafts, replay on a client's labelled sample and replace the assumed minutes with measured ones.",
             ),
         ],
-        alt="Accuracy of each route on the test bank with 95% intervals",
     ),
     "es": dict(
         kicker="Caso de estudio",
@@ -353,7 +352,7 @@ CASE = {
             ),
             (
                 "Qué encontré",
-                "El modelo local obtuvo {local_acc}% y el mejor modelo de lenguaje {best_llm_acc}%, con intervalos que se traslapan, así que la mejor regla de la cascada no manda nada a un modelo de lenguaje. {flagged} de {gold_n} etiquetas de oro están en duda. Los borradores fieles variaron de {faith_lo}% a {faith_hi}% según el juez. Todo costó US${spend_total}.",
+                "El modelo local obtuvo {local_acc}% y el mejor modelo de lenguaje {best_llm_acc}%, con intervalos que se traslapan. La regla de cascada elegida en validación no manda nada a un modelo de lenguaje. {flagged} de {gold_n} etiquetas de oro están en duda. Los borradores fieles variaron de {faith_lo}% a {faith_hi}% según redactor y juez. Todo costó US${spend_total}.",
             ),
             (
                 "Límites",
@@ -364,29 +363,10 @@ CASE = {
                 "Hacer la revisión por una persona del conjunto oro y de una muestra de borradores, repetir con una muestra etiquetada de un cliente y cambiar los minutos supuestos por medidos.",
             ),
         ],
-        alt="Exactitud de cada ruta en el banco de prueba con intervalos de 95%",
     ),
 }
 
 UI = {
-    "en": {
-        "deck": "Deck",
-        "case": "Case study",
-        "social": "Social",
-        "pdf": "PDF",
-        "theme_light": "Light",
-        "theme_dark": "Dark",
-        "index": "triage-copilot presentation",
-        "slide": "slide",
-    },
-    "es": {
-        "deck": "Presentación",
-        "case": "Caso de estudio",
-        "social": "Redes",
-        "pdf": "PDF",
-        "theme_light": "Claro",
-        "theme_dark": "Oscuro",
-        "index": "presentación de triage-copilot",
-        "slide": "lámina",
-    },
+    "en": {"deck": "Deck", "case": "Case study", "social": "Social"},
+    "es": {"deck": "Presentación", "case": "Caso de estudio", "social": "Redes"},
 }

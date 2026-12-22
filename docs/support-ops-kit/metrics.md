@@ -19,7 +19,7 @@ A result such as "47.5% (95% CI 45.1 to 49.7)" says: with this sample, the true 
 very likely between 45.1% and 49.7%. The sample is only a sample, and the interval is how much
 that matters.
 
-1. **Look at the width.** A test of 2,000 requests gives an interval of about 4 points each side
+1. **Look at the width.** A test of 2,000 requests gives an interval of about 2 points each side
    of the result for accuracy near 50%. A review set of 200 gives about 7. Fewer requests, wider
    interval.
 2. **Compare intervals, not numbers.** If two results' intervals overlap a lot, you cannot say

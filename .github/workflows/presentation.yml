@@ -3,12 +3,13 @@ on:
   push:
     branches: [main]
   pull_request:
-    paths: [deck/**, src/triage_copilot/deck/**, results/**, data/MANIFEST.json, config/case.yaml, docs/decisions/**]
   workflow_dispatch:
 
 # Renders are rebuilt from the result files on every run and never committed, so each merge that
-# changes a result refreshes the numbers. Chrome is the runner's own; the Pages workflow that
-# publishes the site calls the same command and takes `site/presentation`.
+# changes a result refreshes the numbers. Chrome is the runner's own; publishing to
+# Pages is left to a Pages workflow, which would call the same command and take
+# `site/presentation`; none exists yet, so the renders are only a workflow artifact.
+# No paths filter: the build reads files across the repository and takes about 80 seconds.
 jobs:
   build:
     runs-on: ubuntu-latest

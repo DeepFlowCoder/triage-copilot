@@ -32,7 +32,6 @@ class Facts:
     routes: list[dict] = field(default_factory=list)
     sweep: list[dict] = field(default_factory=list)
     sweep_chosen: dict = field(default_factory=dict)
-    sweep_ends: dict = field(default_factory=dict)
     spanish: list[dict] = field(default_factory=list)
     agent: list[dict] = field(default_factory=list)
     roi: list[dict] = field(default_factory=list)
@@ -55,6 +54,43 @@ class Facts:
 
 def _pct(i: dict) -> tuple[float, float, float]:
     return i["value"] * 100, i["low"] * 100, i["high"] * 100
+
+
+class ClaimError(ValueError):
+    """A sentence in copy.py or copy_social.py no longer matches the results."""
+
+
+def _check_claims(f: Facts, local: dict, llm: dict, sweep: dict) -> None:
+    """Fail when a comparison the copy states stops being true, naming the sentence to rewrite.
+
+    Numbers refresh from results/ on their own; these sentences do not.
+    """
+    ch = sweep["chosen"]
+    top_other = max(r["acc"] for r in f.routes if r["kind"] == "llm")
+    zero_ci = sum(x["lo"] <= 0 <= x["hi"] for x in f.spanish)
+    hi_judge = max(f.agent, key=lambda a: a["share"])["judge"]
+    lo_judge = min(f.agent, key=lambda a: a["share"])["judge"]
+    problems = {
+        "'the local model scored above every language model' (slide evals, local carousel)": (
+            local["acc"] > top_other
+        ),
+        "'the intervals overlap' between the local model and the best language model": (
+            local["lo"] <= llm["hi"]
+        ),
+        "'the chosen rule sends nothing to a language model, at no cost' (slide cascade)": (
+            ch["coverage"] == 1.0 and ch["cost_per_1000_usd"] == 0
+        ),
+        "'middle thresholds scored higher on validation' (slide cascade, local carousel)": (
+            max(p["accuracy"] for p in sweep["points"]) > ch["accuracy"]
+        ),
+        "'most Spanish intervals include zero' (slide spanish)": zero_ci * 2 > len(f.spanish),
+        "'the highest and lowest faithful rows have different judges' (slide faithful)": (
+            hi_judge != lo_judge
+        ),
+    }
+    broken = [claim for claim, holds in problems.items() if not holds]
+    if broken:
+        raise ClaimError("results no longer support: " + "; ".join(broken))
 
 
 def load(root: Path = C.ROOT) -> Facts:
@@ -80,7 +116,6 @@ def load(root: Path = C.ROOT) -> Facts:
         f"{s[k]['count']:,}" for k in ("train", "validation", "test")
     )
     t["near_copies"] = f"{sum(v['near_copy'] for v in rem.values()):,}"
-    t["jan_removed"] = f"{rem['validation']['excluded_month_2025-01']:,}"
     t["n_labels"] = str(len(set(labels.values())))
     t["per_k"], t["ci_level"] = "1,000", "95"
 
@@ -115,26 +150,14 @@ def load(root: Path = C.ROOT) -> Facts:
         )
     llms = [r for r in f.routes if r["kind"] == "llm"]
     best_llm, best_local = llms[0], f.routes[1]
-    t["local_acc"], t["local_lo"], t["local_hi"] = (
-        f"{best_local[x]:.1f}" for x in ("acc", "lo", "hi")
-    )
-    t["best_llm"] = best_llm["name"]
+    t["local_acc"] = f"{best_local['acc']:.1f}"
     t["best_llm_acc"] = f"{best_llm['acc']:.1f}"
     t["best_llm_cost"] = f"{best_llm['cost']:.4f}"
-    t["local_minus_llm"] = f"{best_local['acc'] - best_llm['acc']:.1f}"
     t["n_llms"] = str(len(llms))
     casc = test["rows"]["cascade"]
-    t["cascade_threshold"] = f"{casc['threshold']:.2f}"
-    t["cascade_acc"] = f"{casc['accuracy']['value'] * 100:.1f}"
-    t["cascade_coverage"] = f"{casc['coverage']['value'] * 100:.0f}"
 
     f.sweep = sorted(sweep["points"], key=lambda p: p["threshold"])
     f.sweep_chosen = sweep["chosen"]
-    f.sweep_ends = {
-        "local": sweep["local_accuracy"]["value"] * 100,
-        "llm": sweep["llm_accuracy"]["value"] * 100,
-        "llm_cost": max(p["cost_per_1000_usd"] for p in sweep["points"]),
-    }
     t["chosen_threshold"] = f"{sweep['chosen']['threshold']:.2f}"
     t["chosen_coverage"] = f"{sweep['chosen']['coverage'] * 100:.0f}"
     t["chosen_cost"] = f"{sweep['chosen']['cost_per_1000_usd']:g}"
@@ -160,7 +183,6 @@ def load(root: Path = C.ROOT) -> Facts:
     t["flagged"], t["disagree"], t["no_majority"] = (
         str(f.gold[k]) for k in ("flagged", "disagree", "none")
     )
-    t["kept"] = str(f.gold["n"] - f.gold["flagged"])
 
     for name, a_ in sorted(agent.items()):
         lo_, hi_ = a_["faithful_drafts_ci95"]
@@ -174,7 +196,6 @@ def load(root: Path = C.ROOT) -> Facts:
                 lo=lo_ * 100,
                 hi=hi_ * 100,
                 cost=a_["agent_calls_cost_usd"] / a_["n"] * 1000,
-                first_try_clean=a_["first_try_clean"],
                 n=a_["n"],
             )
         )
@@ -183,16 +204,12 @@ def load(root: Path = C.ROOT) -> Facts:
     t["faith_hi_judge"] = hi_a["judge"]
     t["faith_lo_name"], t["faith_lo"] = lo_a["name"], f"{lo_a['share']:.0f}"
     t["faith_lo_judge"] = lo_a["judge"]
-    t["drafts_n"] = str(hi_a["n"])
     t["cite_valid"] = f"{min(a_['delivered_cite_validity'] for a_ in agent.values()) * 100:.0f}"
-    t["draft_cost_min"] = f"{min(x['cost'] for x in f.agent):.2f}"
-    t["draft_cost_max"] = f"{max(x['cost'] for x in f.agent):.2f}"
 
     spent = render.spend_by_provider(root / "results/spend.csv", root / "results/agent/spend.csv")
     cap = sum(registry.budgets_usd.values())
-    f.spend = dict(total=sum(spent.values()), cap=cap, by=spent)
+    f.spend = dict(total=sum(spent.values()), cap=cap)
     t["spend_total"], t["spend_cap"] = f"{sum(spent.values()):.2f}", f"{cap:.0f}"
-    t["spend_pct"] = f"{sum(spent.values()) / cap * 100:.0f}"
     t["n_providers"] = str(len(spent))
     t["per_visitor"], t["per_day_total"] = (
         str(limits.PER_VISITOR_PER_DAY),
@@ -225,13 +242,13 @@ def load(root: Path = C.ROOT) -> Facts:
                 hours=r.hours_saved,
             )
         )
-    base = next((x for x in f.roi if x["name"] == "Base"), f.roi[len(f.roi) // 2])
+    base = next(x for x in f.roi if x["name"] == "Base")
     t["roi_saved"], t["roi_hours"] = f"{base['saved']:,.0f}", f"{base['hours']:,.0f}"
-    t["roi_manual"], t["roi_auto"] = f"{base['manual']:,.0f}", f"{base['auto']:,.0f}"
     t["roi_manual_min"], t["roi_review_min"] = f"{base['manual_min']:g}", f"{base['review_min']:g}"
     t["roi_low"] = f"{min(x['saved'] for x in f.roi):,.0f}"
     t["roi_high"] = f"{max(x['saved'] for x in f.roi):,.0f}"
     t["llm_model_cost"] = f"{llm_cost:.4f}"
+    _check_claims(f, best_local, best_llm, sweep)
     for name in [r["name"] for r in f.routes] + [x["name"] for x in f.agent + f.spanish]:
         f.extra |= numbers_in(name)
     for name in {x["judge"] for x in f.agent}:

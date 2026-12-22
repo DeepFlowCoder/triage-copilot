@@ -12,8 +12,8 @@ from triage_copilot.evals import config as C
 
 def cmd_build(args) -> int:
     fx = facts.load()
-    made = build.build(fx, Path(args.out), jobs=args.jobs, png=not args.no_png)
-    print(f"{len(made)} files under {args.out}")
+    count = build.build(fx, Path(args.out), jobs=args.jobs, png=not args.no_png)
+    print(f"{count} files under {args.out}")
     return 0
 
 
