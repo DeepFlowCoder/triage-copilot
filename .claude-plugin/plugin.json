@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-plugin-manifest.json",
+  "name": "triage-copilot",
+  "version": "0.1.0",
+  "description": "Read-only MCP server (classify_complaint, search_cases, draft_reply) and a skill for triaging financial complaints.",
+  "license": "MIT",
+  "skills": "./skills/",
+  "mcpServers": {
+    "triage-copilot": {
+      "command": "uv",
+      "args": [
+        "run",
+        "--locked",
+        "--directory",
+        "${CLAUDE_PLUGIN_ROOT}",
+        "triage-mcp"
+      ],
+      "env": {
+        "UV_PROJECT_ENVIRONMENT": "${CLAUDE_PLUGIN_DATA}/venv"
+      }
+    }
+  }
+}

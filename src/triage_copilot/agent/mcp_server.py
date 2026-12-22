@@ -44,7 +44,7 @@ def context() -> PL.Context:
 
 
 def model_name() -> str:
-    return os.environ.get("TRIAGE_MCP_MODEL", DEFAULT_MODEL)
+    return os.environ.get("TRIAGE_MCP_MODEL") or DEFAULT_MODEL
 
 
 def _complaint(text: str) -> str:

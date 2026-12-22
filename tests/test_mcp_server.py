@@ -53,3 +53,9 @@ def test_an_empty_complaint_is_an_error(server):
             return await client.call_tool("classify_complaint", {"complaint": "  "})
 
     assert run(go()).is_error
+
+
+def test_an_empty_model_setting_falls_back_to_the_default(monkeypatch):
+    # Gemini CLI passes a blank TRIAGE_MCP_MODEL when the user leaves the setting empty.
+    monkeypatch.setenv("TRIAGE_MCP_MODEL", "")
+    assert M.model_name() == M.DEFAULT_MODEL
