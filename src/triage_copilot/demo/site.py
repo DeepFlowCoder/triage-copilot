@@ -127,7 +127,7 @@ def example_html(i: int, ex: dict) -> str:
         f"<p>{_e(r['closing'])}</p>"
         f"<h4>Fuentes citadas</h4><ul>{sources}</ul>"
         f'<p class="meta">Resultado precalculado: borrador de {_e(ex["draft_model"])}, '
-        f"verificado por {_e(ex['judge'])}. No hizo llamadas en vivo.</p></details>"
+        f"juzgado por {_e(ex['judge'])}. No hizo llamadas en vivo.</p></details>"
     )
 
 

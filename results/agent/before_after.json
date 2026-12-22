@@ -1,0 +1,155 @@
+{
+ "claude-haiku-5-5": {
+  "after": {
+   "claims": 492,
+   "cost_per_1000_usd": 3.9174314999999997,
+   "delivered": 100,
+   "faithful_drafts": 59,
+   "faithful_drafts_ci95": [
+    0.4920125056109662,
+    0.6813284290433533
+   ],
+   "faithful_of_n_ci95": [
+    0.4920125056109662,
+    0.6813284290433533
+   ],
+   "judged": 100,
+   "latency_mean_s": 16.132081,
+   "latency_p95_s": 21.5762,
+   "model_calls_mean": 5.26,
+   "n": 100,
+   "supported_claims": 446,
+   "verification": {
+    "claims_dropped": 30,
+    "not_reached": 0,
+    "repair_round_failed_checks": 0,
+    "repaired": 75,
+    "undelivered": 0,
+    "verified": 25
+   },
+   "verifier_cost_per_1000_usd": 0.9733925000000001
+  },
+  "before": {
+   "claims": 585,
+   "cost_per_1000_usd": 2.199484,
+   "delivered": 100,
+   "faithful_drafts": 8,
+   "faithful_drafts_ci95": [
+    0.04109296948581091,
+    0.14998266879403072
+   ],
+   "faithful_of_n_ci95": [
+    0.04109296948581091,
+    0.14998266879403072
+   ],
+   "judged": 100,
+   "latency_mean_s": 11.528922999999999,
+   "n": 100,
+   "supported_claims": 380
+  },
+  "judge": "gpt-6-2-sol",
+  "verifier": "gemini-3.1-flash-lite"
+ },
+ "gemini-3.1-flash-lite": {
+  "after": {
+   "claims": 436,
+   "cost_per_1000_usd": 5.445567500000001,
+   "delivered": 100,
+   "faithful_drafts": 79,
+   "faithful_drafts_ci95": [
+    0.7001985069803768,
+    0.8583445046835422
+   ],
+   "faithful_of_n_ci95": [
+    0.7001985069803768,
+    0.8583445046835422
+   ],
+   "judged": 100,
+   "latency_mean_s": 13.190192,
+   "latency_p95_s": 19.4347,
+   "model_calls_mean": 7.6,
+   "n": 100,
+   "supported_claims": 413,
+   "verification": {
+    "claims_dropped": 27,
+    "not_reached": 0,
+    "repair_round_failed_checks": 0,
+    "repaired": 62,
+    "undelivered": 0,
+    "verified": 38
+   },
+   "verifier_cost_per_1000_usd": 1.13994
+  },
+  "before": {
+   "claims": 494,
+   "cost_per_1000_usd": 3.79774,
+   "delivered": 98,
+   "faithful_drafts": 14,
+   "faithful_drafts_ci95": [
+    0.0870439104644005,
+    0.2256141781752124
+   ],
+   "faithful_of_n_ci95": [
+    0.08526265754464905,
+    0.22137360383807236
+   ],
+   "judged": 98,
+   "latency_mean_s": 6.672378,
+   "n": 100,
+   "supported_claims": 332
+  },
+  "judge": "gpt-6-2-sol",
+  "verifier": "claude-haiku-5-5"
+ },
+ "gpt-6-luna": {
+  "after": {
+   "claims": 393,
+   "cost_per_1000_usd": 1.9432315,
+   "delivered": 100,
+   "faithful_drafts": 97,
+   "faithful_drafts_ci95": [
+    0.915479219195973,
+    0.9897456617765851
+   ],
+   "faithful_of_n_ci95": [
+    0.915479219195973,
+    0.9897456617765851
+   ],
+   "judged": 100,
+   "latency_mean_s": 12.849408,
+   "latency_p95_s": 18.828,
+   "model_calls_mean": 4.54,
+   "n": 100,
+   "supported_claims": 390,
+   "verification": {
+    "claims_dropped": 9,
+    "not_reached": 0,
+    "repair_round_failed_checks": 0,
+    "repaired": 23,
+    "undelivered": 0,
+    "verified": 77
+   },
+   "verifier_cost_per_1000_usd": 0.5484475
+  },
+  "before": {
+   "claims": 458,
+   "cost_per_1000_usd": 1.290039,
+   "delivered": 100,
+   "faithful_drafts": 83,
+   "faithful_drafts_ci95": [
+    0.7445181876635703,
+    0.8910652394022684
+   ],
+   "faithful_of_n_ci95": [
+    0.7445181876635703,
+    0.8910652394022684
+   ],
+   "judged": 100,
+   "latency_mean_s": 13.876496,
+   "n": 100,
+   "supported_claims": 441
+  },
+  "judge": "claude-sonnet-5-5",
+  "verifier": "gemini-3.1-flash-lite"
+ }
+}

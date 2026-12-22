@@ -11,12 +11,28 @@ import hashlib
 import threading
 from dataclasses import dataclass
 from typing import Protocol
+from zoneinfo import ZoneInfo
 
 MSG_VISITOR = "Llegaste al límite de {} solicitudes en vivo por día."
 MSG_TOTAL = "La demo alcanzó hoy su límite de {} solicitudes en vivo."
 MSG_BROKEN = "No pude verificar el límite de uso; el modo en vivo está en pausa."
+# Every model call of one live request, the draft's steps, the verifier and the one repair round.
+MAX_MODEL_CALLS = 14
+# The free tier's requests a day for gemini-3.1-flash-lite, read in Google AI Studio on
+# 22 December 2026. The quota resets at midnight Pacific time.
+GEMINI_FREE_REQUESTS_PER_DAY = 500
 PER_VISITOR_PER_DAY = 10
-TOTAL_PER_DAY = 200
+# Even if every request used the whole call cap, the day's counted calls stay inside the free
+# quota; a failed call's automatic retries are not counted.
+TOTAL_PER_DAY = GEMINI_FREE_REQUESTS_PER_DAY // MAX_MODEL_CALLS
+PACIFIC = ZoneInfo("America/Los_Angeles")
+
+
+def quota_day(now: dt.datetime) -> dt.date:
+    """The day Google counts a free-tier request in: the Pacific date, not the UTC one."""
+    return now.astimezone(PACIFIC).date()
+
+
 # BigQuery bills every query at least 10 MB; a usage job reads one day's rows, far less.
 USAGE_MAX_BYTES = 16 * 2**20
 
@@ -117,7 +133,7 @@ class Limiter:
 
     def take(self, visitor: str) -> Decision:
         """Count one live request if the visitor and the day still have room."""
-        day = self.clock().date()
+        day = quota_day(self.clock())
         with self._lock:
             if day != self._day:
                 self._day, self._total_full, self._visitors_full = day, False, set()

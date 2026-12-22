@@ -1,0 +1,138 @@
+{
+ "claude-haiku-5-5": {
+  "agent_calls_cost_usd": 0.391743,
+  "agent_cost_per_1000_usd": 2.944039,
+  "claims": 492,
+  "cost_per_1000_usd": 3.9174314999999997,
+  "delivered": 100,
+  "delivered_cite_validity": 1.0,
+  "faithful_drafts": 59,
+  "faithful_drafts_ci95": [
+   0.4920125056109662,
+   0.6813284290433533
+  ],
+  "faithful_of_n_ci95": [
+   0.4920125056109662,
+   0.6813284290433533
+  ],
+  "first_try_cite_validity": 0.9895287958115183,
+  "first_try_clean": 95,
+  "judge": "gpt-6-2-sol",
+  "judged": 100,
+  "latency_mean_s": 16.132081,
+  "latency_p95_s": 21.5762,
+  "model_calls_mean": 5.26,
+  "n": 100,
+  "supported_claims": 446,
+  "verification": {
+   "claims_dropped": 30,
+   "not_reached": 0,
+   "repair_round_failed_checks": 0,
+   "repaired": 75,
+   "undelivered": 0,
+   "verified": 25
+  },
+  "verifier": "gemini-3.1-flash-lite",
+  "verifier_cost_per_1000_usd": 0.9733925000000001
+ },
+ "gemini-3.1-flash-lite": {
+  "agent_calls_cost_usd": 0.544557,
+  "agent_cost_per_1000_usd": 4.3056275,
+  "claims": 436,
+  "cost_per_1000_usd": 5.445567500000001,
+  "cross": {
+   "agreement": 0.79,
+   "both_faithful": 75,
+   "both_unfaithful": 4,
+   "cross_claims": 436,
+   "cross_judge_unparsed": 0,
+   "cross_supported_claims": 427,
+   "faithful_drafts": [
+    79,
+    92
+   ],
+   "faithful_drafts_ci95": [
+    [
+     0.7001985069803768,
+     0.8583445046835422
+    ],
+    [
+     0.8500173312059693,
+     0.9589070305141891
+    ]
+   ],
+   "judges": [
+    "gpt-6-2-sol",
+    "claude-sonnet-5-5"
+   ],
+   "kappa": 0.18096723868954726,
+   "paired": 100
+  },
+  "delivered": 100,
+  "delivered_cite_validity": 1.0,
+  "faithful_drafts": 79,
+  "faithful_drafts_ci95": [
+   0.7001985069803768,
+   0.8583445046835422
+  ],
+  "faithful_of_n_ci95": [
+   0.7001985069803768,
+   0.8583445046835422
+  ],
+  "first_try_cite_validity": 0.992,
+  "first_try_clean": 88,
+  "judge": "gpt-6-2-sol",
+  "judged": 100,
+  "latency_mean_s": 13.190192,
+  "latency_p95_s": 19.4347,
+  "model_calls_mean": 7.6,
+  "n": 100,
+  "supported_claims": 413,
+  "verification": {
+   "claims_dropped": 27,
+   "not_reached": 0,
+   "repair_round_failed_checks": 0,
+   "repaired": 62,
+   "undelivered": 0,
+   "verified": 38
+  },
+  "verifier": "claude-haiku-5-5",
+  "verifier_cost_per_1000_usd": 1.13994
+ },
+ "gpt-6-luna": {
+  "agent_calls_cost_usd": 0.194323,
+  "agent_cost_per_1000_usd": 1.394784,
+  "claims": 393,
+  "cost_per_1000_usd": 1.9432315,
+  "delivered": 100,
+  "delivered_cite_validity": 1.0,
+  "faithful_drafts": 97,
+  "faithful_drafts_ci95": [
+   0.915479219195973,
+   0.9897456617765851
+  ],
+  "faithful_of_n_ci95": [
+   0.915479219195973,
+   0.9897456617765851
+  ],
+  "first_try_cite_validity": 0.9975786924939467,
+  "first_try_clean": 89,
+  "judge": "claude-sonnet-5-5",
+  "judged": 100,
+  "latency_mean_s": 12.849408,
+  "latency_p95_s": 18.828,
+  "model_calls_mean": 4.54,
+  "n": 100,
+  "supported_claims": 390,
+  "verification": {
+   "claims_dropped": 9,
+   "not_reached": 0,
+   "repair_round_failed_checks": 0,
+   "repaired": 23,
+   "undelivered": 0,
+   "verified": 77
+  },
+  "verifier": "gemini-3.1-flash-lite",
+  "verifier_cost_per_1000_usd": 0.5484475
+ }
+}

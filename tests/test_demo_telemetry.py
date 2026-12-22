@@ -7,7 +7,7 @@ from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
 
-from scripted_llm import script, tool_call
+from scripted_llm import script, tool_call, verifier
 from triage_copilot import telemetry
 from triage_copilot.agent import corpus as C
 from triage_copilot.agent import index as I
@@ -51,6 +51,7 @@ def spans(monkeypatch):
 
 
 def service(tmp_path, threshold=0.0, provider=None):
+    provider = provider or verifier([True])
     idx = I.load_index()
     svc = LiveService(
         idx, M.load(), threshold, EC.load_registry(), tmp_path, provider=provider, online=False
@@ -78,12 +79,20 @@ def test_a_live_request_records_one_span_per_model_call_with_tokens_cost_and_lat
         assert a["triage.cost_usd"] == pytest.approx(price.cost(IN, OUT))
         assert a["triage.latency_s"] >= 0
     (root,) = by_name["triage.request"]
-    assert root.attributes["gen_ai.usage.input_tokens"] == 3 * IN
-    assert root.attributes["triage.cost_usd"] == pytest.approx(3 * price.cost(IN, OUT))
+    # Three agent steps, then the verifier's one call (150 tokens in, 30 out in `verifier`).
+    assert len(by_name["llm.verify"]) == 1 and "llm.triage" not in by_name
+    assert root.attributes["gen_ai.usage.input_tokens"] == 3 * IN + 150
+    assert root.attributes["triage.cost_usd"] == pytest.approx(
+        3 * price.cost(IN, OUT) + price.cost(150, 30)
+    )
     assert all(
         s.parent is not None for s in spans.get_finished_spans() if s.name != "triage.request"
     )
-    assert (result.calls, result.input_tokens, result.output_tokens) == (3, 3 * IN, 3 * OUT)
+    assert (result.calls, result.input_tokens, result.output_tokens) == (
+        4,
+        3 * IN + 150,
+        3 * OUT + 30,
+    )
 
 
 def test_the_agent_classifies_with_the_cascade_answer_the_visitor_sees(

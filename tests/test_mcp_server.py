@@ -12,7 +12,7 @@ from triage_copilot.agent import pipeline as PL
 @pytest.fixture()
 def server(monkeypatch):
     monkeypatch.setenv("TRIAGE_MCP_MODEL", "claude-haiku-5-5")
-    ctx = PL.make_context(offline=True)
+    ctx = PL.make_context(offline=True, version=PL.V2)
     monkeypatch.setattr(M, "context", lambda: ctx)
     return M.mcp
 
@@ -45,6 +45,12 @@ def test_draft_reply_returns_a_cited_reply_for_a_gold_complaint(server):
     assert reply["language"] == item["language"]
     assert reply["claims"] and all(c["cites"] for c in reply["claims"])
     assert set(reply["sources"]) <= {i for c in reply["claims"] for i in c["cites"]}
+    committed = next(
+        r
+        for r in PL._rows(PL.DRAFTS_V2_JSONL)
+        if r["id"] == item["id"] and r["model"] == "claude-haiku-5-5"
+    )
+    assert reply["claims"] == committed["draft"]["claims"]  # the verified draft, not the first
 
 
 def test_an_empty_complaint_is_an_error(server):
@@ -59,3 +65,13 @@ def test_an_empty_model_setting_falls_back_to_the_default(monkeypatch):
     # Gemini CLI passes a blank TRIAGE_MCP_MODEL when the user leaves the setting empty.
     monkeypatch.setenv("TRIAGE_MCP_MODEL", "")
     assert M.model_name() == M.DEFAULT_MODEL
+
+
+def test_the_servers_own_context_drafts_with_verify_and_repair(monkeypatch, tmp_path):
+    # Review of the verify-and-repair change: draft_reply must not fall back to agent_v1.
+    monkeypatch.setenv("TRIAGE_MCP_CACHE", str(tmp_path))
+    M.context.cache_clear()
+    try:
+        assert M.context().version == PL.V2
+    finally:
+        M.context.cache_clear()

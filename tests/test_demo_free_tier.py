@@ -7,7 +7,7 @@ import json
 import pytest
 
 from bq_fake import FakeBigQuery
-from scripted_llm import script, tool_call
+from scripted_llm import script, tool_call, verifier
 from triage_copilot.agent import corpus as C
 from triage_copilot.agent import index as I
 from triage_copilot.cascade import model as M
@@ -93,7 +93,9 @@ def test_a_live_request_sends_at_most_the_allowed_case_searches_to_bigquery(
         + [tool_call("search_cases", {"query": f"funds held {n}"}, n) for n in range(asked)]
         + [{"role": "assistant", "content": json.dumps(final)}],
     )
-    svc = LiveService(hybrid, M.load(), 0.0, EC.load_registry(), tmp_path, online=False)
+    svc = LiveService(
+        hybrid, M.load(), 0.0, EC.load_registry(), tmp_path, provider=verifier([True]), online=False
+    )
     first_case = next(i for i, d in enumerate(idx.docs) if d.kind == C.CASE)
     svc.embed = lambda text: idx.vectors[first_case]
     result = svc.run(COMPLAINT)

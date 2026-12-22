@@ -196,7 +196,7 @@ class Demo:
         except Exception as e:
             return None, f"El modo en vivo falló ({type(e).__name__})."
         if result.reply is None:
-            return None, "El agente no produjo un borrador que pase las verificaciones de citas."
+            return None, "El agente no produjo un borrador con citas y afirmaciones verificadas."
         return result, ""
 
     def _fallback(self, pasted: str, reason: str):
