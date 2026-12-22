@@ -1,4 +1,4 @@
-"""The evaluation sets: the bank, the gold candidates after human review, and the Spanish mirror."""
+"""The evaluation sets: bank, validation sample, reviewed gold and its Spanish mirror."""
 
 from __future__ import annotations
 
@@ -67,6 +67,11 @@ def load_set(name: str, data: Path = DATA, review: dict[int, dict] | None = None
     if name == "bank":
         return [
             Item(r["id"], r["narrative"], r["label"], "bank") for r in _read(data / "bank.jsonl")
+        ]
+    if name == "validation":
+        return [
+            Item(r["id"], r["narrative"], r["label"], "validation")
+            for r in _read(data / "validation_sample.jsonl")
         ]
     if review is None:
         review = load_review(data / "gold_review.jsonl")

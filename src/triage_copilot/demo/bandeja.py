@@ -397,11 +397,12 @@ class Bandeja:
 
         models = []
         for key, predictions in sorted(answers.items()):
-            name, protocol = EC.split_row_key(key)
+            name, protocol, prompt = EC.split_row(key)
             models.append(
                 {
                     "model": name,
                     "protocol": protocol,
+                    "prompt": prompt,
                     "published": accuracy(published, predictions),
                     "reviewed": interval(reviewed, predictions),
                 }

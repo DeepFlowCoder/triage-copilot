@@ -16,6 +16,8 @@ import yaml
 
 from triage_copilot.demo.roi import Assumptions, compute
 from triage_copilot.evals import config as C
+from triage_copilot.evals.config import split_row
+from triage_copilot.evals.report import output_label
 
 START, END = "<!-- case:start -->", "<!-- case:end -->"
 CASE_YAML = C.ROOT / "config" / "case.yaml"
@@ -72,9 +74,9 @@ def results_table(m: dict, summary: dict, test: dict) -> str:
         f"| Always answer `{top}` | {k / bank['count'] * 100:.1f} "
         f"[{lo * 100:.1f}, {hi * 100:.1f}] | 0.0000 |",
     ]
-    local, casc = test["rows"]["local_only"], test["rows"]["cascade"]
+    local = test["rows"]["local_only"]
     lines.append(
-        f"| TF-IDF and logistic regression (local) | {_ci(local['accuracy'])} "
+        f"| Local TF-IDF and logistic regression | {_ci(local['accuracy'])} "
         f"| {local['cost_per_1000_usd']:.4f} |"
     )
     small = sorted(
@@ -83,11 +85,19 @@ def results_table(m: dict, summary: dict, test: dict) -> str:
     )
     for name in small:
         row = summary["models"][name]["bank"]
-        lines.append(f"| {name} | {_ci(row['accuracy'])} | {row['cost_per_1000_usd']:.4f} |")
-    lines.append(
-        f"| Cascade at threshold {casc['threshold']:.2f} | {_ci(casc['accuracy'])} "
-        f"| {casc['cost_per_1000_usd']:.4f} |"
-    )
+        lines.append(
+            f"| {split_row(name)[0]} ({output_label(name)}) | {_ci(row['accuracy'])} "
+            f"| {row['cost_per_1000_usd']:.4f} |"
+        )
+    for key, label in (
+        ("cascade", "coverage rule"),
+        ("cascade_accuracy_first", "accuracy-first rule"),
+    ):
+        row = test["rows"][key]
+        lines.append(
+            f"| Cascade, {label}, threshold {row['threshold']:.2f} | {_ci(row['accuracy'])} "
+            f"| {row['cost_per_1000_usd']:.4f} |"
+        )
     return "\n".join(lines) + "\n"
 
 
@@ -161,10 +171,12 @@ def block(root: Path = C.ROOT) -> str:
 
 
 def roi_text_intro(test: dict, llm_cost: float) -> str:
-    cov = test["rows"]["cascade"]["coverage"]["value"]
+    first = test["rows"]["cascade"]
+    cov = first["coverage"]["value"]
     return (
-        f"Measured: the cascade answers {cov * 100:.0f}% of complaints without an LLM, so its "
-        f"model cost is US$0 against US${llm_cost:.4f} per 1,000 for the best small LLM. "
+        f"Measured, with the coverage-rule cascade: it answers {cov * 100:.0f}% of complaints "
+        f"without an LLM, so its model cost is US${first['cost_per_1000_usd']:g} "
+        f"against US${llm_cost:.4f} per 1,000 for the LLM route alone. "
         "Assumed (the public data cannot measure them): the minutes, the hourly cost and the "
         "volume in `config/case.yaml`. Every answer is reviewed by a person, and engineering "
         "time to adopt it is not counted.\n"

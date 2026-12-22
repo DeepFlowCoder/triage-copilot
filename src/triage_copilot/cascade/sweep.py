@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from triage_copilot.cascade.llm import Route
 from triage_copilot.cascade.model import TriageModel
 from triage_copilot.evals import metrics as M
 from triage_copilot.evals import report
-from triage_copilot.evals.config import Model
 from triage_copilot.evals.runner import Runner
 from triage_copilot.evals.sets import Item
 
@@ -28,12 +28,12 @@ class Case:
     llm_cost_usd: float
 
 
-def build_cases(model: TriageModel, items: list[Item], llm: Model, runner: Runner) -> list[Case]:
-    """Local predictions plus the cached answer of `llm` for every item; a miss raises."""
+def build_cases(model: TriageModel, items: list[Item], route: Route, runner: Runner) -> list[Case]:
+    """Local predictions plus the cached answer of `route` for every item; a miss raises."""
     local = model.predict([i.text for i in items])
     cases = []
     for item, label, conf in zip(items, local.labels, local.confidence, strict=True):
-        entry = runner.answer(llm, item.text)
+        entry = runner.answer(route.model, item.text, route.prompt, route.protocol)
         cases.append(
             Case(
                 item.id,
@@ -76,6 +76,11 @@ def choose(points: list[Point], llm_accuracy: float, margin: float = MARGIN) -> 
     among equals. The all-LLM end of the sweep always qualifies."""
     ok = [p for p in points if p.accuracy >= llm_accuracy - margin - 1e-12]
     return max(ok, key=lambda p: (p.coverage, -p.threshold))
+
+
+def choose_accuracy_first(points: list[Point]) -> Point:
+    """The most accurate point; among equals the largest coverage, then the lowest threshold."""
+    return max(points, key=lambda p: (round(p.accuracy, 12), p.coverage, -p.threshold))
 
 
 def llm_accuracy(cases: list[Case]) -> float:

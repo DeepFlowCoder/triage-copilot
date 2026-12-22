@@ -205,13 +205,18 @@ def _other_llm(d):
     d["llm"] = "some-other-model"
 
 
+def _cascade_pays_for_an_llm(d):
+    d["rows"]["cascade"]["cost_per_1000_usd"] = 0.2
+
+
 @pytest.mark.parametrize(
     "file, change, sentence",
     [
         ("results/cascade_test.json", _local_below, "scored above every language model"),
         ("results/cascade_sweep.json", _chosen_below, "at or above the language-model-only"),
         ("data/MANIFEST.json", _baseline_leads, "baseline is last"),
-        ("results/cascade_test.json", _other_llm, "priced in the ROI is the best small one"),
+        ("results/cascade_test.json", _other_llm, "priced in the ROI is the cascade's own route"),
+        ("results/cascade_test.json", _cascade_pays_for_an_llm, "model cost equals the local"),
     ],
 )
 def test_a_comparison_that_stops_being_true_fails_the_build_naming_the_sentence(

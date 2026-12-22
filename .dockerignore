@@ -13,3 +13,4 @@ data/processed
 results/cache
 results/agent/cache
 deck
+.run/

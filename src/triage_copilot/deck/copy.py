@@ -123,7 +123,7 @@ DECK = {
             body=[
                 "A cascade answers locally when it is confident and asks a language model otherwise.",
                 "Choosing the threshold on validation ({sweep_n} complaints), never on test, picked {chosen_threshold}: {chosen_coverage}% answered locally, cost US${chosen_cost}.",
-                "Middle thresholds scored higher on validation ({sweep_best}% against {sweep_chosen_acc}%), so a different rule could use the cascade.",
+                "Middle thresholds scored higher on validation ({sweep_best}% against {sweep_chosen_acc}%), so I also tried an accuracy-first rule: it scored {af_val_acc}% on validation and {af_test_acc}% on test, below the local model.",
             ],
         ),
         dict(
@@ -255,7 +255,7 @@ DECK = {
             body=[
                 "Una cascada responde en local cuando tiene confianza y consulta un modelo de lenguaje si no.",
                 "El umbral se eligió en validación ({sweep_n} quejas), nunca en prueba: {chosen_threshold}, con {chosen_coverage}% respondido en local y costo de US${chosen_cost}.",
-                "Los umbrales intermedios obtuvieron más en validación ({sweep_best}% contra {sweep_chosen_acc}%), así que otra regla podría aprovechar la cascada.",
+                "Los umbrales intermedios obtuvieron más en validación ({sweep_best}% contra {sweep_chosen_acc}%), así que también probé una regla de máxima exactitud: obtuvo {af_val_acc}% en validación y {af_test_acc}% en prueba, menos que el modelo local.",
             ],
         ),
         dict(

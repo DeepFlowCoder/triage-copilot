@@ -93,7 +93,7 @@ def test_calibrated_probabilities_are_a_distribution_over_the_twelve_labels(bank
 
 def test_fit_save_load_and_register_in_mlflow(tmp_path):
     records = read_jsonl(C.DATA / "bank.jsonl")
-    model = M.fit(records[:1500], records[1500:], alpha=M.ALPHA)
+    model = M.fit(records[:1500], records[1500:], M.Spec())
     path = tmp_path / "m.joblib"
     sha = M.save(model, path)
     texts = [r["narrative"] for r in records[1500:1520]]

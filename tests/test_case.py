@@ -44,7 +44,7 @@ def test_the_committed_readme_block_matches_the_result_files():
 
 
 def test_a_stale_number_in_the_block_is_detected():
-    text = README.read_text(encoding="utf-8").replace("Cascade at threshold", "Cascade at limit")
+    text = README.read_text(encoding="utf-8").replace("Cascade, coverage rule", "Cascade at limit")
     assert render.with_block(text, render.block()) != text
 
 

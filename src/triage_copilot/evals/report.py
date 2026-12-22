@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from triage_copilot.evals import metrics as M
 from triage_copilot.evals.cache import Entry
-from triage_copilot.evals.config import PROTOCOL_LABEL, Model, split_row_key
+from triage_copilot.evals.config import PROMPT_V1, PROTOCOL_LABEL, Model, split_row
 from triage_copilot.evals.prompt import parse_answer
 from triage_copilot.evals.sets import Item
 
@@ -63,29 +63,33 @@ def _pct(i: dict) -> str:
     return f"{i['value'] * 100:.1f} [{i['low'] * 100:.1f}, {i['high'] * 100:.1f}]"
 
 
+def output_label(key: str) -> str:
+    """The Output column: the protocol, and the prompt when it is not triage_v1."""
+    _, protocol, prompt = split_row(key)
+    return PROTOCOL_LABEL[protocol] + ("" if prompt == PROMPT_V1 else f", {prompt}")
+
+
 def table(summary: dict) -> str:
     lines = [
         "| Model | Output | Set | n | Accuracy % (95% CI) | Macro F1 % (95% CI) | Valid JSON % "
         "| US$ per 1,000 | p50 s | p95 s |",
         "|---|---|---|---:|---|---|---:|---:|---:|---:|",
     ]
-    for set_name in ("bank", "gold", "gold_es"):
+    for set_name in ("bank", "validation", "gold", "gold_es"):
         for key, sets in summary["models"].items():
             r = sets.get(set_name)
             if not r:
                 continue
-            name, protocol = split_row_key(key)
             lines.append(
-                f"| {name} | {PROTOCOL_LABEL[protocol]} | {set_name} | {r['n']} "
+                f"| {split_row(key)[0]} | {output_label(key)} | {set_name} | {r['n']} "
                 f"| {_pct(r['accuracy'])} | {_pct(r['macro_f1'])} "
                 f"| {r['valid_json'] * 100:.1f} | {r['cost_per_1000_usd']:.4f} "
                 f"| {r['latency_p50_s']:.2f} | {r['latency_p95_s']:.2f} |"
             )
     lines += ["", "| Model | Output | Spanish drop, points (95% CI) | n |", "|---|---|---|---:|"]
     for key, d in summary["spanish_drop"].items():
-        name, protocol = split_row_key(key)
         lines.append(
-            f"| {name} | {PROTOCOL_LABEL[protocol]} "
+            f"| {split_row(key)[0]} | {output_label(key)} "
             f"| {d['value']:.1f} [{d['low']:.1f}, {d['high']:.1f}] | {d['n']} |"
         )
     return "\n".join(lines) + "\n"

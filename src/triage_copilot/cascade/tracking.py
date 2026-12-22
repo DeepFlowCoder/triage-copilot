@@ -52,3 +52,49 @@ def register(
         "version": version,
         "model_uri": info.model_uri,
     }
+
+
+EXPERIMENTS = "triage-cascade-experiments"
+
+
+def log_encoder(record: dict, tracking_uri: str | None = None) -> str:
+    """The encoder fine-tune is one attempt of the same loop; its fold scores are flattened."""
+    tracking_uri = tracking_uri or TRACKING_URI
+    if tracking_uri.startswith("sqlite:///"):
+        Path(tracking_uri.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment(EXPERIMENTS)
+    with mlflow.start_run(run_name=f"{record['run']}-{record['iteration']}") as run:
+        mlflow.log_params(
+            {"change": record["change"], "kept": record["kept"], "hours_cap": record["hours_cap"]}
+        )
+        mlflow.log_metrics(
+            {
+                f"{fold}_{who}_{metric}": value
+                for fold in ("tuning", "confirm")
+                for who, scores in record[fold].items()
+                for metric, value in scores.items()
+            }
+        )
+    return run.info.run_id
+
+
+def log_attempt(record: dict, tracking_uri: str | None = None) -> str:
+    """One MLflow run per loop attempt, so kept and reverted changes sit side by side."""
+    tracking_uri = tracking_uri or TRACKING_URI
+    if tracking_uri.startswith("sqlite:///"):
+        Path(tracking_uri.removeprefix("sqlite:///")).parent.mkdir(parents=True, exist_ok=True)
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment(EXPERIMENTS)
+    with mlflow.start_run(run_name=f"{record['run']}-{record['iteration']:02d}") as run:
+        mlflow.log_params(
+            {
+                "change": record["change"],
+                "kept": record["kept"],
+                **{f"spec_{k}": v for k, v in record["spec"].items()},
+            }
+        )
+        mlflow.log_metrics(
+            {k: v for k, v in record.items() if k.startswith("tuning_") or k == "best_before"}
+        )
+    return run.info.run_id

@@ -163,6 +163,10 @@ def test_an_exported_review_is_read_by_load_review_and_rescoring_and_agreement(c
     q = client.post("/api/quality", json={"log": log}).json()
     hydrogen = next(m for m in q["models"] if m["model"] == "gemini-4-hydrogen")
     assert hydrogen["reviewed"]["value"] == pytest.approx(expected)
+    v2 = next(
+        m for m in q["models"] if m["model"] == "claude-haiku-5-5" and m["prompt"] == "triage_v2"
+    )
+    assert v2["protocol"] == "json_schema"
     assert (q["n_gold"], q["decisions"]) == (199, 3)
     assert q["agreement"]["agree"] == 1
 

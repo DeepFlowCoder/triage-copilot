@@ -17,22 +17,34 @@ def _pct(i: dict) -> str:
     return f"{i['value'] * 100:.1f} [{i['low'] * 100:.1f}, {i['high'] * 100:.1f}]"
 
 
+def _first_up(text: str) -> str:
+    return text[:1].upper() + text[1:]
+
+
 def sweep_text(s: dict) -> str:
-    c = s["chosen"]
+    c, a = s["chosen"], s["accuracy_first"]
     return (
-        f"Threshold chosen on {s['n']:,} validation complaints answered by `{s['llm']}`: "
-        f"**{c['threshold']:.2f}**. At that confidence the cascade answers "
-        f"{c['coverage'] * 100:.1f}% "
-        f"of them without an LLM and scores {c['accuracy'] * 100:.1f}%, against "
-        f"{s['llm_accuracy']['value'] * 100:.1f}% for the LLM alone "
-        f"(TF-IDF alone: {s['local_accuracy']['value'] * 100:.1f}%). Rule: {s['rule']}.\n"
+        f"Two thresholds were chosen on {s['n']:,} validation complaints answered by "
+        f"`{s['llm']}` (the LLM alone scores {s['llm_accuracy']['value'] * 100:.1f}% there and "
+        f"the local model alone {s['local_accuracy']['value'] * 100:.1f}%):\n\n"
+        f"- **Coverage rule, {c['threshold']:.2f}.** {_first_up(s['rule'])}. "
+        f"The cascade answers {c['coverage'] * 100:.1f}% of them without an LLM and scores "
+        f"{c['accuracy'] * 100:.1f}%.\n"
+        f"- **Accuracy-first rule, {a['threshold']:.2f}.** "
+        f"{_first_up(s['accuracy_first_rule'])}. "
+        f"The cascade answers {a['coverage'] * 100:.1f}% without an LLM and scores "
+        f"{a['accuracy'] * 100:.1f}%.\n"
     )
 
 
 def test_table(t: dict) -> str:
+    rows = t["rows"]
     names = {
-        "local_only": "TF-IDF alone",
-        "cascade": f"Cascade at {t['rows']['cascade']['threshold']:.2f}",
+        "local_only": "Local model alone",
+        "cascade": f"Cascade, coverage rule ({rows['cascade']['threshold']:.2f})",
+        "cascade_accuracy_first": (
+            f"Cascade, accuracy-first rule ({rows['cascade_accuracy_first']['threshold']:.2f})"
+        ),
         "llm_only": f"{t['llm']} alone",
     }
     lines = [
@@ -40,7 +52,7 @@ def test_table(t: dict) -> str:
         "| Accuracy % (95% CI) | US$ per 1,000 |",
         "|---|---|---|---:|",
     ]
-    for key in ("llm_only", "cascade", "local_only"):
+    for key in ("llm_only", "cascade", "cascade_accuracy_first", "local_only"):
         r = t["rows"][key]
         lines.append(
             f"| {names[key]} | {_pct(r['coverage'])} | {_pct(r['accuracy'])} "
@@ -99,12 +111,22 @@ def plot_curve(sweep: dict, test: dict, path: Path) -> None:
         [c["accuracy"] * 100],
         color="#e45756",
         zorder=5,
-        label=f"Chosen threshold {c['threshold']:.2f} (validation)",
+        label=f"Coverage rule, threshold {c['threshold']:.2f} (validation)",
+    )
+    a = sweep["accuracy_first"]
+    ax.scatter(
+        [a["cost_per_1000_usd"]],
+        [a["accuracy"] * 100],
+        color="#54a24b",
+        marker="D",
+        zorder=5,
+        label=f"Accuracy-first rule, threshold {a['threshold']:.2f} (validation)",
     )
     for key, label, marker in (
         ("llm_only", f"{test['llm']} alone (test bank)", "s"),
-        ("local_only", "TF-IDF alone (test bank)", "^"),
-        ("cascade", "Cascade at chosen threshold (test bank)", "o"),
+        ("local_only", "Local model alone (test bank)", "^"),
+        ("cascade", "Cascade, coverage rule (test bank)", "o"),
+        ("cascade_accuracy_first", "Cascade, accuracy-first rule (test bank)", "D"),
     ):
         r = test["rows"][key]
         ax.scatter(

@@ -1,0 +1,35 @@
+{
+ "chosen": {
+  "alpha": 0.5,
+  "char_ngrams": null,
+  "class_weight": "balanced",
+  "max_features": 100000,
+  "min_df": 2,
+  "sublinear": true,
+  "word_ngrams": [
+   1,
+   3
+  ]
+ },
+ "confirm_accuracy_loop_best": 0.43621,
+ "confirm_accuracy_start": 0.44054,
+ "confirm_macro_f1_loop_best": 0.34077,
+ "confirm_macro_f1_start": 0.27057,
+ "confirm_n": 9014,
+ "reverted_to_start": false,
+ "run": "exp-20261222T075539",
+ "start": {
+  "alpha": 1.0,
+  "char_ngrams": null,
+  "class_weight": null,
+  "max_features": 100000,
+  "min_df": 3,
+  "sublinear": true,
+  "word_ngrams": [
+   1,
+   2
+  ]
+ },
+ "tuning_macro_f1": 0.34768,
+ "tuning_n": 8909
+}
