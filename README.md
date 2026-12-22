@@ -513,11 +513,21 @@ Two stops act if usage still goes past the free tier:
   [guide](https://docs.cloud.google.com/billing/docs/how-to/disable-billing-with-notifications).
   Free-trial credits are not subtracted, so the stop also acts on usage a trial would pay for.
   With billing unlinked nothing in the project can be charged, everything in it stops, and
-  Google may delete some resources. To bring the demo back, link the billing account again in
-  the console, run `bootstrap.sh` with the same `BILLING_STOP_AMOUNT` and push to `main`.
-  Cloud Run's free outbound allowance covers only North America, so the first visits from
-  another continent are billed from the first byte, a few cents of a cent each: the stop must
-  leave room for them (the first stop, MX$0.01, acted on a handful of such visits).
+  Google may delete some resources. Cloud Run's free outbound allowance covers only North
+  America, so visits from another continent are billed from the first byte, a few thousandths
+  of a US cent each: the stop must leave room for them (the first stop, MX$0.01 in a peso
+  account, acted on a handful of such visits).
+
+  To bring the demo back, the order matters, because the budget's notifications queued while
+  billing was off still carry the old amount and unlink billing again within a minute of a relink:
+
+  1. Make the stop's amount higher than the month's cost so far (`BILLING_STOP_AMOUNT`, or the
+     budget in the console), or wait for the first of the month.
+  2. Disable the `triage-billing-stop` service account (IAM allows this without billing).
+  3. Link the billing account in the console.
+  4. Seek the Pub/Sub subscription of the `billing-stop` trigger to now, so the queued
+     notifications are dropped: `gcloud pubsub subscriptions seek <subscription> --time=<now, UTC>`.
+  5. Enable the service account again, run `bootstrap.sh` and push to `main`.
 
 Neither stop is instant: Google says spend caps act on estimates faster than the billing
 reports but not immediately, and the cost a budget reports can lag by a day. A deliberate flood

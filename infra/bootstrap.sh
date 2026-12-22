@@ -11,8 +11,8 @@
 # which pauses the service, and the Terraform billing stop, which unlinks billing from the
 # project once its cost after free-tier credits reaches BILLING_STOP_AMOUNT (default 0.01, one US
 # cent). A billing account in another currency must set CLOUD_RUN_CAP and BILLING_STOP_AMOUNT in
-# that currency: the budget compares in the account's currency, so 0.01 pesos is 20 times less
-# than one US cent and a few visits from another continent used up the free allowance.
+# that currency: the budget compares in the account's currency, so 0.01 pesos is about a
+# twentieth of a US cent (decision 7).
 #
 # Runs in Google Cloud Shell, which has gcloud and your sign-in: clone the repository there and
 # run this script from its checkout. Without terraform on the PATH it fetches Terraform, which

@@ -95,7 +95,7 @@ def sweep_svg(points: list[dict]) -> str:
     return (
         f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Exactitud y cobertura local de la '
         f'cascada según el umbral">{grid}{ticks}{line("accuracy", "--chart-1")}'
-        f"{line('coverage', '#b35900')}{legend}</svg>"
+        f"{line('coverage', '--chart-2')}{legend}</svg>"
     )
 
 

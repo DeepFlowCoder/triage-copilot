@@ -117,3 +117,13 @@ def test_the_page_defaults_are_the_python_defaults(built):
     page = (built / "index.html").read_text(encoding="utf-8")
     for name, value in asdict(R.Assumptions()).items():
         assert re.search(rf'id="roi-{name}"[^>]*value="{value:g}"', page), name
+
+
+def test_the_sweep_chart_draws_both_lines_with_colors_the_stylesheet_defines(built):
+    page = (built / "index.html").read_text(encoding="utf-8")
+    css = (built / "style.css").read_text(encoding="utf-8")
+    used = re.findall(r'<polyline[^>]*style="stroke:var\((--[a-z0-9-]+)\)"', page)
+    assert len(used) == 2 and len(set(used)) == 2
+    for name in used:
+        # one definition for light and one for dark
+        assert len(re.findall(rf"{name}:#[0-9a-f]{{6}}", css)) == 2
