@@ -1,30 +1,40 @@
-"""`triage-case`: regenerate the README's case block and review links."""
+"""`triage-case`: regenerate the README's case blocks and the video script, and review links."""
 
 from __future__ import annotations
 
 import argparse
 import sys
 
-from triage_copilot.case import links, render
+from triage_copilot.case import links, render, video
 from triage_copilot.evals import config as C
 
 README = C.ROOT / "README.md"
 
 
+def rendered() -> dict:
+    """Each generated document and the text `render` would write to it."""
+    d = render.inputs()
+    return {
+        README: render.readme(README.read_text(encoding="utf-8"), src=d),
+        video.PATH: video.script(d),
+    }
+
+
 def cmd_render(args) -> int:
-    current = README.read_text(encoding="utf-8")
-    new = render.with_block(current, render.block())
+    out = rendered()
+    stale = [p for p, text in out.items() if not p.exists() or p.read_text("utf-8") != text]
     if args.check:
-        if new != current:
+        for p in stale:
             print(
-                "README.md case block differs from results/; run `uv run triage-case render`",
+                f"{p.relative_to(C.ROOT)} differs from results/; run `uv run triage-case render`",
                 file=sys.stderr,
             )
-            return 1
-        print("README.md case block matches results/")
-        return 0
-    README.write_text(new, encoding="utf-8")
-    print("README.md case block rewritten")
+        if not stale:
+            print("README.md case blocks and docs/video-script.md match results/")
+        return 1 if stale else 0
+    for p, text in out.items():
+        p.write_text(text, encoding="utf-8")
+    print("README.md case blocks and docs/video-script.md rewritten")
     return 0
 
 
@@ -41,8 +51,10 @@ def cmd_links(args) -> int:
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="triage-case")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    r = sub.add_parser("render", help="rewrite the case block of README.md from results/")
-    r.add_argument("--check", action="store_true", help="fail if the README differs")
+    r = sub.add_parser(
+        "render", help="rewrite the case blocks of README.md and docs/video-script.md from results/"
+    )
+    r.add_argument("--check", action="store_true", help="fail if either file differs")
     r.set_defaults(fn=cmd_render)
     k = sub.add_parser("links", help="check relative links and anchors in README.md and docs/")
     k.set_defaults(fn=cmd_links)

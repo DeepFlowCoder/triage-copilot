@@ -118,56 +118,56 @@ SOCIAL = {
     },
     "judge": {
         "en": dict(
-            link="Faithful drafts: {faith_hi}% to {faith_lo}%, depending on drafter and judge",
+            link="A verifier lifted faithful drafts for all {ba_count} drafting models",
             slides=[
                 (
-                    "Same job, {faith_hi}% against {faith_lo}% faithful",
-                    "{faith_hi_name} under {faith_hi_judge}; {faith_lo_name} under {faith_lo_judge}.",
+                    "A verifier lifted faithful drafts for all {ba_count} drafting models",
+                    "Faithful drafts out of {ba_n} complaints, after verify and repair, with the same judges as before.",
                     "stat",
                 ),
                 (
-                    "Faithful drafts by drafting model",
-                    "Every draft cites its sources. A judge from another provider checks each claim.",
+                    "Before and after, by drafting model",
+                    "Grey is agent_v1, red is agent_v2. Each row keeps its judge from another provider, so the rows differ only in the prompt and the verifier.",
                     "faith",
                 ),
                 (
-                    "What it means",
-                    "Whether a draft counts as faithful depends on who drafts it and who judges it. The two judges disagree about how strict to be.",
+                    "What changed",
+                    "The verifier reads each claim against what it cites, repairs it once or drops it. It dropped {ba_dropped} claims in all, and a draft that says less is easier to support. It costs up to {ba_cost_ratio} times as much per draft.",
                     None,
                 ),
                 (
-                    "What I do about it",
-                    "Draft and judge come from different providers, and the rates stay provisional until a person rates a sample of drafts.",
+                    "What it does not settle",
+                    "The judges still disagree: on the same {cross_n} {cross_name} drafts, {cross_j1} marks {cross_j1_k} faithful and {cross_j2} {cross_j2_k}. The rates stay provisional until a person rates a sample of drafts.",
                     None,
                 ),
             ],
-            post="A drafting agent that cites its sources still needs a checker. I used a judge from a different provider than the drafter, and the verdicts swung from {faith_lo}% faithful ({faith_lo_name}, judged by {faith_lo_judge}) to {faith_hi}% ({faith_hi_name}, judged by {faith_hi_judge}). That spread is the finding: the rates stay provisional until a person rates a sample.",
+            post="A drafting agent that cites its sources still wrote claims its sources did not support. I added a verifier that reads each claim against what it cites, repairs it once or drops it, and judged the same {ba_n} complaints again with the same judges. Faithful drafts rose from {ba1_before} to {ba1_after} for {ba1_name} (judged by {ba1_judge}), from {ba2_before} to {ba2_after} for {ba2_name} (judged by {ba2_judge}) and from {ba3_before} to {ba3_after} for {ba3_name} (judged by {ba3_judge}). It costs up to {ba_cost_ratio} times as much per draft. The judges still disagree, {cross_j1_k} against {cross_j2_k} on the same {cross_name} drafts, so the rates stay provisional until a person rates a sample.",
         ),
         "es": dict(
-            link="Borradores fieles: de {faith_hi}% a {faith_lo}%, según redactor y juez",
+            link="Un verificador subió los borradores fieles de los {ba_count} modelos redactores",
             slides=[
                 (
-                    "Mismo trabajo, {faith_hi}% contra {faith_lo}% fiel",
-                    "{faith_hi_name} con {faith_hi_judge}; {faith_lo_name} con {faith_lo_judge}.",
+                    "Un verificador subió los borradores fieles de los {ba_count} modelos redactores",
+                    "Borradores fieles de {ba_n} quejas, después de verificar y reparar, con los mismos jueces de antes.",
                     "stat",
                 ),
                 (
-                    "Borradores fieles por modelo redactor",
-                    "Cada borrador cita sus fuentes. Un juez de otro proveedor revisa cada afirmación.",
+                    "Antes y después, por modelo redactor",
+                    "Gris es agent_v1, rojo es agent_v2. Cada fila conserva su juez de otro proveedor, así que solo cambian el prompt y el verificador.",
                     "faith",
                 ),
                 (
-                    "Qué significa",
-                    "Que un borrador sea fiel depende de quién lo redacta y de quién lo juzga. Los dos jueces no coinciden en qué tan estrictos ser.",
+                    "Qué cambió",
+                    "El verificador lee cada afirmación contra lo que cita, la repara una vez o la quita. Quitó {ba_dropped} afirmaciones en total, y un borrador que dice menos es más fácil de sostener. Cuesta hasta {ba_cost_ratio} veces más por borrador.",
                     None,
                 ),
                 (
-                    "Qué hago al respecto",
-                    "Redactor y juez son de proveedores distintos, y las tasas siguen siendo provisionales hasta que una persona califique una muestra.",
+                    "Lo que no resuelve",
+                    "Los jueces aún no coinciden: en los mismos {cross_n} borradores de {cross_name}, {cross_j1} marca {cross_j1_k} fieles y {cross_j2}, {cross_j2_k}. Las tasas son provisionales hasta que una persona califique una muestra.",
                     None,
                 ),
             ],
-            post="Un agente que redacta con citas aún necesita quien lo revise. Usé un juez de un proveedor distinto al del redactor y los veredictos fueron de {faith_lo}% fiel ({faith_lo_name}, juzgado por {faith_lo_judge}) a {faith_hi}% ({faith_hi_name}, juzgado por {faith_hi_judge}). Esa diferencia es el hallazgo: las tasas son provisionales hasta que una persona califique una muestra.",
+            post="Un agente que redacta con citas aún escribía afirmaciones que sus fuentes no sostenían. Agregué un verificador que lee cada afirmación contra lo que cita, la repara una vez o la quita, y volví a juzgar las mismas {ba_n} quejas con los mismos jueces. Los borradores fieles subieron de {ba1_before} a {ba1_after} con {ba1_name} (juzgado por {ba1_judge}), de {ba2_before} a {ba2_after} con {ba2_name} (juzgado por {ba2_judge}) y de {ba3_before} a {ba3_after} con {ba3_name} (juzgado por {ba3_judge}). Cuesta hasta {ba_cost_ratio} veces más por borrador. Los jueces aún no coinciden, {cross_j1_k} contra {cross_j2_k} en los mismos borradores de {cross_name}, así que las tasas son provisionales hasta que una persona califique una muestra.",
         ),
     },
     "pii": {
@@ -283,13 +283,21 @@ SOCIAL = {
 STAT = {
     "local": [("{local_acc}%", "local model"), ("{best_llm_acc}%", "best language model")],
     "noise": [("{flagged}", "of {gold_n} in doubt")],
-    "judge": [("{faith_hi}%", "{faith_hi_name}"), ("{faith_lo}%", "{faith_lo_name}")],
+    "judge": [
+        ("{ba1_after}", "{ba1_name}, from {ba1_before}"),
+        ("{ba2_after}", "{ba2_name}, from {ba2_before}"),
+        ("{ba3_after}", "{ba3_name}, from {ba3_before}"),
+    ],
     "roi": [("US${roi_saved}", "saved a month, base scenario")],
 }
 STAT_ES = {
     "local": [("{local_acc}%", "modelo local"), ("{best_llm_acc}%", "mejor modelo de lenguaje")],
     "noise": [("{flagged}", "de {gold_n} en duda")],
-    "judge": [("{faith_hi}%", "{faith_hi_name}"), ("{faith_lo}%", "{faith_lo_name}")],
+    "judge": [
+        ("{ba1_after}", "{ba1_name}, antes {ba1_before}"),
+        ("{ba2_after}", "{ba2_name}, antes {ba2_before}"),
+        ("{ba3_after}", "{ba3_name}, antes {ba3_before}"),
+    ],
     "roi": [("US${roi_saved}", "ahorrados al mes, escenario base")],
 }
 
@@ -313,11 +321,11 @@ CASE = {
             ),
             (
                 "What I did",
-                "Compared {n_llms} language models with a small local model, built a cascade that asks a language model only when the local one is unsure, wrote a drafting agent whose every claim cites a source and is checked by a judge from another provider, and shipped a public demo with hard usage limits and a US${spend_cap} spend cap.",
+                "Compared {n_llms} language models with a small local model, built a cascade that asks a language model only when the local one is unsure, wrote a drafting agent whose every claim cites a source and is checked by a judge from another provider, then added a verifier that repairs or drops each claim its source does not support, and shipped a public demo with hard usage limits and a US${spend_cap} spend cap.",
             ),
             (
                 "What I found",
-                "The local model scored {local_acc}% and the best language model {best_llm_acc}%, with overlapping intervals. The cascade rule chosen on validation sends nothing to a language model. {flagged} of {gold_n} gold labels are in doubt. Faithful drafts ranged from {faith_lo}% to {faith_hi}% depending on drafter and judge. Everything cost US${spend_total}.",
+                "The local model scored {local_acc}% and the best language model {best_llm_acc}%, with overlapping intervals. The cascade rule chosen on validation sends nothing to a language model. {flagged} of {gold_n} gold labels are in doubt. With the verifier and the same judges, faithful drafts out of {ba_n} rose from {ba1_before} to {ba1_after} for {ba1_name}, from {ba2_before} to {ba2_after} for {ba2_name} and from {ba3_before} to {ba3_after} for {ba3_name}, at up to {ba_cost_ratio} times the cost per draft. Everything cost US${spend_total}.",
             ),
             (
                 "Limits",
@@ -348,11 +356,11 @@ CASE = {
             ),
             (
                 "Qué hice",
-                "Comparé {n_llms} modelos de lenguaje con un modelo local pequeño, construí una cascada que consulta un modelo de lenguaje solo cuando el local duda, escribí un agente redactor donde cada afirmación cita una fuente y la revisa un juez de otro proveedor, y publiqué una demo con límites de uso fijos y un tope de gasto de US${spend_cap}.",
+                "Comparé {n_llms} modelos de lenguaje con un modelo local pequeño, construí una cascada que consulta un modelo de lenguaje solo cuando el local duda, escribí un agente redactor donde cada afirmación cita una fuente y la revisa un juez de otro proveedor, luego agregué un verificador que repara o quita cada afirmación que su fuente no sostiene, y publiqué una demo con límites de uso fijos y un tope de gasto de US${spend_cap}.",
             ),
             (
                 "Qué encontré",
-                "El modelo local obtuvo {local_acc}% y el mejor modelo de lenguaje {best_llm_acc}%, con intervalos que se traslapan. La regla de cascada elegida en validación no manda nada a un modelo de lenguaje. {flagged} de {gold_n} etiquetas de oro están en duda. Los borradores fieles variaron de {faith_lo}% a {faith_hi}% según redactor y juez. Todo costó US${spend_total}.",
+                "El modelo local obtuvo {local_acc}% y el mejor modelo de lenguaje {best_llm_acc}%, con intervalos que se traslapan. La regla de cascada elegida en validación no manda nada a un modelo de lenguaje. {flagged} de {gold_n} etiquetas de oro están en duda. Con el verificador y los mismos jueces, los borradores fieles de {ba_n} quejas subieron de {ba1_before} a {ba1_after} con {ba1_name}, de {ba2_before} a {ba2_after} con {ba2_name} y de {ba3_before} a {ba3_after} con {ba3_name}, a hasta {ba_cost_ratio} veces el costo por borrador. Todo costó US${spend_total}.",
             ),
             (
                 "Límites",

@@ -104,6 +104,33 @@ def test_facts_match_the_result_files_read_directly(fx):
     assert fx.t["spend_total"] == f"{spent:.2f}"
 
 
+def test_before_and_after_per_draft_model_come_from_before_after_json(fx):
+    ba = json.loads((R / "agent" / "before_after.json").read_text())
+    assert [x["name"] for x in fx.before_after] == sorted(ba)
+    for i, name in enumerate(sorted(ba), 1):
+        for side in ("before", "after"):
+            s = ba[name][side]
+            assert fx.t[f"ba{i}_{side}"] == f"{s['faithful_drafts'] / s['n'] * 100:.0f}"
+        assert fx.t[f"ba{i}_judge"] == ba[name]["judge"]
+
+
+def test_the_faithful_slide_post_and_case_page_show_every_model_before_and_after(fx):
+    ba = json.loads((R / "agent" / "before_after.json").read_text())
+    for lang in copy.LANGS:
+        slide = next(h for h in pages.deck_slides(fx, lang) if "agent_v2" in h)
+        case = pages.case_page(fx, lang)
+        post = posts.render_all(fx)[posts.DIR / "judge.md"]
+        for name, c in ba.items():
+            b, a = c["before"]["faithful_drafts"], c["after"]["faithful_drafts"]
+            for html in (slide, case):
+                v = Visible()
+                v.feed(html)
+                seen = " ".join(v.text)
+                assert name in seen and f"{b}" in seen and f"{a}" in seen, (lang, name)
+            assert f"from {b} to {a} for {name}" in post
+            assert f"de {b} a {a} con {name}" in post
+
+
 def test_pages_name_a_bundled_font_and_load_nothing_from_the_network(fx):
     html = build.pages.shell("en", "t", "".join(pages.deck_slides(fx, "en")), "fonts/", "light")
     for family, f in (
@@ -172,7 +199,8 @@ def _copy_results(tmp_path):
         "results/cascade_sweep.json",
         "results/gold_flags.jsonl",
         "results/spend.csv",
-        "results/agent/summary.json",
+        "results/agent/before_after.json",
+        "results/agent/summary_v2.json",
         "results/agent/drafts.jsonl",
         "results/agent/spend.csv",
         "config/case.yaml",
@@ -210,6 +238,15 @@ def _cascade_pays_for_an_llm(d):
     d["rows"]["cascade"]["cost_per_1000_usd"] = 0.2
 
 
+def _verifier_lost_luna_drafts(d):
+    d["gpt-6-luna"]["after"]["faithful_drafts"] = 80
+    d["gpt-6-luna"]["after"]["faithful_of_n_ci95"] = [0.71, 0.87]
+
+
+def _verifier_made_luna_cheaper(d):
+    d["gpt-6-luna"]["after"]["cost_per_1000_usd"] = 1.0
+
+
 @pytest.mark.parametrize(
     "file, change, sentence",
     [
@@ -218,6 +255,8 @@ def _cascade_pays_for_an_llm(d):
         ("data/MANIFEST.json", _baseline_leads, "baseline is last"),
         ("results/cascade_test.json", _other_llm, "priced in the ROI is the cascade's own route"),
         ("results/cascade_test.json", _cascade_pays_for_an_llm, "model cost equals the local"),
+        ("results/agent/before_after.json", _verifier_lost_luna_drafts, "lifted faithful drafts"),
+        ("results/agent/before_after.json", _verifier_made_luna_cheaper, "costs more per draft"),
     ],
 )
 def test_a_comparison_that_stops_being_true_fails_the_build_naming_the_sentence(

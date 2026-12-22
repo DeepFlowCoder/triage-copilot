@@ -232,3 +232,69 @@ def meter(
         text(w, 30 + bar_h + fs * 1.5, labels["cap"] + " US$" + fx.num(cap), "lbl", "end", fs),
     ]
     return svg(w, int(30 + bar_h + fs * 2.2), alt, "".join(out))
+
+
+def before_after_chart(
+    fx: Facts,
+    alt: str,
+    labels: dict,
+    w: int = 1000,
+    fs: int = 24,
+    label_w: int = 330,
+    right_w: int = 170,
+) -> str:
+    """A dumbbell per drafting model: agent_v1 in grey above, agent_v2 in the accent below.
+
+    Each side is a dot at the share of faithful drafts with its 95% interval; a thin rule joins
+    the two dots. A key at the top names the sides, the rows are labelled directly, and the
+    right column gives the change as "before → after".
+    """
+    rows = fx.before_after
+    key_h = fs * 2.2
+    row_h = fs * 3.4
+    top = key_h + fs * 0.8
+    plot_l, plot_r = label_w, w - right_w
+    sx = lambda v: plot_l + v / 100 * (plot_r - plot_l)  # noqa: E731
+    h = int(top + row_h * len(rows) + fs * 1.8)
+    gap = fs * 0.55
+    out = []
+    # Key: the two sides, in the order they appear in each row.
+    sides = (("", labels["before"]), (" hot", labels["after"]))
+    key_w = sum(fs * 2.6 + len(name) * fs * 0.5 for _, name in sides) - fs * 1.4
+    kx = min(plot_l, w - key_w)
+    for cls, name in sides:
+        out.append(
+            f'<circle cx="{kx + fs * 0.4:.1f}" cy="{fs * 0.9:.1f}" r="{fs * 0.4:.1f}" class="dot{cls}"/>'
+        )
+        out.append(text(kx + fs * 1.2, fs * 1.2, name, "tick", "start", fs * 0.8))
+        kx += fs * 1.2 + len(name) * fs * 0.5 + fs * 1.4
+    for t in range(0, 101, 20):
+        x = sx(t)
+        out.append(
+            f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{top - fs * 0.4:.1f}" y2="{h - fs * 1.5:.1f}" class="grid"/>'
+        )
+        out.append(
+            text(x, h - fs * 0.5, fx.num(t) + ("%" if t == 100 else ""), "tick", "middle", fs * 0.8)
+        )
+    for i, r in enumerate(rows):
+        y = top + row_h * i + row_h / 2
+        b, a = r["before"], r["after"]
+        yb, ya = y - gap, y + gap
+        out.append(text(plot_l - 18, y - fs * 0.15, r["name"], "lbl", "end", fs))
+        out.append(text(plot_l - 18, y + fs * 0.85, r["judge"], "tick", "end", fs * 0.75))
+        out.append(
+            f'<line x1="{sx(b["share"]):.1f}" x2="{sx(a["share"]):.1f}" y1="{yb:.1f}" y2="{ya:.1f}" class="link"/>'
+        )
+        for side, yy, cls in ((b, yb, ""), (a, ya, " hot")):
+            out.append(
+                f'<line x1="{sx(side["lo"]):.1f}" x2="{sx(side["hi"]):.1f}" y1="{yy:.1f}" y2="{yy:.1f}" class="ci{cls}"/>'
+            )
+            out.append(
+                f'<circle cx="{sx(side["share"]):.1f}" cy="{yy:.1f}" r="{fs * 0.38:.1f}" class="dot ring{cls}"/>'
+            )
+        out.append(
+            f'<text x="{plot_r + 18:.1f}" y="{y + fs * 0.35:.1f}" class="lbl" font-size="{fs}">'
+            f"{escape(fx.num(b['share']))} → "
+            f'<tspan class="lbl hot">{escape(fx.num(a["share"]))}</tspan></text>'
+        )
+    return svg(w, h, alt, "".join(out))
