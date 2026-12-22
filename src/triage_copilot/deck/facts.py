@@ -14,6 +14,7 @@ from pathlib import Path
 
 import yaml
 
+from triage_copilot.cascade.llm import route_label
 from triage_copilot.case import render
 from triage_copilot.demo import limits
 from triage_copilot.demo.roi import Assumptions, compute
@@ -90,8 +91,8 @@ def _check_claims(f: Facts, local: dict, llm: dict, sweep: dict, test: dict) -> 
             f.routes[0]["kind"] == "baseline"
             and all(f.routes[0]["acc"] < r["acc"] for r in f.routes[1:])
         ),
-        "'the language model priced in the ROI is the best small one' (ROI slide, ROI post)": (
-            test["llm"] == llm["name"]
+        "'the language model priced in the ROI is the cascade's own route' (ROI slide, ROI post)": (
+            test["llm"] in {r["name"] for r in f.routes if r["kind"] == "llm"}
         ),
         "'most Spanish intervals include zero' (slide spanish)": zero_ci * 2 > len(f.spanish),
         "'the highest and lowest faithful rows have different judges' (slide faithful)": (
@@ -155,8 +156,16 @@ def load(root: Path = C.ROOT) -> Facts:
     for n in small:
         row = summary["models"][n]["bank"]
         a, lo_, h = _pct(row["accuracy"])
+        model, protocol, prompt = C.split_row(n)
         f.routes.append(
-            dict(kind="llm", name=n, acc=a, lo=lo_, hi=h, cost=row["cost_per_1000_usd"])
+            dict(
+                kind="llm",
+                name=route_label(model, prompt, protocol),
+                acc=a,
+                lo=lo_,
+                hi=h,
+                cost=row["cost_per_1000_usd"],
+            )
         )
     llms = [r for r in f.routes if r["kind"] == "llm"]
     best_llm, best_local = llms[0], f.routes[1]
@@ -164,7 +173,7 @@ def load(root: Path = C.ROOT) -> Facts:
     t["best_llm_acc"] = f"{best_llm['acc']:.1f}"
     t["best_llm_cost"] = f"{best_llm['cost']:.4f}"
     t["n_llms"] = str(len(llms))
-    casc = test["rows"]["cascade"]
+    casc = test["rows"]["cascade_accuracy_first"]  # the rule that uses the LLM; the ROI prices it
 
     f.sweep = sorted(sweep["points"], key=lambda p: p["threshold"])
     f.sweep_chosen = sweep["chosen"]

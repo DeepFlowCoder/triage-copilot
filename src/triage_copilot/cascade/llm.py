@@ -28,6 +28,13 @@ def best_small_llm(summary: dict, registry: Registry) -> Model:
     return registry.models[min(scored)[2]]
 
 
+def route_label(model: str, prompt: str = PROMPT_V1, protocol: str = FREE_TEXT) -> str:
+    """How a route is named in the results: the bare model name for the original free-text run."""
+    if prompt == PROMPT_V1 and protocol == FREE_TEXT:
+        return model
+    return f"{model} ({prompt}, {PROTOCOL_LABEL[protocol]})"
+
+
 @dataclass(frozen=True)
 class Route:
     """An LLM, the prompt it is given and how its answer is formatted."""
@@ -38,9 +45,7 @@ class Route:
 
     @property
     def label(self) -> str:
-        if self.prompt == PROMPT_V1 and self.protocol == FREE_TEXT:
-            return self.model.name
-        return f"{self.model.name} ({self.prompt}, {PROTOCOL_LABEL[self.protocol]})"
+        return route_label(self.model.name, self.prompt, self.protocol)
 
     @property
     def key(self) -> str:
