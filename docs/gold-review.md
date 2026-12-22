@@ -13,7 +13,7 @@ shows two earlier relabels (18459922 and 18587231, both to
 `Money was not available when promised`) as examples; they are not published, because two decisions
 of 102 would make the table look reviewed without being so. The page shows them as decided but
 leaves them out of **Exportar archivos** and **Calidad**, so a company's files and numbers hold
-only its own staff's decisions; choosing the same label again makes the decision the reviewer's own.
+only its own staff's decisions; the button «Confirmar esta categoría» beside an example's label makes it the reviewer's own decision.
 
 ## Why a person reviews the gold candidates
 

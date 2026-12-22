@@ -165,6 +165,11 @@ function renderDetail() {
       h("option", { value: "" }, "Sin decidir"),
       S.cfg.labels.map((l) => h("option", { value: l, selected: fin === l }, `${l} · ${S.cfg.team_of[l]}`)),
       h("option", { value: noDecision, selected: fin === noDecision }, "No se puede decidir (sale del conjunto de oro)"))));
+  // An example's label is already selected, so choosing it again fires no event: a button
+  // makes the decision the reviewer's own.
+  if (fin && !S.mine.some((e) => e.id === id && e.field === "final_label"))
+    box.append(h("p", { class: "muted" }, "Esta categoría viene de un ejemplo y no se exporta. ",
+      h("button", { onclick: () => record(id, "final_label", fin) }, "Confirmar esta categoría")));
   box.append(h("details", { style: "margin-top:8px" }, h("summary", {}, "Guía de categorías"),
     h("dl", { class: "kv" }, S.cfg.labels.map((l) => [h("dt", {}, l), h("dd", {}, S.cfg.guide[l])]))));
 
