@@ -18,6 +18,7 @@ from triage_copilot.demo import roi as R
 from triage_copilot.demo import texts as T
 from triage_copilot.demo.limits import Limiter, MemoryUsage, visitor_id
 from triage_copilot.evals import config as EC
+from triage_copilot.privacy.mask import Masked, get_masker
 
 MIN_PASTE_CHARS, MAX_PASTE_CHARS = 30, 3000
 # What Terraform stores in the secret until the owner adds the real key.
@@ -31,6 +32,7 @@ class Settings:
     limiter: Limiter = field(default_factory=lambda: Limiter(MemoryUsage()))
     salt: str = field(default_factory=lambda: secrets.token_hex(8))
     live_factory: object = None  # () -> LiveService, called once on the first live request
+    masker: object = None  # (text) -> Masked; the Presidio masker when None
 
     @classmethod
     def from_environment(cls) -> Settings:
@@ -149,33 +151,37 @@ class Demo:
                 "",
                 "",
             )
-        if find_pii(pasted):
-            return (
-                "El texto parece contener datos personales (número de tarjeta, correo, "
-                "teléfono o SSN). No lo envié a ningún modelo; quítalos y vuelve a intentar.",
-                "",
-                "",
-                "",
-            )
+        masked: Masked = (self.settings.masker or get_masker().mask)(pasted)
+        # Never weaker than refusing: whatever the old check still finds after masking stops here.
+        if find_pii(masked.text):
+            return (T.PII_REFUSED, "", "", "")
+        pasted, mask_notice = masked.text, T.mask_notice(masked)
         if mode != LIVE:
             return self.local_only(
-                pasted, "Modo precalculado: no se llama a ningún modelo externo."
+                pasted,
+                mask_notice + "Modo precalculado: no se llama a ningún modelo externo.",
             )
         if not self.settings.live_key:
-            return self._fallback(pasted, "El modo en vivo no está activo en esta instancia.")
+            return self._fallback(
+                pasted, mask_notice + "El modo en vivo no está activo en esta instancia."
+            )
         decision = self.settings.limiter.take(visitor_id(client_ip(request), self.settings.salt))
         if not decision.allowed:
-            return self._fallback(pasted, decision.reason)
+            return self._fallback(pasted, mask_notice + decision.reason)
         try:
             result = self.live().run(pasted)
         except Exception as e:
-            return self._fallback(pasted, f"El modo en vivo falló ({type(e).__name__}).")
+            return self._fallback(
+                pasted, mask_notice + f"El modo en vivo falló ({type(e).__name__})."
+            )
         if result.reply is None:
             return self._fallback(
-                pasted, "El agente no produjo un borrador que pase las verificaciones de citas."
+                pasted,
+                mask_notice
+                + "El agente no produjo un borrador que pase las verificaciones de citas.",
             )
         return (
-            T.cascade_line(result.label, result.confidence, result.source),
+            mask_notice + T.cascade_line(result.label, result.confidence, result.source),
             result.reply,
             "\n".join(f"- `{i}`: {t}" for i, t in result.sources.items()),
             T.meter_line(result),

@@ -399,8 +399,8 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   searches. A limit already reached is remembered in
   the process, so refused requests cost no BigQuery query. Past a
   limit, without a key, or on a model error the page shows only the local cascade's answer for
-  the pasted text. Text that looks like a card number, email, phone or SSN is never sent to a
-  model, and the page warns not to paste personal data.
+  the pasted text. Personal data is masked before any model sees the text, as described in
+  [Personal data](#personal-data), and the page shows the masked text.
 - **Traces** are OpenTelemetry spans (`triage.request`, `cascade.route`, `agent.draft`,
   `retrieval.search`, `llm.*`) with input and output tokens, cost in US dollars and latency,
   exported to Cloud Trace. Only the app's own spans are exported: google-adk's spans carry the
@@ -426,6 +426,51 @@ Secret Manager, never on a command line) and sets the four repository variables 
 signed in, or prints them. A billing account billed in another currency than US dollars needs
 `CLOUD_RUN_CAP` set in that currency. On another computer, run `gcloud auth login` and
 `gcloud auth application-default login` first.
+
+### Personal data
+
+A pasted complaint goes through [Microsoft Presidio](https://github.com/microsoft/presidio) (MIT)
+before the cascade or any hosted model reads it. Card numbers (Luhn-checked), emails, phones and
+SSNs use the same patterns as the repository's `find_pii` check, now registered as Presidio
+recognizers; person names come from spaCy's small English and Spanish models
+(`en_core_web_sm`, `es_core_news_sm`), with a few rules for introductions ("my name is",
+"me llamo"), street addresses and account numbers. Each match becomes a placeholder such as
+`[CARD]`, and the page shows the masked text and how many of each type it masked. If `find_pii`
+still finds anything in the masked text, the demo refuses as it did before masking existed, so
+the demo is never weaker than that refusal.
+
+Masking is measured on the 200 gold complaints and their Spanish mirror. Each complaint gets
+three fake values of different types, generated from a fixed seed every time the command runs
+and never committed. Recall counts an injected value only when one span of its type covers all
+of it. Precision counts a predicted span as right only when it overlaps an injected value of
+that type, so a company name tagged as a person or a number in the original text counts against
+it. Reproduce with `uv run triage-privacy eval`; `--write` saves `results/pii_masking.json` and
+rewrites the table.
+
+<!-- pii:start -->
+Each of the 200 gold complaints and their 200 Spanish mirror gets 3 fake values of different types (seed 20261221), generated on every run and never committed.
+
+| Entity | Language | Injected | Recall % | Precision % |
+|---|---|---:|---:|---:|
+| CARD | en | 80 | 100.0 | 100.0 |
+| CARD | es | 82 | 100.0 | 96.5 |
+| EMAIL | en | 66 | 100.0 | 100.0 |
+| EMAIL | es | 78 | 100.0 | 100.0 |
+| PHONE | en | 86 | 100.0 | 100.0 |
+| PHONE | es | 85 | 100.0 | 100.0 |
+| SSN | en | 88 | 100.0 | 100.0 |
+| SSN | es | 94 | 100.0 | 100.0 |
+| PERSON | en | 95 | 100.0 | 85.6 |
+| PERSON | es | 84 | 98.8 | 76.9 |
+| ADDRESS | en | 91 | 100.0 | 100.0 |
+| ADDRESS | es | 80 | 100.0 | 100.0 |
+| ACCOUNT | en | 94 | 100.0 | 100.0 |
+| ACCOUNT | es | 97 | 100.0 | 100.0 |
+<!-- pii:end -->
+
+The injected values follow common formats and sentence templates the rules were written
+against, so recall on real pastes will be lower than this table; names are the weakest type, and
+a lone first name is not masked. Treat masking as risk reduction, not anonymization.
 
 ### Cost: the always-free tier and two stops
 

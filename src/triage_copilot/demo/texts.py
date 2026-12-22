@@ -13,9 +13,38 @@ de Gemini: hasta 10 solicitudes al día por visitante y 200 al día en total; al
 límite verás solo el resultado del modelo local."""
 
 PII_NOTICE = (
-    "**No pegues datos personales** (nombres, números de cuenta o tarjeta, correos, teléfonos). "
-    "Lo que pegues en modo en vivo se envía a Google Gemini y las trazas de uso se guardan."
+    "**Evita pegar datos personales.** Antes de usar cualquier modelo, la página sustituye "
+    "nombres, direcciones, números de cuenta o tarjeta, correos, teléfonos y SSN por marcas "
+    "como `[PERSON]` y te muestra el texto enmascarado. El enmascarado no es perfecto: en modo "
+    "en vivo el texto enmascarado se envía a Google Gemini y las trazas de uso se guardan."
 )
+
+PII_REFUSED = (
+    "El texto parece contener datos personales que no pude enmascarar por completo (número de "
+    "tarjeta, correo, teléfono o SSN). No lo envié a ningún modelo; quítalos y vuelve a intentar."
+)
+
+ENTITY_NAMES = {
+    "CARD": "tarjeta",
+    "EMAIL": "correo",
+    "PHONE": "teléfono",
+    "SSN": "SSN",
+    "PERSON": "nombre",
+    "ADDRESS": "dirección",
+    "ACCOUNT": "número de cuenta",
+}
+
+
+def mask_notice(masked) -> str:
+    """What was masked and the text the models saw; empty when nothing was found."""
+    if not masked.counts:
+        return ""
+    found = ", ".join(f"{n} {ENTITY_NAMES[e]}" for e, n in sorted(masked.counts.items()))
+    return (
+        f"**Enmascaré {found}.** Los modelos solo vieron este texto:\n\n"
+        f"> {' '.join(masked.text.split())}\n\n"
+    )
+
 
 EVALS_INTRO = """Resultados reproducibles desde la caché de respuestas del repositorio. Exactitud
 y F1 con intervalos de confianza al 95 %, costo por 1,000 quejas y latencia."""

@@ -22,10 +22,11 @@ PASTE = (
 
 class FakeLive:
     def __init__(self, fail=False):
-        self.calls, self.fail = 0, fail
+        self.calls, self.fail, self.texts = 0, fail, []
 
     def run(self, text):
         self.calls += 1
+        self.texts.append(text)
         if self.fail:
             raise RuntimeError("quota")
         return LiveResult(
@@ -86,10 +87,31 @@ def test_a_paste_outside_the_length_limits_is_refused_before_any_model(bad):
     assert live.calls == 0
 
 
-def test_a_paste_with_personal_data_is_not_sent_to_a_model():
+def test_a_paste_with_personal_data_reaches_the_model_only_masked_and_the_page_says_so():
+    """Intent: mask instead of refuse; the model sees only masked text and the page shows it."""
     demo, live = make()
-    out = demo.run(first(demo), PASTE + " My email is ana.perez@example.com.", A.LIVE, request())
+    paste = PASTE + " My email is ana.perez@example.com and my card is 4111 1111 1111 1111."
+    verdict, reply, _, _ = demo.run(first(demo), paste, A.LIVE, request())
+    assert live.calls == 1 and reply == "Hello [complaint]"
+    assert live.texts[0].endswith("My email is [EMAIL] and my card is [CARD].")
+    assert "ana.perez" not in live.texts[0] and "4111" not in live.texts[0]
+    assert "Enmascaré 1 tarjeta, 1 correo" in verdict and "[EMAIL]" in verdict
+    assert "ana.perez" not in verdict
+
+
+def test_text_the_old_check_still_finds_after_masking_is_refused_as_before():
+    """Intent: never weaker than today's refusal."""
+    leaky = A.Masked(PASTE + " card 4111 1111 1111 1111", {"PERSON": 1}, "en")
+    demo, live = make()
+    demo.settings.masker = lambda text: leaky
+    out = demo.run(first(demo), PASTE + " Ana Pérez", A.LIVE, request())
     assert "datos personales" in out[0] and live.calls == 0
+
+
+def test_masking_also_protects_the_local_only_path():
+    demo, live = make()
+    verdict = demo.run(first(demo), PASTE + " Call me at (415) 555-0132.", A.PRECOMPUTED)[0]
+    assert "Enmascaré 1 teléfono" in verdict and "555-0132" not in verdict and live.calls == 0
 
 
 def test_live_mode_returns_the_agents_reply_with_tokens_cost_and_latency():

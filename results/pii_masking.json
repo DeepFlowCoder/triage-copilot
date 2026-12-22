@@ -1,0 +1,103 @@
+{
+  "seed": 20261221,
+  "complaints": {
+    "en": 200,
+    "es": 200
+  },
+  "per_complaint": 3,
+  "language_detected_wrong": 0,
+  "models": [
+    "en_core_web_sm",
+    "es_core_news_sm"
+  ],
+  "stats": {
+    "en": {
+      "CARD": {
+        "injected": 80,
+        "found": 80,
+        "predicted": 80,
+        "correct": 80
+      },
+      "EMAIL": {
+        "injected": 66,
+        "found": 66,
+        "predicted": 66,
+        "correct": 66
+      },
+      "PHONE": {
+        "injected": 86,
+        "found": 86,
+        "predicted": 86,
+        "correct": 86
+      },
+      "SSN": {
+        "injected": 88,
+        "found": 88,
+        "predicted": 88,
+        "correct": 88
+      },
+      "PERSON": {
+        "injected": 95,
+        "found": 95,
+        "predicted": 111,
+        "correct": 95
+      },
+      "ADDRESS": {
+        "injected": 91,
+        "found": 91,
+        "predicted": 91,
+        "correct": 91
+      },
+      "ACCOUNT": {
+        "injected": 94,
+        "found": 94,
+        "predicted": 94,
+        "correct": 94
+      }
+    },
+    "es": {
+      "CARD": {
+        "injected": 82,
+        "found": 82,
+        "predicted": 85,
+        "correct": 82
+      },
+      "EMAIL": {
+        "injected": 78,
+        "found": 78,
+        "predicted": 78,
+        "correct": 78
+      },
+      "PHONE": {
+        "injected": 85,
+        "found": 85,
+        "predicted": 85,
+        "correct": 85
+      },
+      "SSN": {
+        "injected": 94,
+        "found": 94,
+        "predicted": 94,
+        "correct": 94
+      },
+      "PERSON": {
+        "injected": 84,
+        "found": 83,
+        "predicted": 108,
+        "correct": 83
+      },
+      "ADDRESS": {
+        "injected": 80,
+        "found": 80,
+        "predicted": 80,
+        "correct": 80
+      },
+      "ACCOUNT": {
+        "injected": 97,
+        "found": 97,
+        "predicted": 97,
+        "correct": 97
+      }
+    }
+  }
+}
