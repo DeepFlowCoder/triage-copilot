@@ -34,7 +34,7 @@ class Facts:
     sweep: list[dict] = field(default_factory=list)
     sweep_chosen: dict = field(default_factory=dict)
     spanish: list[dict] = field(default_factory=list)
-    agent: list[dict] = field(default_factory=list)
+    before_after: list[dict] = field(default_factory=list)
     roi: list[dict] = field(default_factory=list)
     gold: dict = field(default_factory=dict)
     spend: dict = field(default_factory=dict)
@@ -57,6 +57,19 @@ def _pct(i: dict) -> tuple[float, float, float]:
     return i["value"] * 100, i["low"] * 100, i["high"] * 100
 
 
+def _side(x: dict) -> dict:
+    """One side of results/agent/before_after.json: faithful drafts out of every complaint."""
+    lo, hi = x["faithful_of_n_ci95"]
+    return dict(
+        faithful=x["faithful_drafts"],
+        n=x["n"],
+        share=x["faithful_drafts"] / x["n"] * 100,
+        lo=lo * 100,
+        hi=hi * 100,
+        cost=x["cost_per_1000_usd"],
+    )
+
+
 class ClaimError(ValueError):
     """A sentence in copy.py or copy_social.py no longer matches the results."""
 
@@ -70,8 +83,7 @@ def _check_claims(f: Facts, local: dict, llm: dict, sweep: dict, test: dict) -> 
     af = sweep["accuracy_first"]
     top_other = max(r["acc"] for r in f.routes if r["kind"] == "llm")
     zero_ci = sum(x["lo"] <= 0 <= x["hi"] for x in f.spanish)
-    hi_judge = max(f.agent, key=lambda a: a["share"])["judge"]
-    lo_judge = min(f.agent, key=lambda a: a["share"])["judge"]
+    ba = f.before_after
     problems = {
         "'the local model scored above every language model' (slide evals, local carousel)": (
             local["acc"] > top_other
@@ -103,8 +115,17 @@ def _check_claims(f: Facts, local: dict, llm: dict, sweep: dict, test: dict) -> 
             and test["rows"]["cascade_accuracy_first"]["accuracy"]["value"] < local["acc"] / 100
         ),
         "'most Spanish intervals include zero' (slide spanish)": zero_ci * 2 > len(f.spanish),
-        "'the highest and lowest faithful rows have different judges' (slide faithful)": (
-            hi_judge != lo_judge
+        "'a verifier lifted faithful drafts for every drafting model' (slide faithful, judge posts)": (
+            all(x["after"]["share"] > x["before"]["share"] for x in ba)
+        ),
+        "'no after interval overlaps its before one' (slide faithful, faithful alt text)": all(
+            x["after"]["lo"] > x["before"]["hi"] for x in ba
+        ),
+        "'it costs more per draft' (slide faithful, judge posts)": all(
+            x["after"]["cost"] > x["before"]["cost"] for x in ba
+        ),
+        "'the judges still disagree' on the same agent_v2 drafts (slide faithful, judge posts)": (
+            f.t["cross_j1_k"] != f.t["cross_j2_k"]
         ),
     }
     broken = [claim for claim, holds in problems.items() if not holds]
@@ -118,7 +139,8 @@ def load(root: Path = C.ROOT) -> Facts:
 
     manifest, summary = read("data/MANIFEST.json"), read("results/summary.json")
     test, sweep = read("results/cascade_test.json"), read("results/cascade_sweep.json")
-    agent = read("results/agent/summary.json")
+    ba_file = read("results/agent/before_after.json")
+    agent_v2 = read("results/agent/summary_v2.json")
     cfg = yaml.safe_load((root / "config" / "case.yaml").read_text(encoding="utf-8"))
     registry = C.load_registry(root / "config" / "prices.yaml")
     flags = [
@@ -215,19 +237,33 @@ def load(root: Path = C.ROOT) -> Facts:
         str(f.gold[k]) for k in ("flagged", "disagree", "none")
     )
 
-    for name, a_ in sorted(agent.items()):
-        lo_, hi_ = a_["faithful_drafts_ci95"]
-        f.agent.append(
+    for name, c in sorted(ba_file.items()):
+        f.before_after.append(
             dict(
                 name=name,
-                judge=a_["judge"],
-                faithful=a_["faithful_drafts"],
-                judged=a_["judged"],
-                share=a_["faithful_drafts"] / a_["judged"] * 100,
-                lo=lo_ * 100,
-                hi=hi_ * 100,
+                judge=c["judge"],
+                verifier=c["verifier"],
+                before=_side(c["before"]),
+                after=_side(c["after"]),
+                dropped=c["after"].get("verification", {}).get("claims_dropped", 0),
             )
         )
+    ns = {x[k]["n"] for x in f.before_after for k in ("before", "after")}
+    if len(ns) != 1:
+        raise ClaimError("'faithful drafts out of N complaints' needs one N (slide faithful)")
+    t["ba_n"], t["ba_count"] = str(ns.pop()), str(len(f.before_after))
+    for i, x in enumerate(f.before_after, 1):
+        t[f"ba{i}_name"], t[f"ba{i}_judge"] = x["name"], x["judge"]
+        t[f"ba{i}_before"] = f"{x['before']['share']:.0f}"
+        t[f"ba{i}_after"] = f"{x['after']['share']:.0f}"
+    t["ba_cost_ratio"] = (
+        f"{max(x['after']['cost'] / x['before']['cost'] for x in f.before_after):.1f}"
+    )
+    t["ba_dropped"] = str(sum(x["dropped"] for x in f.before_after))
+    cross_name, cross = next((m, s_["cross"]) for m, s_ in agent_v2.items() if s_.get("cross"))
+    t["cross_name"], t["cross_n"] = cross_name, str(cross["paired"])
+    (t["cross_j1"], t["cross_j2"]) = cross["judges"]
+    t["cross_j1_k"], t["cross_j2_k"] = (str(k) for k in cross["faithful_drafts"])
     drafted = {
         r["id"]
         for r in (
@@ -238,13 +274,6 @@ def load(root: Path = C.ROOT) -> Facts:
         if r.get("draft")
     }
     t["n_drafted"] = str(len(drafted))
-    hi_a, lo_a = max(f.agent, key=lambda x: x["share"]), min(f.agent, key=lambda x: x["share"])
-    t["faith_hi_name"], t["faith_hi"] = hi_a["name"], f"{hi_a['share']:.0f}"
-    t["faith_hi_judge"] = hi_a["judge"]
-    t["faith_lo_name"], t["faith_lo"] = lo_a["name"], f"{lo_a['share']:.0f}"
-    t["faith_lo_judge"] = lo_a["judge"]
-    t["cite_valid"] = f"{min(a_['delivered_cite_validity'] for a_ in agent.values()) * 100:.0f}"
-
     spent = render.spend_by_provider(root / "results/spend.csv", root / "results/agent/spend.csv")
     cap = sum(registry.budgets_usd.values())
     f.spend = dict(total=sum(spent.values()), cap=cap)
@@ -287,8 +316,8 @@ def load(root: Path = C.ROOT) -> Facts:
     t["roi_low"] = f"{min(x['saved'] for x in f.roi):,.0f}"
     t["roi_high"] = f"{max(x['saved'] for x in f.roi):,.0f}"
     _check_claims(f, best_local, best_llm, sweep, test)
-    for name in [r["name"] for r in f.routes] + [x["name"] for x in f.agent + f.spanish]:
+    for name in [r["name"] for r in f.routes] + [x["name"] for x in f.before_after + f.spanish]:
         f.extra |= numbers_in(name)
-    for name in {x["judge"] for x in f.agent}:
+    for name in {x[k] for x in f.before_after for k in ("judge", "verifier")}:
         f.extra |= numbers_in(name)
     return f
