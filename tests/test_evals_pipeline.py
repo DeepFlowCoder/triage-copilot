@@ -241,3 +241,84 @@ def test_local_model_never_gets_the_openai_key(monkeypatch):
     seen.clear()
     litellm_provider(REGISTRY.models["claude-haiku-5-5"], "hi", 50)
     assert "api_key" not in seen
+
+
+class SchemaScripted(Scripted):
+    """Records the response_format each call carried; free-text calls carry none."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.formats, self.prompts = [], []
+
+    def __call__(self, model, prompt, max_tokens, response_format=None):
+        self.formats.append(response_format)
+        self.prompts.append(prompt)
+        return super().__call__(model, prompt, max_tokens)
+
+
+def test_schema_protocol_sends_the_label_enums_with_the_same_prompt_and_its_own_cache_key(
+    tmp_path, items
+):
+    # Intent: only the output protocol changes between the two Sonnet runs; triage_v1 stays.
+    provider = SchemaScripted({i.text: i.label for i in items})
+    model = REGISTRY.models["claude-sonnet-5-5"]
+    runner, cache = make(tmp_path, provider)
+    free = runner.answer(model, items[0].text)
+    structured = runner.answer(model, items[0].text, protocol=C.JSON_SCHEMA)
+    assert provider.calls == 2  # the free-text entry did not answer the schema request
+    assert free.key != structured.key
+    assert free.prompt_id.endswith(P.template_hash()) and structured.prompt_id.endswith(
+        f"{P.template_hash()}:json_schema"
+    )
+    assert provider.prompts[0] == provider.prompts[1]
+    assert provider.formats[0] is None
+    schema = provider.formats[1]["json_schema"]["schema"]
+    assert provider.formats[1]["type"] == "json_schema"
+    assert schema["properties"]["problem"]["enum"] == PROBLEMS
+    assert schema["properties"]["product"]["enum"] == PRODS
+    assert schema["additionalProperties"] is False
+    assert runner.answer(model, items[0].text, protocol=C.JSON_SCHEMA) == structured  # cached
+
+
+def test_litellm_provider_asks_each_provider_for_its_own_schema_field(monkeypatch):
+    # Anthropic's generally available field is output_config.format; the others take
+    # response_format. LiteLLM would turn response_format into Anthropic's deprecated field.
+    import litellm
+
+    from triage_copilot.evals.providers import litellm_provider
+
+    seen = []
+
+    class Resp:
+        usage = type("U", (), {"prompt_tokens": 3, "completion_tokens": 2})
+        choices = [
+            type("C", (), {"message": type("M", (), {"content": "{}"}), "finish_reason": "stop"})
+        ]
+
+    monkeypatch.setattr(litellm, "completion", lambda **kw: seen.append(kw) or Resp)
+    fmt = P.response_format(PROBLEMS, PRODS)
+    sonnet, luna = REGISTRY.models["claude-sonnet-5-5"], REGISTRY.models["gpt-6-luna"]
+    litellm_provider(sonnet, "hi", 50)
+    litellm_provider(sonnet, "hi", 50, fmt)
+    litellm_provider(luna, "hi", 50, fmt)
+    assert "response_format" not in seen[0] and "output_config" not in seen[0]
+    assert "response_format" not in seen[1]
+    assert seen[1]["output_config"] == {
+        "format": {"type": "json_schema", "schema": fmt["json_schema"]["schema"]}
+    }
+    assert seen[2]["response_format"] == fmt and "output_config" not in seen[2]
+
+
+def test_the_table_marks_each_rows_output_protocol(tmp_path, items):
+    model = REGISTRY.models["claude-sonnet-5-5"]
+    runner, _ = make(tmp_path, Scripted({i.text: i.label for i in items}))
+    rows = runner.run(model, items)
+    summary = {"models": {}, "spanish_drop": {}}
+    for protocol in C.PROTOCOLS:
+        s = report.summarize(model, rows, PROBLEMS, PRODS)
+        summary["models"][C.row_key(model.name, protocol)] = {"gold": s}
+    lines = report.table(summary).splitlines()
+    assert "| claude-sonnet-5-5 | free text | gold | 12 |" in lines[2]
+    assert "| claude-sonnet-5-5 | JSON schema | gold | 12 |" in lines[3]
+    assert C.split_row_key("claude-sonnet-5-5@json_schema") == ("claude-sonnet-5-5", "json_schema")
+    assert C.split_row_key("claude-sonnet-5-5") == ("claude-sonnet-5-5", "free_text")

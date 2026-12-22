@@ -11,7 +11,7 @@ from triage_copilot import telemetry
 from triage_copilot.evals import prompt as P
 from triage_copilot.evals.budget import Budget, BudgetExceeded
 from triage_copilot.evals.cache import Cache, CacheMiss, Entry, cache_key
-from triage_copilot.evals.config import Model
+from triage_copilot.evals.config import FREE_TEXT, JSON_SCHEMA, Model
 from triage_copilot.evals.providers import (
     Provider,
     TruncatedAnswer,
@@ -34,11 +34,16 @@ class Runner:
     calls: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def _prompt_id(self, task: str) -> str:
-        return f"{task}:{P.template_hash(P.template(task))}"
+    def _prompt_id(self, task: str, protocol: str = FREE_TEXT) -> str:
+        # Free text keeps its original id so earlier cache entries still replay; a schema run is
+        # a different request and must not hit them.
+        suffix = "" if protocol == FREE_TEXT else f":{protocol}"
+        return f"{task}:{P.template_hash(P.template(task))}{suffix}"
 
-    def answer(self, model: Model, text: str, task: str = P.PROMPT_VERSION) -> Entry:
-        prompt_id = self._prompt_id(task)
+    def answer(
+        self, model: Model, text: str, task: str = P.PROMPT_VERSION, protocol: str = FREE_TEXT
+    ) -> Entry:
+        prompt_id = self._prompt_id(task, protocol)
         key = cache_key(model.name, prompt_id, text)
         hit = self.cache.get(key)
         if hit:
@@ -51,7 +56,12 @@ class Runner:
         self.budget.reserve(model.provider, worst)
         with telemetry.llm_span(model.name, "triage") as span:
             try:
-                done = self.provider(model, rendered, cap)
+                if protocol == JSON_SCHEMA:
+                    done = self.provider(
+                        model, rendered, cap, P.response_format(self.problems, self.prods)
+                    )
+                else:
+                    done = self.provider(model, rendered, cap)
             except BaseException:
                 self.budget.settle(model.provider, worst)
                 raise
@@ -84,7 +94,11 @@ class Runner:
         return entry
 
     def run(
-        self, model: Model, items: list[Item], task: str = P.PROMPT_VERSION
+        self,
+        model: Model,
+        items: list[Item],
+        task: str = P.PROMPT_VERSION,
+        protocol: str = FREE_TEXT,
     ) -> list[tuple[Item, Entry | None]]:
         """Answer every item. Provider errors leave None; a budget stop or a miss propagates."""
         failures = 0
@@ -92,7 +106,7 @@ class Runner:
         def one(item: Item):
             nonlocal failures
             try:
-                result = self.answer(model, item.text, task)
+                result = self.answer(model, item.text, task, protocol)
                 with self._lock:
                     failures = 0
                 return item, result

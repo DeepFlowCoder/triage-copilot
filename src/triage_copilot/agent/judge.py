@@ -18,11 +18,20 @@ JUDGE_FOR_PROVIDER = {
     "gemini": "gpt-6-2-sol",
     "openai": "claude-sonnet-5-5",
 }
+# Drafts that a second judge also reads, so the two judges can be compared on the same drafts.
+# Gemini's drafts are judged by Sol (above) and by Sonnet, the judge of Luna's drafts, which puts
+# Gemini beside Haiku under one judge and beside Luna under the other.
+CROSS_JUDGE_FOR_MODEL = {"gemini-3.1-flash-lite": "claude-sonnet-5-5"}
 SOURCE_CHARS = 3000
 
 
 def judge_for(draft_model: Model, registry: Registry) -> Model:
     return registry.models[JUDGE_FOR_PROVIDER[draft_model.provider]]
+
+
+def cross_judge_for(draft_model: Model, registry: Registry) -> Model | None:
+    name = CROSS_JUDGE_FOR_MODEL.get(draft_model.name)
+    return registry.models[name] if name else None
 
 
 def payload(complaint: str, draft: K.Draft, index: Index) -> str:

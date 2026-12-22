@@ -117,29 +117,18 @@ def cmd_review_sample(args) -> int:
 
 
 def agreement(rows: list[dict], ratings: dict[tuple[int, str], bool]) -> dict:
-    pairs = []
-    for r in rows:
-        key = (r["id"], r["model"])
-        if key in ratings and PL.faithful(r) is not None:
-            pairs.append((bool(PL.faithful(r)), ratings[key]))
-    n = len(pairs)
-    both = sum(j and h for j, h in pairs)
-    neither = sum((not j) and (not h) for j, h in pairs)
-    judge_yes, human_yes = sum(j for j, _ in pairs), sum(h for _, h in pairs)
-    observed = (both + neither) / n if n else 0.0
-    expected = (
-        (judge_yes / n) * (human_yes / n) + (1 - judge_yes / n) * (1 - human_yes / n) if n else 0.0
-    )
-    kappa = (observed - expected) / (1 - expected) if expected < 1 else 1.0
+    judged = [(r, ratings[(r["id"], r["model"])]) for r in rows if (r["id"], r["model"]) in ratings]
+    judged = [(r, h) for r, h in judged if PL.faithful(r) is not None]
+    stats = PL.agreement_stats([bool(PL.faithful(r)) for r, _ in judged], [h for _, h in judged])
     return {
-        "n": n,
-        "agree": both + neither,
-        "agreement": observed,
-        "kappa": kappa,
-        "judge_faithful": judge_yes,
-        "human_faithful": human_yes,
-        "both_faithful": both,
-        "both_unfaithful": neither,
+        "n": stats["n"],
+        "agree": stats["agree"],
+        "agreement": stats["agreement"],
+        "kappa": stats["kappa"],
+        "judge_faithful": stats["first_faithful"],
+        "human_faithful": stats["second_faithful"],
+        "both_faithful": stats["both_faithful"],
+        "both_unfaithful": stats["both_unfaithful"],
     }
 
 
