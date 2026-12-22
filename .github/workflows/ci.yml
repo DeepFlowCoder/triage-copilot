@@ -24,6 +24,8 @@ jobs:
         run: uv run triage-agent run --offline --check
       - name: Check that the README case numbers match results/
         run: uv run triage-case render --check
+      - name: Check that the social post drafts match results/
+        run: uv run triage-deck posts --check
       - name: Check relative links and anchors in the Markdown
         run: uv run triage-case links
 
