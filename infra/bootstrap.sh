@@ -115,17 +115,18 @@ if ! terraform version 2>/dev/null | grep -q '^Terraform v'; then
     TF_ZIP="terraform_${TERRAFORM_VERSION}_linux_${TF_ARCH}.zip"
     TF_URL="https://releases.hashicorp.com/terraform/${TERRAFORM_VERSION}"
     TF_TMP="$(mktemp -d)"
+    # set -e exits at any failed step, a failed curl included, so only an exit trap removes the
+    # download folder on every path.
+    trap 'rm -rf "$TF_TMP"' EXIT
     echo "Fetching Terraform ${TERRAFORM_VERSION} into ${TF_DIR}"
     curl -sS --fail -o "${TF_TMP}/${TF_ZIP}" "${TF_URL}/${TF_ZIP}"
     curl -sS --fail -o "${TF_TMP}/SHA256SUMS" "${TF_URL}/terraform_${TERRAFORM_VERSION}_SHA256SUMS"
     (cd "$TF_TMP" && grep -F " ${TF_ZIP}" SHA256SUMS | sha256sum -c - >/dev/null) || {
       echo "The Terraform download did not match HashiCorp's checksum; nothing was installed." >&2
-      rm -rf "$TF_TMP"
       exit 1
     }
     mkdir -p "$TF_DIR"
     unzip -qo "${TF_TMP}/${TF_ZIP}" terraform -d "$TF_DIR"
-    rm -rf "$TF_TMP"
   fi
   export PATH="${TF_DIR}:${PATH}"
 fi
