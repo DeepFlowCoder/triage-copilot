@@ -18,7 +18,6 @@ from triage_copilot.demo import roi as R
 from triage_copilot.demo import texts as T
 from triage_copilot.demo.limits import Limiter, MemoryUsage, visitor_id
 from triage_copilot.evals import config as EC
-from triage_copilot.privacy.mask import Masked, get_masker
 
 MIN_PASTE_CHARS, MAX_PASTE_CHARS = 30, 3000
 # What Terraform stores in the secret until the owner adds the real key.
@@ -151,7 +150,10 @@ class Demo:
                 "",
                 "",
             )
-        masked: Masked = (self.settings.masker or get_masker().mask)(pasted)
+        # Imported here: Presidio and spaCy add about a second to every cold start otherwise.
+        from triage_copilot.privacy.mask import get_masker
+
+        masked = (self.settings.masker or get_masker().mask)(pasted)
         # Never weaker than refusing: whatever the old check still finds after masking stops here.
         if find_pii(masked.text):
             return (T.PII_REFUSED, "", "", "")

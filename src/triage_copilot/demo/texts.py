@@ -24,14 +24,14 @@ PII_REFUSED = (
     "tarjeta, correo, teléfono o SSN). No lo envié a ningún modelo; quítalos y vuelve a intentar."
 )
 
-ENTITY_NAMES = {
-    "CARD": "tarjeta",
-    "EMAIL": "correo",
-    "PHONE": "teléfono",
-    "SSN": "SSN",
-    "PERSON": "nombre",
-    "ADDRESS": "dirección",
-    "ACCOUNT": "número de cuenta",
+ENTITY_NAMES = {  # singular, plural
+    "CARD": ("tarjeta", "tarjetas"),
+    "EMAIL": ("correo", "correos"),
+    "PHONE": ("teléfono", "teléfonos"),
+    "SSN": ("SSN", "SSN"),
+    "PERSON": ("nombre", "nombres"),
+    "ADDRESS": ("dirección", "direcciones"),
+    "ACCOUNT": ("número de cuenta", "números de cuenta"),
 }
 
 
@@ -39,7 +39,7 @@ def mask_notice(masked) -> str:
     """What was masked and the text the models saw; empty when nothing was found."""
     if not masked.counts:
         return ""
-    found = ", ".join(f"{n} {ENTITY_NAMES[e]}" for e, n in sorted(masked.counts.items()))
+    found = ", ".join(f"{n} {ENTITY_NAMES[e][n > 1]}" for e, n in sorted(masked.counts.items()))
     return (
         f"**Enmascaré {found}.** Los modelos solo vieron este texto:\n\n"
         f"> {' '.join(masked.text.split())}\n\n"

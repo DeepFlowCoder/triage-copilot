@@ -29,7 +29,7 @@ change the design more than the choice of model does.
 | How many complaints a month, and how fast must each be routed? | Sets the value of automation and the latency budget. | 5,000 a month (`config/case.yaml`). |
 | What are the categories, who chose them, and how often do people disagree? | Accuracy cannot exceed label quality. | The CFPB `issue` the consumer picked, which is noisy ([gold review](docs/gold-review.md)). |
 | What does a wrong route cost compared with a slow one? | Sets how cautious the confidence threshold must be. | Unknown; the cascade reports accuracy and cost, and a person reviews every answer. |
-| Which complaints must never reach an outside model (card numbers, health, minors)? | Decides local versus hosted models. | Text that looks like personal data is never sent to a model in the demo. |
+| Which complaints must never reach an outside model (card numbers, health, minors)? | Decides local versus hosted models. | The demo masks personal data before any model sees the text and refuses what the old pattern check still finds ([Personal data](#personal-data)). |
 | What does a reviewer do with a suggestion: accept, edit or ignore? | Decides the real time saved. | A review of 1 to 2 minutes, an assumption. |
 | Which languages arrive? | Needs its own test data. | English data, plus a machine-translated Spanish mirror that measures the drop. |
 | Which past cases and policies may a reply cite? | Defines the retrieval corpus and what counts as a supported claim. | Training complaints with the company's response, Regulation E and a synthetic policy. |
@@ -441,7 +441,7 @@ the demo is never weaker than that refusal.
 
 Masking is measured on the 200 gold complaints and their Spanish mirror. Each complaint gets
 three fake values of different types, generated from a fixed seed every time the command runs
-and never committed. Recall counts an injected value only when one span of its type covers all
+and never committed. Recall counts an injected value only when spans of its type cover all
 of it. Precision counts a predicted span as right only when it overlaps an injected value of
 that type, so a company name tagged as a person or a number in the original text counts against
 it. Reproduce with `uv run triage-privacy eval`; `--write` saves `results/pii_masking.json` and

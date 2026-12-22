@@ -16,4 +16,11 @@ def test_the_same_seed_gives_the_same_table_and_counts_are_consistent():
 
 
 def test_the_readme_table_equals_the_saved_measurement():
-    assert cli.main(["check"]) == 0
+    assert cli.main(["check", "--saved-only"]) == 0
+
+
+def test_check_fails_when_a_fresh_measurement_differs_from_the_saved_one(monkeypatch):
+    saved = evaluate.load()
+    changed = {**saved, "language_detected_wrong": saved["language_detected_wrong"] + 1}
+    monkeypatch.setattr(evaluate, "run", lambda *a, **k: changed)
+    assert cli.main(["check"]) == 1

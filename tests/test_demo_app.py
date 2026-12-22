@@ -13,6 +13,7 @@ from triage_copilot.demo import app as A
 from triage_copilot.demo import smoke
 from triage_copilot.demo.limits import Limiter, MemoryUsage, visitor_id
 from triage_copilot.demo.live import LiveResult
+from triage_copilot.privacy.mask import Masked
 
 PASTE = (
     "The company froze my wallet after I verified my identity and nobody answers my messages "
@@ -90,18 +91,40 @@ def test_a_paste_outside_the_length_limits_is_refused_before_any_model(bad):
 def test_a_paste_with_personal_data_reaches_the_model_only_masked_and_the_page_says_so():
     """Intent: mask instead of refuse; the model sees only masked text and the page shows it."""
     demo, live = make()
-    paste = PASTE + " My email is ana.perez@example.com and my card is 4111 1111 1111 1111."
+    originals = [
+        "ana.perez@example.com",
+        "4111 1111 1111 1111",
+        "(415) 555-0132",
+        "123-45-6789",
+        "My name is Ana Perez",
+        "account number 98765432101",
+    ]
+    paste = (
+        PASTE
+        + " My email is ana.perez@example.com and my card is 4111 1111 1111 1111."
+        + " Call (415) 555-0132. SSN 123-45-6789. My name is Ana Perez."
+        + " The account number is 98765432101. My other email is b.perez@example.com."
+    )
     verdict, reply, _, _ = demo.run(first(demo), paste, A.LIVE, request())
     assert live.calls == 1 and reply == "Hello [complaint]"
-    assert live.texts[0].endswith("My email is [EMAIL] and my card is [CARD].")
-    assert "ana.perez" not in live.texts[0] and "4111" not in live.texts[0]
-    assert "Enmascaré 1 tarjeta, 1 correo" in verdict and "[EMAIL]" in verdict
-    assert "ana.perez" not in verdict
+    sent = live.texts[0]
+    assert all(o not in sent and o not in verdict for o in originals + ["b.perez"])
+    for placeholder in ["[EMAIL]", "[CARD]", "[PHONE]", "[SSN]", "[PERSON]", "[ACCOUNT]"]:
+        assert placeholder in sent
+    for noted in [
+        "1 tarjeta",
+        "2 correos",
+        "1 teléfono",
+        "1 SSN",
+        "1 nombre",
+        "1 número de cuenta",
+    ]:
+        assert noted in verdict
 
 
 def test_text_the_old_check_still_finds_after_masking_is_refused_as_before():
     """Intent: never weaker than today's refusal."""
-    leaky = A.Masked(PASTE + " card 4111 1111 1111 1111", {"PERSON": 1}, "en")
+    leaky = Masked(PASTE + " card 4111 1111 1111 1111", {"PERSON": 1}, "en")
     demo, live = make()
     demo.settings.masker = lambda text: leaky
     out = demo.run(first(demo), PASTE + " Ana Pérez", A.LIVE, request())
@@ -109,8 +132,18 @@ def test_text_the_old_check_still_finds_after_masking_is_refused_as_before():
 
 
 def test_masking_also_protects_the_local_only_path():
+    """Intent: the default Precalculado mode classifies the masked text, and the page shows it."""
     demo, live = make()
+    seen = []
+
+    class SpyCascade:
+        def predict(self, texts):
+            seen.extend(texts)
+            return SimpleNamespace(labels=["Other service problem"], confidence=[0.5])
+
+    demo._cascade = SpyCascade()
     verdict = demo.run(first(demo), PASTE + " Call me at (415) 555-0132.", A.PRECOMPUTED)[0]
+    assert seen == [PASTE + " Call me at [PHONE]."]
     assert "Enmascaré 1 teléfono" in verdict and "555-0132" not in verdict and live.calls == 0
 
 

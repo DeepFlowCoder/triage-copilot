@@ -132,7 +132,8 @@ _CAPITALIZED = re.compile(r"[A-ZÁÉÍÓÚÑ][a-záéíóúñ'’-]+")
 def _looks_like_a_name(span: str) -> bool:
     """Two or more capitalized words, none a redaction or a company. A lone capitalized word is
     nearly always a sentence-initial verb in Spanish or a brand in English, so it is not masked
-    on spaCy's word alone; the introduction rule catches "me llamo Ana" separately."""
+    on spaCy's word alone. A lone first name is left unmasked; the introduction rules need two
+    or more capitalized words ("me llamo Ana García")."""
     words = span.split()
     return (
         len(words) >= 2
