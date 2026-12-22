@@ -35,9 +35,8 @@ variable "dataset_id" {
 }
 
 variable "billing_stop_amount" {
-  description = "Net cost this month, in the billing account's currency, at which billing is unlinked from the project. One cent is the smallest amount an invoice shows."
+  description = "Net cost this month, in the billing account's own currency, at which billing is unlinked from the project. About one US cent: bootstrap.sh sets 0.01 for a US dollar account and requires BILLING_STOP_AMOUNT for any other currency, so no default hides a currency mismatch."
   type        = number
-  default     = 0.01
   validation {
     condition     = var.billing_stop_amount > 0
     error_message = "The billing stop needs an amount above zero."

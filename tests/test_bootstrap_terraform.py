@@ -180,7 +180,9 @@ def test_rerun_with_existing_state_bucket_does_not_create_it(tmp_path):
 HOOK_TERRAFORM = "#!/usr/bin/env bash\necho \"Command 'terraform' not found\" >&2\nexit 0\n"
 
 
-def run_key_step(tmp_path, terraform, secret_exists, offline=False, budget_api=None):
+def run_key_step(
+    tmp_path, terraform, secret_exists, offline=False, budget_api=None, currency="USD", **extra_env
+):
     bindir = tmp_path / "bin"
     bindir.mkdir()
     (tmp_path / "tmp").mkdir()
@@ -189,7 +191,7 @@ def run_key_step(tmp_path, terraform, secret_exists, offline=False, budget_api=N
     gcloud = f"""#!/usr/bin/env bash
 echo "$*" >> "{tmp_path}/calls"
 case "$1 $2" in
-  "billing accounts") echo USD ;;
+  "billing accounts") echo {currency} ;;
   "services list") printf '%s\\n' serviceusage.googleapis.com cloudresourcemanager.googleapis.com \\
     iam.googleapis.com cloudbilling.googleapis.com ;;
   "billing budgets") echo "{budgets}" ;;
@@ -219,6 +221,7 @@ esac
         "BILLING_ACCOUNT": "013353-E4B0CB-77C3EF",
         "ALERT_EMAIL": "me@example.com",
         "GITHUB_REPO": "owner/repo",
+        **extra_env,
     }
     return subprocess.run(
         ["bash", str(SCRIPT)],
@@ -285,3 +288,44 @@ exit {curl_exit}
     assert request["budgetFilter"]["projects"] == ["projects/triage-copilot-demo"]
     assert request["spendCap"] == {"inputState": "CONFIGURED"}
     assert list((tmp_path / "tmp").iterdir()) == []
+
+
+# Source: the demo's billing account is billed in Mexican pesos, so the billing stop's default of
+# 0.01 meant MX$0.01 (about US$0.0005) and the first visits from another continent turned the demo
+# off. The stop is now stated in the account's currency, like the Cloud Run cap.
+LOGGING_TERRAFORM = WORKING_TERRAFORM.replace(
+    'case "$1" in', 'echo "$*" >> "$STUB_LOG"\ncase "$1" in', 1
+)
+
+
+def applied_stop(tmp_path, currency, **env):
+    result = run_key_step(
+        tmp_path, LOGGING_TERRAFORM, True, currency=currency, STUB_LOG=str(tmp_path / "tf"), **env
+    )
+    log = (tmp_path / "tf").read_text() if (tmp_path / "tf").exists() else ""
+    return result, log
+
+
+def test_a_peso_account_must_state_its_billing_stop(tmp_path):
+    result, log = applied_stop(tmp_path, "MXN", CLOUD_RUN_CAP="9.00")
+    assert result.returncode == 1
+    assert "BILLING_STOP_AMOUNT" in result.stderr
+    assert "apply" not in log
+
+
+def test_the_stated_billing_stop_reaches_terraform(tmp_path):
+    result, log = applied_stop(tmp_path, "MXN", CLOUD_RUN_CAP="9.00", BILLING_STOP_AMOUNT="0.20")
+    assert result.returncode == 0, result.stderr
+    assert "billing_stop_amount=0.20" in log
+
+
+def test_a_dollar_account_stops_at_one_cent_without_being_told(tmp_path):
+    result, log = applied_stop(tmp_path, "USD")
+    assert result.returncode == 0, result.stderr
+    assert "billing_stop_amount=0.01" in log
+
+
+def test_a_zero_billing_stop_is_refused(tmp_path):
+    result, log = applied_stop(tmp_path, "USD", BILLING_STOP_AMOUNT="0.00")
+    assert result.returncode == 1
+    assert "apply" not in log

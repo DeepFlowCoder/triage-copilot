@@ -71,7 +71,9 @@ def sweep_svg(points: list[dict]) -> str:
 
     def line(key: str, color: str) -> str:
         pts = " ".join(f"{x(p['threshold']):.1f},{y(p[key]):.1f}" for p in points)
-        return f'<polyline fill="none" stroke="{color}" stroke-width="2" points="{pts}"/>'
+        return (
+            f'<polyline fill="none" style="stroke:var({color})" stroke-width="2" points="{pts}"/>'
+        )
 
     grid = "".join(
         f'<line x1="{left}" x2="{w - 10}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="#8884"/>'
@@ -85,12 +87,14 @@ def sweep_svg(points: list[dict]) -> str:
         for t in (0, 0.25, 0.5, 0.75, 1)
     )
     legend = (
-        f'<text x="{left + 8}" y="24" font-size="12" fill="#0b57d0">exactitud</text>'
-        f'<text x="{left + 80}" y="24" font-size="12" fill="#b35900">cobertura local</text>'
+        f'<text x="{left + 8}" y="24" font-size="12" style="fill:var(--chart-1)">'
+        f"exactitud</text>"
+        f'<text x="{left + 80}" y="24" font-size="12" style="fill:var(--chart-2)">'
+        f"cobertura local</text>"
     )
     return (
         f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Exactitud y cobertura local de la '
-        f'cascada según el umbral">{grid}{ticks}{line("accuracy", "#0b57d0")}'
+        f'cascada según el umbral">{grid}{ticks}{line("accuracy", "--chart-1")}'
         f"{line('coverage', '#b35900')}{legend}</svg>"
     )
 
@@ -171,7 +175,8 @@ def page(rows: list[dict]) -> str:
     agent = (EC.RESULTS / "agent" / "table.md").read_text(encoding="utf-8")
     return f"""<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
-<title>Triage Copilot</title><link rel="icon" href="data:,"><link rel="stylesheet" href="style.css"></head>
+<title>Triage Copilot</title><link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css"></head>
 <body><main>
 <h1>Triage Copilot</h1>
 <p>{_e(intro)}</p>
@@ -205,6 +210,4 @@ def build(out: Path, rows: list[dict] | None = None) -> Path:
     shutil.copy(ASSETS / "roi.js", out / "roi.js")
     shutil.copy(ASSETS / "style.css", out / "style.css")
     shutil.copy(EC.RESULTS / "cost_curve.png", out / "cost_curve.png")
-    # GitHub Pages would otherwise run Jekyll over the files.
-    (out / ".nojekyll").write_text("", encoding="utf-8")
     return index

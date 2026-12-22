@@ -9,8 +9,10 @@
 # The demo is meant to stay inside Google Cloud's always-free tier, and two stops back that up:
 # a Cloud Run spend cap of CLOUD_RUN_CAP (default 0.50, in US dollars) a month at list price,
 # which pauses the service, and the Terraform billing stop, which unlinks billing from the
-# project once its cost after free-tier credits reaches one cent. A billing account in another
-# currency must set CLOUD_RUN_CAP in that currency.
+# project once its cost after free-tier credits reaches BILLING_STOP_AMOUNT (default 0.01, one US
+# cent). A billing account in another currency must set CLOUD_RUN_CAP and BILLING_STOP_AMOUNT in
+# that currency: the budget compares in the account's currency, so 0.01 pesos is 20 times less
+# than one US cent and a few visits from another continent used up the free allowance.
 #
 # Runs in Google Cloud Shell, which has gcloud and your sign-in: clone the repository there and
 # run this script from its checkout. Without terraform on the PATH it fetches Terraform, which
@@ -43,6 +45,18 @@ if [ -z "${CLOUD_RUN_CAP:-}" ]; then
     exit 1
   fi
   CLOUD_RUN_CAP=0.50
+fi
+if [ -z "${BILLING_STOP_AMOUNT:-}" ]; then
+  if [ "$CURRENCY" != "USD" ]; then
+    echo "The billing account is billed in ${CURRENCY:-a currency gcloud did not report}." >&2
+    echo "Set BILLING_STOP_AMOUNT to about 0.01 US dollars in that currency and run again." >&2
+    exit 1
+  fi
+  BILLING_STOP_AMOUNT=0.01
+fi
+if ! [[ "$BILLING_STOP_AMOUNT" =~ ^[0-9]+(\.[0-9]{1,2})?$ ]] || [ "${BILLING_STOP_AMOUNT/./}" -eq 0 ]; then
+  echo "BILLING_STOP_AMOUNT must be an amount above zero such as 0.01." >&2
+  exit 1
 fi
 if ! [[ "$CLOUD_RUN_CAP" =~ ^[0-9]+(\.[0-9]{1,2})?$ ]]; then
   echo "CLOUD_RUN_CAP must be an amount such as 0.50." >&2
@@ -137,7 +151,8 @@ terraform init -input=false -reconfigure \
 # stops at the billing stop trigger with a permission error, run this script again.
 terraform apply \
   -var "project_id=${GCP_PROJECT}" -var "region=${REGION}" -var "github_repo=${GITHUB_REPO}" \
-  -var "billing_account_id=${BILLING_ACCOUNT}" -var "alert_email=${ALERT_EMAIL}"
+  -var "billing_account_id=${BILLING_ACCOUNT}" -var "alert_email=${ALERT_EMAIL}" \
+  -var "billing_stop_amount=${BILLING_STOP_AMOUNT}"
 PLACEHOLDER_VERSION="$(terraform output -raw gemini_placeholder_version 2>/dev/null || true)"
 if [ -z "$PLACEHOLDER_VERSION" ]; then
   echo "Terraform did not apply: its state has no Gemini key placeholder. Run again." >&2

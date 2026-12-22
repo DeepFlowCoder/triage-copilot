@@ -1,5 +1,5 @@
 """The always-on GitHub Pages copy of the demo: the 14 precomputed examples, the evals and agent
-tables and the ROI calculator, built from committed files (the demo-de-vuelta ask)."""
+tables and the ROI calculator, built from committed files."""
 
 import html
 import json
@@ -39,16 +39,19 @@ def test_the_page_holds_every_precomputed_example_in_spanish(built):
         assert f"<h2>{tab}</h2>" in page
 
 
-def test_every_row_of_the_evals_and_agent_tables_is_on_the_page(built):
+def test_every_cell_of_the_evals_and_agent_tables_is_on_the_page_in_its_row(built):
     page = (built / "index.html").read_text(encoding="utf-8")
+    shown = [
+        [html.unescape(c) for c in re.findall(r"<t[dh][^>]*>(.*?)</t[dh]>", row)]
+        for row in re.findall(r"<tr>(.*?)</tr>", page)
+    ]
+    expected = []
     for path in (EC.RESULTS / "table.md", EC.RESULTS / "agent" / "table.md"):
-        lines = path.read_text(encoding="utf-8").splitlines()
-        body = [ln for ln in lines if ln.startswith("|")]
-        data = [ln for ln in body if not set(ln) <= set("|-: ")]
-        for ln in data:
-            for cell in ln.strip().strip("|").split("|")[:3]:
-                assert html.escape(cell.strip()) in page
-    assert page.count("<tr>") >= 1 + 19 + 8 + 4  # header rows plus the committed rows
+        for ln in path.read_text(encoding="utf-8").splitlines():
+            if ln.startswith("|") and not set(ln) <= set("|-: "):
+                expected.append([c.strip() for c in ln.strip().strip("|").split("|")])
+    roi_header = ["", "US$ al mes"]
+    assert shown == expected + [roi_header]
     assert (built / "cost_curve.png").stat().st_size > 0
 
 
