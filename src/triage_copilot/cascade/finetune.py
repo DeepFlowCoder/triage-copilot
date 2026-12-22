@@ -1,10 +1,10 @@
-"""Fine-tune a small multilingual encoder on CPU under a wall-clock cap (question `ajuste`).
+"""Fine-tune a small multilingual encoder on CPU under a wall-clock cap.
 
-The captain allowed one fine-tune on CPU with a 3-hour cap. The run fits on the train split only,
-scores the tuning and confirm folds of the keep-or-revert loop, and saves class probabilities for
-every set the cascade is judged on. The test split is never read here. Training stops when the cap
-is reached, with the learning rate already decayed to zero by a schedule sized from the measured
-speed of the first steps, so the cap never cuts a run mid-schedule.
+One fine-tune on CPU is allowed, with a 3-hour cap. The run fits on the train split only and
+saves the model, the tokenizer and train.json under OUT; `cmd_finetune` scores the tuning and
+confirm folds of the keep-or-revert loop with it. The test split is never read here. Training
+stops when the cap is reached, with the learning rate already decayed to zero by a schedule
+sized from the measured speed of the first steps, so the cap never cuts a run mid-schedule.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ BATCH = 32
 LR = 6e-5
 WARMUP_STEPS = 30
 SPEED_PROBE_STEPS = 12
-# Time kept for scoring the folds and the committed sets after training stops.
+# Time kept for scoring the two validation folds after training stops.
 SCORING_MINUTES = 20
 
 

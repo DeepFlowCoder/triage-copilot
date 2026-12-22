@@ -45,6 +45,7 @@ def test_the_prompt_lists_the_guide_and_eight_labelled_neighbours_before_the_com
     query = bank[0]
     shown, train, ids = lists(bank, query)
     text = P.render(query.text, PROBLEMS, PRODS, P.template(P.PROMPT_V2), shown.render(query.text))
+    assert P.label_guide() in text
     for label in PROBLEMS:
         assert f"- {label}" in text
     assert text.count('Label "') == 8
@@ -104,6 +105,51 @@ def test_v2_without_neighbour_lists_is_refused_instead_of_sent_without_them(tmp_
     runner = Runner(cache, Budget(REGISTRY, cache), Scripted(), PROBLEMS, PRODS, 1)
     with pytest.raises(ValueError, match="neighbour"):
         runner.answer(HAIKU, bank[0].text, P.PROMPT_V2, C.JSON_SCHEMA)
+
+
+def test_v2_refuses_before_the_first_call_when_a_complaint_has_no_neighbour_list(tmp_path, bank):
+    shown, _, _ = lists(bank, bank[0])
+    cache = Cache(tmp_path / "cache")
+    provider = Scripted()
+    runner = Runner(cache, Budget(REGISTRY, cache), provider, PROBLEMS, PRODS, 1, shown)
+    with pytest.raises(ValueError, match="no neighbour list for 1 of these"):
+        runner.run(HAIKU, [bank[0], bank[1]], P.PROMPT_V2, C.JSON_SCHEMA)
+    assert provider.prompts == []
+
+
+def test_a_changed_label_guide_stops_v2_instead_of_replaying_answers_to_another_prompt(
+    tmp_path, bank, monkeypatch
+):
+    shown, _, _ = lists(bank, bank[0])
+    cache = Cache(tmp_path / "cache")
+    runner = Runner(cache, Budget(REGISTRY, cache), None, PROBLEMS, PRODS, 1, shown)
+    monkeypatch.setattr(P, "LABEL_GUIDE_V2_SHA", "0" * 16)
+    with pytest.raises(ValueError, match="rerun triage_v2"):
+        runner.answer(HAIKU, bank[0].text, P.PROMPT_V2, C.JSON_SCHEMA)
+
+
+def test_a_validation_run_is_open_to_small_and_local_models_and_never_to_strong_ones():
+    from triage_copilot.evals.cli import _sets_for
+
+    assert _sets_for("small", ["validation", "bank"]) == ["validation", "bank"]
+    assert _sets_for("strong", ["validation", "bank", "gold"]) == ["gold"]
+    assert _sets_for("small", None) == ["bank", "gold", "gold_es"]
+
+
+def test_no_neighbour_is_a_bank_validation_or_gold_complaint():
+    """The lists come from the train split alone; a test, validation or gold complaint in one
+    would leak its label into a prompt that is scored on it."""
+    from triage_copilot.data.build import read_jsonl
+
+    listed = {
+        i for ids in json.loads(N.NEIGHBORS_JSON.read_text())["neighbors"].values() for i in ids
+    }
+    scored = {
+        r["id"]
+        for name in ("bank", "validation_sample", "gold_candidates", "gold_es")
+        for r in read_jsonl(C.DATA / f"{name}.jsonl")
+    }
+    assert listed and not listed & scored
 
 
 def test_summary_rows_keep_triage_v1_keys_and_mark_v2_in_the_output_column():

@@ -18,7 +18,7 @@ SOCIAL = {
                     "stat",
                 ),
                 (
-                    "Same complaints, same prompt",
+                    "Same complaints, one row per model and prompt",
                     "Accuracy with {ci_level}% intervals. The local models cost nothing per call.",
                     "eval",
                 ),
@@ -29,11 +29,11 @@ SOCIAL = {
                 ),
                 (
                     "How to read it",
-                    "The cascade threshold was chosen on validation, never on test. Here the chosen rule sends nothing to a language model, yet middle thresholds scored higher on validation ({sweep_best}% against {sweep_chosen_acc}%), so another rule could use them.",
+                    "The cascade threshold was chosen on validation, never on test. Here the chosen rule sends nothing to a language model, yet middle thresholds scored higher on validation ({sweep_best}% against {sweep_chosen_acc}%), so I also tried an accuracy-first rule: it scored {af_val_acc}% on validation and {af_test_acc}% on test, below the local model.",
                     None,
                 ),
             ],
-            post="I compared {n_llms} language models with a small local model on {n_bank} public complaints about money transfers. The local model scored {local_acc}%; the best language model {best_llm_acc}%. The intervals overlap a little, so I will not claim a win, but I will claim the local model is free. The cascade rule I chose on validation sends nothing to a language model, although middle thresholds scored {sweep_best}% on validation against {sweep_chosen_acc}% for the chosen one. Method and numbers are in the repository.",
+            post="I compared {n_llms} language models with a small local model on {n_bank} public complaints about money transfers. The local model scored {local_acc}%; the best language model {best_llm_acc}%. The intervals overlap a little, so I will not claim a win, but I will claim the local model is free. The cascade rule I chose on validation sends nothing to a language model, although middle thresholds scored {sweep_best}% on validation against {sweep_chosen_acc}% for the chosen one; a rule that did use the language model scored {af_val_acc}% on validation and {af_test_acc}% on test, so it lost. Method and numbers are in the repository.",
         ),
         "es": dict(
             link="Un modelo local gratuito obtuvo más que {n_llms} modelos de lenguaje",
@@ -44,7 +44,7 @@ SOCIAL = {
                     "stat",
                 ),
                 (
-                    "Mismas quejas, mismo prompt",
+                    "Mismas quejas, una fila por modelo y prompt",
                     "Exactitud con intervalos de {ci_level}%. Los modelos locales no cuestan nada por llamada.",
                     "eval",
                 ),
@@ -55,11 +55,11 @@ SOCIAL = {
                 ),
                 (
                     "Cómo leerlo",
-                    "El umbral de la cascada se eligió en validación, nunca en prueba. Aquí la regla elegida no manda nada a un modelo de lenguaje, pero los umbrales intermedios obtuvieron más en validación ({sweep_best}% contra {sweep_chosen_acc}%), así que otra regla podría aprovecharlos.",
+                    "El umbral de la cascada se eligió en validación, nunca en prueba. Aquí la regla elegida no manda nada a un modelo de lenguaje, pero los umbrales intermedios obtuvieron más en validación ({sweep_best}% contra {sweep_chosen_acc}%), así que también probé una regla de máxima exactitud: obtuvo {af_val_acc}% en validación y {af_test_acc}% en prueba, menos que el modelo local.",
                     None,
                 ),
             ],
-            post="Comparé {n_llms} modelos de lenguaje con un modelo local pequeño en {n_bank} quejas públicas sobre envíos de dinero. El local obtuvo {local_acc}%; el mejor modelo de lenguaje, {best_llm_acc}%. Los intervalos se traslapan un poco, así que no digo que ganó, pero sí que es gratis. La regla de cascada que elegí en validación no manda nada a un modelo de lenguaje, aunque los umbrales intermedios obtuvieron {sweep_best}% en validación contra {sweep_chosen_acc}% de la elegida. El método y los números están en el repositorio.",
+            post="Comparé {n_llms} modelos de lenguaje con un modelo local pequeño en {n_bank} quejas públicas sobre envíos de dinero. El local obtuvo {local_acc}%; el mejor modelo de lenguaje, {best_llm_acc}%. Los intervalos se traslapan un poco, así que no digo que ganó, pero sí que es gratis. La regla de cascada que elegí en validación no manda nada a un modelo de lenguaje, aunque los umbrales intermedios obtuvieron {sweep_best}% en validación contra {sweep_chosen_acc}% de la elegida; una regla que sí usó el modelo de lenguaje obtuvo {af_val_acc}% en validación y {af_test_acc}% en prueba, así que perdió. El método y los números están en el repositorio.",
         ),
     },
     "noise": {

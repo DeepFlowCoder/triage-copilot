@@ -34,7 +34,7 @@ is chosen on validation and the test bank is scored once, at the end.
 - Fine-tune: 718 steps (0.68 epoch) fitted the cap; macro F1 on the tuning fold 0.102 alone and
   0.327 averaged with the linear model against 0.348, so it was not kept. Averaging raised
   accuracy by about one point, which the rule does not reward.
-- `triage_v2` on the bank: Haiku 47.5% (v1 46.7%), Luna 46.5% (v1 45.8%). Validation accuracy
+- `triage_v2` on the bank: Haiku 47.4% (v1 46.7%), Luna 46.5% (v1 45.8%). Validation accuracy
   made Haiku with `triage_v2` the cascade's LLM (43.2% against 44.4% for the local model). Cost
   US$2.46. Gemini was not rerun because its remaining budget would not cover it.
 - Test bank, once: local model 51.4% [49.1, 53.7] (before 51.0%); Haiku `triage_v2` alone

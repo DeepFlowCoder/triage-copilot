@@ -8,10 +8,9 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from triage_copilot.evals.config import DATA, ROOT, labels
+from triage_copilot.evals.config import DATA, PROMPT_V1, PROMPT_V2, ROOT, labels
 
-PROMPT_VERSION = "triage_v1"
-PROMPT_V2 = "triage_v2"
+PROMPT_VERSION = PROMPT_V1
 TRANSLATE_VERSION = "translate_v1"
 
 
@@ -49,6 +48,16 @@ def label_guide(path: Path = GOLD_REVIEW) -> str:
         elif rows and not line.startswith("|"):
             break
     return "\n".join(rows)
+
+
+# The guide is part of every triage_v2 request but not of its template file, so it is pinned
+# here: editing docs/gold-review.md must not silently turn the 6,398 cached answers into answers
+# to a prompt nobody asked. Update the pin only together with a rerun of triage_v2.
+LABEL_GUIDE_V2_SHA = "0b9044bc71ccf26b"
+
+
+def label_guide_hash(path: Path = GOLD_REVIEW) -> str:
+    return hashlib.sha256(label_guide(path).encode()).hexdigest()[:16]
 
 
 def render(
@@ -131,4 +140,4 @@ def parse_answer(raw: str, problems: list[str], prods: list[str]) -> Answer | No
     return Answer(problem, product, float(conf), reason.strip())
 
 
-__all__ = ["PROMPT_VERSION", "Answer", "labels", "parse_answer", "products", "render"]
+__all__ = ["PROMPT_V2", "PROMPT_VERSION", "Answer", "labels", "parse_answer", "products", "render"]

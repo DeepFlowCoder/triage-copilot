@@ -95,9 +95,8 @@ def features(spec: Spec):
     return FeatureUnion([("words", words), ("chars", chars)])
 
 
-def pipeline(spec: Spec | float = Spec()):
+def pipeline(spec: Spec = Spec()):
     # lbfgs with the default multinomial loss.
-    spec = spec if isinstance(spec, Spec) else Spec(alpha=spec)
     return make_pipeline(
         features(spec),
         LogisticRegression(
@@ -106,7 +105,7 @@ def pipeline(spec: Spec | float = Spec()):
     )
 
 
-def fit(train: list[dict], calibration: list[dict], spec: Spec | float = Spec()) -> TriageModel:
+def fit(train: list[dict], calibration: list[dict], spec: Spec = Spec()) -> TriageModel:
     """Fit on `train`; calibrate on `calibration`, which must not overlap the threshold sample."""
     base = pipeline(spec).fit([r["narrative"] for r in train], [r["label"] for r in train])
     calibrated = CalibratedClassifierCV(FrozenEstimator(base), method=CALIBRATION)

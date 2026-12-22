@@ -234,6 +234,7 @@ def cmd_finetune(args) -> int:
         "hours_cap": args.hours,
     }
     E.append(E.EXPERIMENTS_JSONL, [record])
+    tracking.log_encoder(record)
     print(json.dumps(record, indent=1))
     return 0
 

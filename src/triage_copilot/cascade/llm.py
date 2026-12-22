@@ -1,4 +1,4 @@
-"""The LLM the cascade falls back to: the most accurate small model of the part 2 table."""
+"""The LLM route the cascade falls back to: a small model, a prompt and an output protocol."""
 
 from __future__ import annotations
 

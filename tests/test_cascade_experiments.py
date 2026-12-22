@@ -6,6 +6,7 @@ only where the test is about the loop's decision, never about a model."""
 
 import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -93,6 +94,15 @@ def test_every_attempt_is_logged_kept_or_not_and_the_test_split_is_never_opened(
     (processed / "validation.jsonl").write_text(
         "".join(json.dumps(r) + "\n" for r in [*pool, *sample]), encoding="utf-8"
     )
+    real_open = Path.open
+
+    def guarded_open(path, *a, **k):
+        # read_text and read_bytes go through Path.open, so one guard covers every way in.
+        if path.name in ("bank.jsonl", "test.jsonl"):
+            raise AssertionError(f"the loop opened {path.name}")
+        return real_open(path, *a, **k)
+
+    monkeypatch.setattr(Path, "open", guarded_open)
     monkeypatch.setattr(cli, "PROCESSED", processed)
     monkeypatch.setattr(E, "EXPERIMENTS_JSONL", tmp_path / "experiments.jsonl")
     monkeypatch.setattr(E, "BEST_JSON", tmp_path / "best.json")

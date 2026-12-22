@@ -85,6 +85,12 @@ def _neighbors():
     return neighbors.load(train=neighbors_build.train_records)
 
 
+def _sets_for(tier: str, requested: list[str] | None) -> list[str]:
+    """The sets a tier may run; validation joins only the tiers that choose the cascade route."""
+    allowed = [*C.SETS_BY_TIER[tier], *(["validation"] if tier != "strong" else [])]
+    return [s for s in (requested or C.SETS_BY_TIER[tier]) if s in allowed]
+
+
 def cmd_run(args) -> int:
     registry = C.load_registry()
     cache = Cache(C.CACHE_DIR)
@@ -115,7 +121,7 @@ def cmd_run(args) -> int:
                 sys.exit(f"{n} is not free: --free-only allows {registry.free_tier_providers}")
         selection = {
             C.row_key(n, args.protocol, args.prompt): {
-                s: args.sample for s in (args.sets or C.SETS_BY_TIER[registry.models[n].tier])
+                s: args.sample for s in _sets_for(registry.models[n].tier, args.sets)
             }
             for n in names
         }

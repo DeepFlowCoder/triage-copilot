@@ -116,7 +116,7 @@ def cost_text(registry_budgets: dict[str, float], spent: dict[str, float], agent
 
 
 def roi_table(cfg: dict, test: dict, llm_cost_per_1000: float) -> str:
-    coverage = test["rows"]["cascade_accuracy_first"]["coverage"]["value"]
+    coverage = test["rows"]["cascade"]["coverage"]["value"]
     lines = [
         f"| Scenario ({cfg['complaints_per_month']:,} complaints a month, "
         f"US${cfg['hourly_cost_usd']:.0f} an hour) | Minutes by hand | Minutes to review "
@@ -171,12 +171,12 @@ def block(root: Path = C.ROOT) -> str:
 
 
 def roi_text_intro(test: dict, llm_cost: float) -> str:
-    first = test["rows"]["cascade_accuracy_first"]
+    first = test["rows"]["cascade"]
     cov = first["coverage"]["value"]
     return (
-        f"Measured, with the accuracy-first cascade: it answers {cov * 100:.0f}% of complaints "
-        f"without an LLM, so its model cost is US${first['cost_per_1000_usd']:.4f} per 1,000 "
-        f"against US${llm_cost:.4f} for the LLM route alone. "
+        f"Measured, with the coverage-rule cascade: it answers {cov * 100:.0f}% of complaints "
+        f"without an LLM, so its model cost is US${first['cost_per_1000_usd']:g} "
+        f"against US${llm_cost:.4f} per 1,000 for the LLM route alone. "
         "Assumed (the public data cannot measure them): the minutes, the hourly cost and the "
         "volume in `config/case.yaml`. Every answer is reviewed by a person, and engineering "
         "time to adopt it is not counted.\n"

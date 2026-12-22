@@ -27,7 +27,7 @@ def test_spend_sums_model_rows_per_provider_and_skips_total_rows(tmp_path):
 
 
 def test_roi_row_follows_from_the_assumptions():
-    test = {"rows": {"cascade_accuracy_first": {"coverage": {"value": 0.5}}}}
+    test = {"rows": {"cascade": {"coverage": {"value": 0.5}}}}
     cfg = {
         "complaints_per_month": 1000,
         "hourly_cost_usd": 30.0,
