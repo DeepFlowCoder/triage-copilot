@@ -1,4 +1,4 @@
-"""`triage-demo`: serve the app, rebuild examples, upload cases to BigQuery, smoke-test a URL."""
+"""`triage-demo`: serve the app, rebuild examples, build the static site, upload, smoke-test."""
 
 from __future__ import annotations
 
@@ -43,6 +43,15 @@ def cmd_smoke(args) -> int:
     return 1 if problems else 0
 
 
+def cmd_site(args) -> int:
+    from pathlib import Path
+
+    from triage_copilot.demo import site
+
+    print(f"wrote {site.build(Path(args.out))}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="triage-demo", description=__doc__)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -58,6 +67,9 @@ def main(argv: list[str] | None = None) -> int:
     sm.add_argument("url")
     sm.add_argument("--timeout", type=float, default=30.0)
     sm.set_defaults(fn=cmd_smoke)
+    st = sub.add_parser("site", help="build the static GitHub Pages copy of the demo")
+    st.add_argument("--out", default="site")
+    st.set_defaults(fn=cmd_site)
     args = ap.parse_args(argv)
     return args.fn(args)
 

@@ -6,9 +6,8 @@ on:
   workflow_dispatch:
 
 # Renders are rebuilt from the result files on every run and never committed, so each merge that
-# changes a result refreshes the numbers. Chrome is the runner's own; publishing to
-# Pages is left to a Pages workflow, which would call the same command and take
-# `site/presentation`; none exists yet, so the renders are only a workflow artifact.
+# changes a result refreshes the numbers. Chrome is the runner's own. pages.yml publishes only
+# the demo copy (`triage-demo site`); these renders stay a workflow artifact.
 # No paths filter: the build reads files across the repository and takes about 80 seconds.
 jobs:
   build:

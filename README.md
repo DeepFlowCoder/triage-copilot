@@ -141,7 +141,11 @@ What the numbers say:
 ## Try it
 
 - Public demo: <https://triage-copilot-vakaxedora-uc.a.run.app>. It scales to zero, so the first
-  visit after a quiet period waits while an instance starts.
+  visit after a quiet period waits while an instance starts. It pauses when one of its two cost
+  stops acts (see [Cost](#cost-the-always-free-tier-and-two-stops)) and then answers 503.
+- Always-on page: <https://deepflowcoder.github.io/triage-copilot/>. A static copy with the 14
+  precomputed examples, the evals and agent tables and the ROI calculator, in Spanish. It needs no
+  server, so it keeps working while the live demo is paused; it cannot classify a pasted complaint.
 - Locally, with no key: `uv run triage-demo serve`, then open http://localhost:8080.
 - A 3-minute walkthrough script is in [`docs/video-script.md`](docs/video-script.md).
 - Without the public demo: [`docs/mcp/README.md`](docs/mcp/README.md) connects the tools to
@@ -380,6 +384,7 @@ tables and curves above) and **ROI** (editable assumptions).
 ```
 uv run triage-demo serve                 # http://localhost:8080, needs no key
 uv run triage-demo precompute            # rebuild data/demo_examples.jsonl from the committed results
+uv run triage-demo site --out site       # build the static copy that GitHub Pages serves
 uv run triage-demo upload --project P --dataset triage   # cases + embeddings to BigQuery
 uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs it after each deploy
 ```
@@ -412,6 +417,8 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
 - **Deploy.** `.github/workflows/deploy.yml` runs on `main`: tests, image build and push, case
   upload, Cloud Run rollout, `triage-demo smoke` on the public URL, then removal of the older
   images. It is skipped until the four repository variables printed by the bootstrap exist.
+  `.github/workflows/pages.yml` publishes the static copy from `main` to GitHub Pages; it needs
+  no Google Cloud access.
 
 One-time setup, run by the project owner on the existing Google Cloud project. Open Google Cloud
 Shell (it has `gcloud` and your sign-in), clone this repository there and run:
@@ -424,7 +431,8 @@ It creates the Terraform state bucket, applies `infra/` (Terraform shows its pla
 you to type yes), sets the Cloud Run spend cap, asks for the Gemini key (read hidden, stored in
 Secret Manager, never on a command line) and sets the four repository variables when `gh` is
 signed in, or prints them. A billing account billed in another currency than US dollars needs
-`CLOUD_RUN_CAP` set in that currency. Without `terraform` on the PATH, the script fetches a
+`CLOUD_RUN_CAP` and `BILLING_STOP_AMOUNT` set in that currency (about US$0.50 and
+US$0.01). Without `terraform` on the PATH, the script fetches a
 checksum-verified Terraform, which needs `curl` and `unzip`. On another computer, run
 `gcloud auth login` and `gcloud auth application-default login` first.
 
@@ -500,12 +508,28 @@ Two stops act if usage still goes past the free tier:
   `CLOUD_RUN_CAP` to change it: a cap below US$0.80 stays under every Cloud Run free allowance.
 - **Billing stop.** A budget on the project's cost after free-tier credits sends its state to
   Pub/Sub every 20 to 25 minutes, and the `billing-stop` workflow unlinks the project from its
-  billing account once that cost reaches one cent (`billing_stop_amount`), as in Google's
+  billing account once that cost reaches about one US cent (`billing_stop_amount`, set by
+  `BILLING_STOP_AMOUNT` in the account's own currency; MX$0.20 for this project's peso account), as in Google's
   [guide](https://docs.cloud.google.com/billing/docs/how-to/disable-billing-with-notifications).
   Free-trial credits are not subtracted, so the stop also acts on usage a trial would pay for.
   With billing unlinked nothing in the project can be charged, everything in it stops, and
-  Google may delete some resources. To bring the demo back, link the billing account again in
-  the console, run `bootstrap.sh` and push to `main`.
+  Google may delete some resources. Cloud Run's free outbound allowance covers only North
+  America, so visits from another continent are billed from the first byte, a few thousandths
+  of a US cent each: the stop must leave room for them (the first stop, MX$0.01 in a peso
+  account, acted on a handful of such visits).
+
+  To bring the demo back, the order matters, because the budget's notifications queued while
+  billing was off still carry the old amount and unlink billing again within a minute of a relink:
+
+  1. Raise the budget in the console above the month's cost so far, or wait for the first of
+     the month. Note the new amount: step 5 must carry it.
+  2. Disable the `triage-billing-stop` service account (IAM allows this without billing).
+  3. Link the billing account in the console.
+  4. Seek the Pub/Sub subscription of the `billing-stop` trigger to now, so the queued
+     notifications are dropped: `gcloud pubsub subscriptions seek <subscription> --time=<now, UTC>`.
+  5. Enable the service account again, run `bootstrap.sh` with `BILLING_STOP_AMOUNT` set to the
+     amount from step 1 (otherwise Terraform lowers the budget back and the stop acts again),
+     and push to `main`.
 
 Neither stop is instant: Google says spend caps act on estimates faster than the billing
 reports but not immediately, and the cost a budget reports can lag by a day. A deliberate flood
