@@ -79,7 +79,7 @@ def test_monthly_drift_groups_by_month_and_ignores_months_without_narratives():
 
 
 def test_accuracy_first_takes_the_most_accurate_point_then_the_largest_coverage():
-    # Intent: the second rule of decision 0008 maximizes accuracy, never the coverage margin.
+    # Intent: the second rule of decision 0009 maximizes accuracy, never the coverage margin.
     # Worked by hand: accuracy 4/5 holds for thresholds 0.61 to 0.80 with coverage 2/5.
     chosen = sweep.choose_accuracy_first(sweep.sweep(CASES))
     assert (chosen.accuracy, chosen.coverage, chosen.threshold) == (

@@ -60,7 +60,7 @@ Each one has a page with the context, the choice and what it gives up.
 5. [A drafting agent whose every claim cites a source, checked by a judge from another provider](docs/decisions/0005-cited-agent-and-independent-judge.md)
 6. [A public demo with hard usage limits](docs/decisions/0006-public-demo-with-hard-limits.md)
 7. [Keep the public demo inside the always-free tier, with two stops](docs/decisions/0007-free-tier-with-two-stops.md)
-8. [A keep-or-revert loop for the local model, a richer LLM prompt, and a cascade that did not win](docs/decisions/0008-keep-or-revert-loop-and-triage-v2.md)
+9. [A keep-or-revert loop for the local model, a richer LLM prompt, and a cascade that did not win](docs/decisions/0009-keep-or-revert-loop-and-triage-v2.md)
 
 ## Results, cost and ROI
 
@@ -101,7 +101,7 @@ What the numbers say:
   inside the noise (intervals above). The richer `triage_v2` prompt lifted the LLMs by about one
   point, to 47.4% for the best. The coverage rule keeps everything local, so that cascade equals
   the local model. The accuracy-first rule did send complaints to the LLM, and scored 50.2%, below
-  the local model alone: on validation it gained 2 points, on test it lost them. Decision 0008
+  the local model alone: on validation it gained 2 points, on test it lost them. Decision 0009
   has the numbers, including the encoder fine-tune that lost.
 - **All accuracies are modest.** The label is what a consumer chose from a menu, and the models
   see no sub-product. Most of the gap to 100% is label noise, not model weakness; a reviewed gold
@@ -138,7 +138,7 @@ What the numbers say:
 2. Replay the same pipeline on the client's labelled sample and replace the assumptions in
    `config/case.yaml` with measured minutes.
 3. Add features (sub-product, company) for the labels the local model confuses; the loop and the
-   CPU fine-tune of decision 0008 found nothing more in the text alone.
+   CPU fine-tune of decision 0009 found nothing more in the text alone.
 4. Add the company's response as a target, to predict resolution as well as category.
 5. Keep the drift report on a monthly schedule once a live feed exists.
 

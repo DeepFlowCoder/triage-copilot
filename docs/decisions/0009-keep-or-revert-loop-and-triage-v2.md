@@ -1,4 +1,4 @@
-# 8. A keep-or-revert loop for the local model, a richer LLM prompt, and a cascade that did not win
+# 9. A keep-or-revert loop for the local model, a richer LLM prompt, and a cascade that did not win
 
 ## Context
 
