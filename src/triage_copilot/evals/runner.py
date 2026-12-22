@@ -107,6 +107,18 @@ class Runner:
             self.calls += 1
         return entry
 
+    def require_neighbors(self, items: list[Item]) -> None:
+        """Refuse before the first paid call, not after hundreds of them."""
+        if self.neighbors is None:
+            raise ValueError("triage_v2 needs the neighbour lists of data/neighbors_v2.json")
+        missing = [i.id for i in items if text_key(i.text) not in self.neighbors.ids]
+        if missing:
+            raise ValueError(
+                f"triage_v2 has no neighbour list for {len(missing)} of these complaints "
+                f"(first: {missing[0]}); it covers only the train-split lookalikes of the "
+                "validation sample and the bank"
+            )
+
     def run(
         self,
         model: Model,
@@ -116,16 +128,7 @@ class Runner:
     ) -> list[tuple[Item, Entry | None]]:
         """Answer every item. Provider errors leave None; a budget stop or a miss propagates."""
         if task == P.PROMPT_V2 and self.provider is not None:
-            # Refuse before the first paid call, not after hundreds of them.
-            if self.neighbors is None:
-                raise ValueError("triage_v2 needs the neighbour lists of data/neighbors_v2.json")
-            missing = [i.id for i in items if text_key(i.text) not in self.neighbors.ids]
-            if missing:
-                raise ValueError(
-                    f"triage_v2 has no neighbour list for {len(missing)} of these complaints "
-                    f"(first: {missing[0]}); it covers only the train-split lookalikes of the "
-                    "validation sample and the bank"
-                )
+            self.require_neighbors(items)
         failures = 0
 
         def one(item: Item):

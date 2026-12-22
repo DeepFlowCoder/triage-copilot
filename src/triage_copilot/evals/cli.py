@@ -45,6 +45,15 @@ class Unanswered(RuntimeError):
 
 def _evaluate(runner, registry, selection: dict[str, dict[str, int | None]], summary: dict):
     problems, prods = runner.problems, runner.prods
+    if runner.provider is not None:
+        # Every selected triage_v2 set is checked before any set is paid for.
+        for key, sets in selection.items():
+            if C.split_row(key)[2] == P.PROMPT_V2:
+                for set_name, n in sets.items():
+                    try:
+                        runner.require_neighbors(sample(load_set(set_name), n))
+                    except ValueError as e:
+                        sys.exit(f"{key} on {set_name}: {e}")
     for key, sets in selection.items():
         name, protocol, task = C.split_row(key)
         model = registry.models[name]

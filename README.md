@@ -60,6 +60,7 @@ Each one has a page with the context, the choice and what it gives up.
 5. [A drafting agent whose every claim cites a source, checked by a judge from another provider](docs/decisions/0005-cited-agent-and-independent-judge.md)
 6. [A public demo with hard usage limits](docs/decisions/0006-public-demo-with-hard-limits.md)
 7. [Keep the public demo inside the always-free tier, with two stops](docs/decisions/0007-free-tier-with-two-stops.md)
+8. [A complaint inbox that corrects the model, with no session memory](docs/decisions/0008-bandeja-corrections-without-session-memory.md)
 9. [A keep-or-revert loop for the local model, a richer LLM prompt, and a cascade that did not win](docs/decisions/0009-keep-or-revert-loop-and-triage-v2.md)
 
 ## Results, cost and ROI

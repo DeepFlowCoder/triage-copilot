@@ -117,6 +117,20 @@ def test_v2_refuses_before_the_first_call_when_a_complaint_has_no_neighbour_list
     assert provider.prompts == []
 
 
+def test_a_v2_selection_with_one_uncovered_set_pays_for_none_of_its_sets(tmp_path, bank):
+    """The default small-tier sets are bank, gold and gold_es; gold_es has no lists."""
+    from triage_copilot.evals.cli import _evaluate
+
+    covered = N.Neighbors({N.text_key(i.text): [1] for i in bank}, "fp0", None)
+    cache = Cache(tmp_path / "cache")
+    provider = Scripted()
+    runner = Runner(cache, Budget(REGISTRY, cache), provider, PROBLEMS, PRODS, 1, covered)
+    key = C.row_key("claude-haiku-5-5", C.JSON_SCHEMA, C.PROMPT_V2)
+    with pytest.raises(SystemExit, match="gold_es"):
+        _evaluate(runner, REGISTRY, {key: {"bank": 5, "gold_es": None}}, {"models": {}})
+    assert provider.prompts == []
+
+
 def test_a_changed_label_guide_stops_v2_instead_of_replaying_answers_to_another_prompt(
     tmp_path, bank, monkeypatch
 ):

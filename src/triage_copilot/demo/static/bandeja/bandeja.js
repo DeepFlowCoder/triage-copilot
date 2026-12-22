@@ -284,7 +284,7 @@ async function quality() {
     box.replaceChildren(
       h("p", {}, `Conjunto de oro: ${q.n_gold} quejas (${q.n_published} publicadas); decisiones tuyas: ${q.decisions}.`),
       h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Modelo"), h("th", { class: "num" }, "Publicado, %"), h("th", { class: "num" }, "Con tu revisión, % (IC 95 %)"), h("th", { class: "num" }, "Cambio, pts"))),
-        h("tbody", {}, q.models.map((m) => h("tr", {}, h("td", {}, m.model + (m.protocol === "free_text" ? "" : ` (${m.protocol})`)),
+        h("tbody", {}, q.models.map((m) => h("tr", {}, h("td", {}, m.model + (m.protocol === "free_text" && m.prompt === "triage_v1" ? "" : ` (${[m.protocol, ...(m.prompt === "triage_v1" ? [] : [m.prompt])].join(", ")})`)),
           h("td", { class: "num" }, pct(m.published.value)),
           h("td", { class: "num" }, `${pct(m.reviewed.value)} [${pct(m.reviewed.low)}, ${pct(m.reviewed.high)}]`),
           h("td", { class: "num" }, ((m.reviewed.value - m.published.value) * 100).toFixed(1)))))),
