@@ -22,7 +22,7 @@ and person-judge kappa from the committed answers. Teams per label live in
 check. A test fails if the Gradio app asks for the heartbeat.
 
 The earlier relabels of 18459922 and 18587231 appear in the Bandeja as examples
-(`data/bandeja_examples.jsonl`); no `data/gold_review.jsonl` is published, so the README numbers do
+(`data/bandeja_examples.jsonl`), shown as decided but never exported or counted in Calidad; no `data/gold_review.jsonl` is published, so the README numbers do
 not change. Corrections measure and never train the classifier: the 200 public complaints are from
 2026, the test period, which decision 4 keeps out of training.
 

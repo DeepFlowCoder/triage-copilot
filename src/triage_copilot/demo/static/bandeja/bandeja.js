@@ -35,6 +35,8 @@ function say(text) { const n = $("notice"); n.textContent = text; n.hidden = !te
 
 // ---- the log -------------------------------------------------------------------------------
 
+// The seed holds the two example decisions: shown as decided, never exported or counted, so a
+// team's files and numbers hold only its own staff's lines.
 const log = () => S.seed.concat(S.mine);
 // Rebuilt once per render: every row of the list reads it.
 let LATEST = null;
@@ -47,7 +49,9 @@ async function record(id, field, after) {
   const who = $("reviewer").value.trim();
   if (!who) { say("Escribe tu nombre en «Revisor» antes de cambiar algo: cada cambio queda con quién lo hizo."); $("reviewer").focus(); return; }
   const before = value(id, field);
-  if (JSON.stringify(before) === JSON.stringify(after)) return;
+  // Compared with the reviewer's own last line, so re-picking an example's label makes it theirs.
+  const own = S.mine.findLast((e) => e.id === id && e.field === field);
+  if (JSON.stringify(own ? own.after : before) === JSON.stringify(after) && (own || before === null)) return;
   const at = new Date().toISOString();
   const entries = [{ id, field, before, after, reviewer: who, at }];
   const status = statusOf(id);
@@ -256,9 +260,9 @@ async function sendNew() {
 async function exportFiles() {
   const panel = $("export-panel");
   try {
-    const files = await api("/api/bandeja/export", { log: log() });
+    const files = await api("/api/bandeja/export", { log: S.mine });
     panel.hidden = false;
-    panel.replaceChildren(h("p", {}, "Archivos listos. Cópialos a la carpeta data/ del repositorio y corre triage-evals run --offline y triage-agent agreement."),
+    panel.replaceChildren(h("p", {}, "Archivos listos con tus decisiones; las 2 de ejemplo no se exportan. Cópialos a la carpeta data/ del repositorio y corre triage-evals run --offline y triage-agent agreement."),
       h("ul", {}, Object.entries(files).map(([name, text]) => {
         const lines = text.split("\n").filter(Boolean).length;
         return h("li", {}, h("a", { download: name, href: URL.createObjectURL(new Blob([text], { type: "application/x-ndjson" })) }, `data/${name}`), ` · ${lines} ${lines === 1 ? "línea" : "líneas"}`);
@@ -270,7 +274,7 @@ const pct = (x) => `${(x * 100).toFixed(1)}`;
 async function quality() {
   const box = $("quality"); box.replaceChildren(h("p", { class: "muted" }, "Calculando…"));
   try {
-    const q = await api("/api/quality", { log: log() });
+    const q = await api("/api/quality", { log: S.mine });
     const a = q.agreement;
     box.replaceChildren(
       h("p", {}, `Conjunto de oro: ${q.n_gold} quejas (${q.n_published} publicadas); decisiones tuyas: ${q.decisions}.`),
