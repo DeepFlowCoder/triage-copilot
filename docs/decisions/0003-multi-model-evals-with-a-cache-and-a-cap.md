@@ -23,4 +23,14 @@ Spanish complaints. The Spanish mirror is a machine translation, labelled synthe
 - Strong models are compared on fewer, harder complaints, so their intervals are wider.
 - Unparseable answers count as wrong. That penalizes a model that writes extra text (Claude
   Sonnet 5.5 here), and the README says so.
+- Added later: the output protocol is part of the request. `--protocol json_schema` sends each
+  provider's constrained-output mode (`output_config.format` for Anthropic, `response_format`
+  through LiteLLM for the others) with the prompt `triage_v1` unchanged. Its cache entries carry
+  a `:json_schema` suffix on the prompt id, so free-text entries are never replayed for it, and
+  each table row names its protocol. Rerun with the schema, Sonnet 5.5 went from 29.0% accuracy
+  and 48.5% valid JSON to 52.5% and 100% on gold (54.0% and 100% on gold_es): the free-text row
+  measured the format, not the model. Only Sonnet was rerun (US$1.55); the other rows stay free
+  text, and the schema may help them too.
+- The 102 gold flags were not recomputed with the schema rows; they stay the human review list.
+  Rescoring them would move the list the review is about to work through.
 - Gold rows are provisional until a person reviews the flagged candidates.

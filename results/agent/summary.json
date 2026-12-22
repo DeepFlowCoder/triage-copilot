@@ -19,6 +19,34 @@
  "gemini-3.1-flash-lite": {
   "agent_calls_cost_usd": 0.379774,
   "claims": 494,
+  "cross": {
+   "agreement": 0.8163265306122449,
+   "both_faithful": 11,
+   "both_unfaithful": 69,
+   "cross_claims": 494,
+   "cross_judge_unparsed": 0,
+   "cross_supported_claims": 365,
+   "faithful_drafts": [
+    14,
+    26
+   ],
+   "faithful_drafts_ci95": [
+    [
+     0.0870439104644005,
+     0.2256141781752124
+    ],
+    [
+     0.18795601447811167,
+     0.36036215805649113
+    ]
+   ],
+   "judges": [
+    "gpt-6-2-sol",
+    "claude-sonnet-5-5"
+   ],
+   "kappa": 0.4473684210526318,
+   "paired": 98
+  },
   "delivered": 98,
   "delivered_cite_validity": 1.0,
   "faithful_drafts": 14,

@@ -3,10 +3,10 @@ gemini,gemini-3.1-flash-lite,579,1194748,54058,0.379774,,2026-12-16
 anthropic,claude-haiku-5-5,310,1079809,223935,0.219948,,2026-12-16
 openai,gpt-6-luna,309,653109,127386,0.129004,,2026-12-16
 gemini,gemini-4-hydrogen,0,0,0,0.000000,,2026-12-16
-anthropic,claude-sonnet-5-5,101,208989,32677,0.744748,,2026-12-16
+anthropic,claude-sonnet-5-5,199,421907,64367,1.487484,,2026-12-16
 openai,gpt-6-2-sol,202,309232,59206,1.210524,,2026-12-16
 local,qwen3-4b-instruct-q4,0,0,0,0.000000,,2026-12-16
 gemini,TOTAL,,,,0.379774,8.00,
-anthropic,TOTAL,,,,0.964696,11.00,
+anthropic,TOTAL,,,,1.707432,11.00,
 openai,TOTAL,,,,1.339528,11.00,
 local,TOTAL,,,,0.000000,0.00,

@@ -21,4 +21,9 @@ is exposed as an MCP server with read-only tools.
   question.
 - The two judges differ in strictness, so faithfulness rates are not comparable across draft
   models until a person rates 30 drafts (`docs/judge-review.md`). Until then they are provisional.
+- Gemini's 98 delivered drafts are judged by both judges, so each judge is shared with another
+  draft model: Sol with Haiku and Gemini, Sonnet with Luna and Gemini. On those drafts Sol
+  marked 14 faithful and Sonnet 26, agreeing on 80 of 98 (Cohen's kappa 0.45). Sonnet is the
+  more lenient judge, but Gemini's drafts under it (26%) still trail Luna's (83%). The extra
+  judging cost about US$0.75. The judges are still unchecked against a person.
 - The policy corpus is synthetic: it shows the pattern, not a real client's policy.
