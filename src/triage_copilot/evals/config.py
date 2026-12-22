@@ -35,14 +35,31 @@ PROTOCOL_LABEL = {FREE_TEXT: "free text", JSON_SCHEMA: "JSON schema"}
 _PROTOCOL_SEP = "@"
 
 
-def row_key(model: str, protocol: str) -> str:
-    """The key of a model's rows in results/summary.json; free text keeps the bare model name."""
-    return model if protocol == FREE_TEXT else f"{model}{_PROTOCOL_SEP}{protocol}"
+_PROMPT_SEP = "#"
+PROMPT_V1 = "triage_v1"
+PROMPT_V2 = "triage_v2"
+PROMPTS = (PROMPT_V1, PROMPT_V2)
+
+
+def row_key(model: str, protocol: str, prompt: str = PROMPT_V1) -> str:
+    """The key of a model's rows in results/summary.json.
+
+    Free text with triage_v1 keeps the bare model name, so every earlier row keeps its key.
+    """
+    key = model if protocol == FREE_TEXT else f"{model}{_PROTOCOL_SEP}{protocol}"
+    return key if prompt == PROMPT_V1 else f"{key}{_PROMPT_SEP}{prompt}"
+
+
+def split_row(key: str) -> tuple[str, str, str]:
+    """(model, protocol, prompt) of a summary row key."""
+    rest, sep, prompt = key.partition(_PROMPT_SEP)
+    model, psep, protocol = rest.partition(_PROTOCOL_SEP)
+    return model, protocol if psep else FREE_TEXT, prompt if sep else PROMPT_V1
 
 
 def split_row_key(key: str) -> tuple[str, str]:
-    model, sep, protocol = key.partition(_PROTOCOL_SEP)
-    return model, protocol if sep else FREE_TEXT
+    model, protocol, _ = split_row(key)
+    return model, protocol
 
 
 @dataclass(frozen=True)

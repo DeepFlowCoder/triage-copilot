@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
-from triage_copilot.evals.config import Model, Registry
+from dataclasses import dataclass
+
+from triage_copilot.evals.config import (
+    FREE_TEXT,
+    PROMPT_V1,
+    PROTOCOL_LABEL,
+    Model,
+    Registry,
+    row_key,
+    split_row,
+)
 
 
 def best_small_llm(summary: dict, registry: Registry) -> Model:
@@ -16,3 +26,42 @@ def best_small_llm(summary: dict, registry: Registry) -> Model:
     if not scored:
         raise ValueError("no small model has a bank result in results/summary.json")
     return registry.models[min(scored)[2]]
+
+
+@dataclass(frozen=True)
+class Route:
+    """An LLM, the prompt it is given and how its answer is formatted."""
+
+    model: Model
+    prompt: str = PROMPT_V1
+    protocol: str = FREE_TEXT
+
+    @property
+    def label(self) -> str:
+        if self.prompt == PROMPT_V1 and self.protocol == FREE_TEXT:
+            return self.model.name
+        return f"{self.model.name} ({self.prompt}, {PROTOCOL_LABEL[self.protocol]})"
+
+    @property
+    def key(self) -> str:
+        return row_key(self.model.name, self.protocol, self.prompt)
+
+
+def best_route(summary: dict, registry: Registry) -> Route:
+    """The small-model route with the highest accuracy on the validation sample.
+
+    The sweep and the choice of LLM both read validation; the test bank only scores the result.
+    """
+    scored = []
+    for key, sets in summary["models"].items():
+        name, protocol, prompt = split_row(key)
+        model = registry.models.get(name)
+        if model is None or model.tier != "small" or "validation" not in sets:
+            continue
+        r = sets["validation"]
+        scored.append(
+            (-r["accuracy"]["value"], r["cost_per_1000_usd"], key, Route(model, prompt, protocol))
+        )
+    if not scored:
+        raise ValueError("no small model has a validation result in results/summary.json")
+    return min(scored, key=lambda t: t[:3])[3]

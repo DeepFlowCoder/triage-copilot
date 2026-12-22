@@ -9,16 +9,17 @@ from pathlib import Path
 
 import numpy as np
 
+from triage_copilot.cascade import experiments as E
 from triage_copilot.cascade import llm, render, reports, tracking, validation
 from triage_copilot.cascade import model as M
 from triage_copilot.cascade.router import SWEEP_JSON
 from triage_copilot.data.build import read_jsonl
 from triage_copilot.evals import config as C
-from triage_copilot.evals import metrics
+from triage_copilot.evals import metrics, neighbors
 from triage_copilot.evals import prompt as P
 from triage_copilot.evals.budget import Budget, BudgetExceeded, write_spend_csv
 from triage_copilot.evals.cache import Cache, CacheMiss
-from triage_copilot.evals.cli import _paced, _redact
+from triage_copilot.evals.cli import _neighbors, _paced, _redact
 from triage_copilot.evals.providers import litellm_provider
 from triage_copilot.evals.runner import Runner
 
@@ -31,6 +32,7 @@ def _runner(registry, cache, offline: bool, min_interval: float, workers: int) -
         C.labels(),
         P.products(),
         workers=workers,
+        neighbors=_neighbors() if neighbors.NEIGHBORS_JSON.exists() else None,
     )
 
 
@@ -38,6 +40,13 @@ def cmd_sample(args) -> int:
     digest = validation.write_sample()
     n = len(validation.load_sample())
     print(f"wrote {n} validation complaints, sha256 {digest[:16]}")
+    return 0
+
+
+def cmd_neighbors(args) -> int:
+    from triage_copilot.cascade import neighbors_build
+
+    print(f"wrote neighbours of {neighbors_build.build():,} complaints")
     return 0
 
 
@@ -81,7 +90,9 @@ def cmd_train(args) -> int:
     val = read_jsonl(PROCESSED / "validation.jsonl")
     sample = validation.load_sample()
     calibration = validation.split_calibration(val, sample)
-    model = M.fit(train, calibration, alpha=args.alpha)
+    best = _read(E.BEST_JSON)
+    spec = M.Spec.from_json(best["chosen"]) if best and not args.baseline else M.Spec()
+    model = M.fit(train, calibration, spec)
     sha = M.save(model)
     truth = [r["label"] for r in sample]
     pred = model.predict([r["narrative"] for r in sample])
@@ -98,12 +109,12 @@ def cmd_train(args) -> int:
         "mean_confidence": float(np.mean(pred.confidence)),
     }
     params = {
-        "alpha": args.alpha,
+        **{f"spec_{k}": v for k, v in spec.to_json().items()},
+        "experiment_run": best["run"] if best and not args.baseline else "none",
         "calibration": M.CALIBRATION,
         "train_n": len(train),
         "calibration_n": len(calibration),
         "classes": len(model.classes),
-        **{f"tfidf_{k}": v for k, v in M.TFIDF.items()},
     }
     registered = tracking.register(model, params, {f"sample_{k}": v for k, v in held_out.items()})
     _dump(
@@ -124,17 +135,118 @@ def cmd_train(args) -> int:
     return 0
 
 
+def cmd_experiment(args) -> int:
+    """The keep-or-revert loop on validation; fits on train, never opens the test split."""
+    import time
+
+    train = read_jsonl(PROCESSED / "train.jsonl")
+    pool = validation.split_calibration(
+        read_jsonl(PROCESSED / "validation.jsonl"), validation.load_sample()
+    )
+    tuning, confirm = E.split_folds(pool)
+    run = time.strftime("exp-%Y%m%dT%H%M%S")
+    print(f"{run}: train {len(train):,}, tuning {len(tuning):,}, confirm {len(confirm):,}")
+
+    def on_attempt(a: E.Attempt) -> None:
+        row = E.attempt_record(run, a)
+        E.append(E.EXPERIMENTS_JSONL, [row])
+        tracking.log_attempt(row)
+        print(
+            f"{a.iteration:>2} {'KEEP' if a.kept else 'drop'} {a.change:<32} "
+            f"F1 {a.score.macro_f1:.4f} (best {a.best_before:.4f}) acc {a.score.accuracy:.4f} "
+            f"{a.seconds:.0f}s",
+            flush=True,
+        )
+
+    start = M.Spec()
+    best, tuned, _ = E.run_loop(
+        start, E.CHANGES, E.evaluate_on(train, tuning), args.max_iterations, on_attempt
+    )
+    on_confirm = E.evaluate_on(train, confirm)
+    before, after = on_confirm(start), on_confirm(best)
+    # The confirm fold decides only whether the loop's result is kept at all.
+    final = best if after.macro_f1 >= before.macro_f1 else start
+    summary = {
+        "run": run,
+        "start": start.to_json(),
+        "chosen": final.to_json(),
+        "tuning_macro_f1": round(tuned.macro_f1, 5),
+        "confirm_macro_f1_start": round(before.macro_f1, 5),
+        "confirm_macro_f1_loop_best": round(after.macro_f1, 5),
+        "confirm_accuracy_start": round(before.accuracy, 5),
+        "confirm_accuracy_loop_best": round(after.accuracy, 5),
+        "reverted_to_start": final == start and best != start,
+        "tuning_n": len(tuning),
+        "confirm_n": len(confirm),
+    }
+    E.append(E.EXPERIMENTS_JSONL, [{"run": run, "final": True, **summary}])
+    _dump(E.BEST_JSON, summary)
+    print(json.dumps(summary, indent=1))
+    return 0
+
+
+def cmd_finetune(args) -> int:
+    """One CPU fine-tune of a small encoder, judged by the loop's rule; train split only."""
+    import time
+
+    from sklearn.metrics import accuracy_score, f1_score
+
+    from triage_copilot.cascade import finetune
+
+    started = time.perf_counter()
+    train = read_jsonl(PROCESSED / "train.jsonl")
+    pool = validation.split_calibration(
+        read_jsonl(PROCESSED / "validation.jsonl"), validation.load_sample()
+    )
+    tuning, confirm = E.split_folds(pool)
+    best = _read(E.BEST_JSON)
+    if not best:
+        sys.exit("run `triage-cascade experiment` first: the encoder is judged against its result")
+    spec = M.Spec.from_json(best["chosen"])
+    base = M.pipeline(spec).fit([r["narrative"] for r in train], [r["label"] for r in train])
+    classes = list(base.classes_)
+    model, tok = finetune.train(train, classes, args.hours)
+    out = {}
+    for name, records in (("tuning", tuning), ("confirm", confirm)):
+        texts, truth = [r["narrative"] for r in records], [r["label"] for r in records]
+        enc = finetune.predict_proba(model, tok, texts)
+        lin = base.predict_proba(texts)
+        row = {}
+        for label, proba in (("encoder", enc), ("linear", lin), ("average", (enc + lin) / 2)):
+            pred = np.array(classes)[proba.argmax(axis=1)]
+            row[label] = {
+                "macro_f1": round(float(f1_score(truth, pred, average="macro")), 5),
+                "accuracy": round(float(accuracy_score(truth, pred)), 5),
+            }
+        out[name] = row
+    kept = out["tuning"]["average"]["macro_f1"] > out["tuning"]["linear"]["macro_f1"] + E.MIN_GAIN
+    record = {
+        "run": best["run"],
+        "iteration": "encoder",
+        "change": f"fine-tune {finetune.BASE} on CPU, averaged with the linear model",
+        "tuning": out["tuning"],
+        "confirm": out["confirm"],
+        "kept": kept,
+        "seconds": round(time.perf_counter() - started),
+        "hours_cap": args.hours,
+    }
+    E.append(E.EXPERIMENTS_JSONL, [record])
+    print(json.dumps(record, indent=1))
+    return 0
+
+
 def _offline_runner():
     registry = C.load_registry()
     summary = json.loads(C.SUMMARY_JSON.read_text(encoding="utf-8"))
-    model_llm = llm.best_small_llm(summary, registry)
-    return model_llm, _runner(registry, Cache(C.CACHE_DIR), True, 0.0, 1)
+    return llm.best_route(summary, registry), _runner(registry, Cache(C.CACHE_DIR), True, 0.0, 1)
 
 
 def _compute() -> tuple[dict, dict]:
     triage, (best, runner) = M.load(), _offline_runner()
     s = reports.validation_sweep(triage, best, runner)
-    return s, reports.test_report(triage, best, runner, s["chosen"]["threshold"])
+    return s, reports.test_report(
+        triage, best, runner, s["chosen"]["threshold"], s["accuracy_first"]["threshold"]
+    )
 
 
 def _readme_text(s: dict, t: dict, d: dict | None) -> str:
@@ -185,17 +297,29 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("sample", help="draw data/validation_sample.jsonl from validation")
     s.set_defaults(fn=cmd_sample)
+    n = sub.add_parser(
+        "neighbors", help="nearest train complaints for triage_v2 (local embeddings)"
+    )
+    n.set_defaults(fn=cmd_neighbors)
     a = sub.add_parser("answer", help="the best small LLM answers the validation sample")
     a.add_argument("--offline", action="store_true")
     a.add_argument("--workers", type=int, default=1)
     a.add_argument("--min-interval", type=float, default=4.5, help="seconds between calls")
     a.set_defaults(fn=cmd_answer)
     tr = sub.add_parser("train", help="fit, calibrate, save and register the TF-IDF model")
-    tr.add_argument("--alpha", type=float, default=M.ALPHA)
+    tr.add_argument(
+        "--baseline", action="store_true", help="the starting spec, not the loop's chosen one"
+    )
     tr.set_defaults(fn=cmd_train)
     r = sub.add_parser("report", help="threshold sweep on validation and report on the test bank")
     r.add_argument("--check", action="store_true", help="fail if committed results differ")
     r.set_defaults(fn=cmd_report)
+    e = sub.add_parser("experiment", help="keep-or-revert loop over local model changes")
+    e.add_argument("--max-iterations", type=int, default=E.DEFAULT_CAP)
+    e.set_defaults(fn=cmd_experiment)
+    f = sub.add_parser("finetune", help="CPU fine-tune of a small multilingual encoder")
+    f.add_argument("--hours", type=float, default=3.0, help="wall-clock cap, scoring included")
+    f.set_defaults(fn=cmd_finetune)
     d = sub.add_parser("drift", help="monthly drift report for January to July 2026")
     d.set_defaults(fn=cmd_drift)
     args = ap.parse_args(argv)

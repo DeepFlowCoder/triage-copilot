@@ -12,6 +12,7 @@ from triage_copilot.evals import prompt as P
 from triage_copilot.evals.budget import Budget, BudgetExceeded
 from triage_copilot.evals.cache import Cache, CacheMiss, Entry, cache_key
 from triage_copilot.evals.config import FREE_TEXT, JSON_SCHEMA, Model
+from triage_copilot.evals.neighbors import Neighbors
 from triage_copilot.evals.providers import (
     Provider,
     TruncatedAnswer,
@@ -31,6 +32,7 @@ class Runner:
     problems: list[str]
     prods: list[str]
     workers: int = 8
+    neighbors: Neighbors | None = None  # what triage_v2 shows beside each complaint
     calls: int = 0
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
@@ -38,7 +40,9 @@ class Runner:
         # Free text keeps its original id so earlier cache entries still replay; a schema run is
         # a different request and must not hit them.
         suffix = "" if protocol == FREE_TEXT else f":{protocol}"
-        return f"{task}:{P.template_hash(P.template(task))}{suffix}"
+        # A different neighbour list is a different prompt, so its fingerprint is in the id.
+        shown = f":{self.neighbors.fingerprint}" if task == P.PROMPT_V2 and self.neighbors else ""
+        return f"{task}:{P.template_hash(P.template(task))}{shown}{suffix}"
 
     def answer(
         self, model: Model, text: str, task: str = P.PROMPT_VERSION, protocol: str = FREE_TEXT
@@ -50,7 +54,10 @@ class Runner:
             return hit
         if self.provider is None:
             raise CacheMiss(f"{model.name}: no cached answer for key {key[:12]}")
-        rendered = P.render(text, self.problems, self.prods, P.template(task))
+        if task == P.PROMPT_V2 and self.neighbors is None:
+            raise ValueError("triage_v2 needs the neighbour lists of data/neighbors_v2.json")
+        shown = self.neighbors.render(text) if task == P.PROMPT_V2 else ""
+        rendered = P.render(text, self.problems, self.prods, P.template(task), shown)
         cap = output_cap(task, text)
         worst = worst_case_cost(model, rendered, cap)
         self.budget.reserve(model.provider, worst)

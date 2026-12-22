@@ -30,6 +30,9 @@ dependencies = [
 dev = ["pytest>=8", "ruff>=0.8"]
 # Training-only tracking; kept out of the container image, whose size the free tier bounds.
 train = ["mlflow>=3.18.1"]
+# Local embeddings for the triage_v2 neighbours and the encoder fine-tune; CPU-only torch, kept out
+# of the container image like `train`.
+encoder = ["sentence-transformers>=5.1.0", "torch>=2.8.0", "transformers>=4.57.0"]
 report = [
     "matplotlib>=3.11.2",
 ]
@@ -51,6 +54,12 @@ default-groups = ["dev", "train"]
 [tool.uv.sources]
 en-core-web-sm = { url = "https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl" }
 es-core-news-sm = { url = "https://github.com/explosion/spacy-models/releases/download/es_core_news_sm-3.8.0/es_core_news_sm-3.8.0-py3-none-any.whl" }
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling"]

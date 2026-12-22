@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import joblib
@@ -12,7 +12,7 @@ from sklearn.calibration import CalibratedClassifierCV
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.frozen import FrozenEstimator
 from sklearn.linear_model import LogisticRegression
-from sklearn.pipeline import make_pipeline
+from sklearn.pipeline import FeatureUnion, make_pipeline
 
 from triage_copilot.evals.config import ROOT
 
@@ -47,16 +47,68 @@ class TriageModel:
         return self.calibrated.predict_proba(texts)
 
 
-def pipeline(alpha: float = ALPHA):
-    # lbfgs with the default multinomial loss; no class weights, so confidence tracks frequency.
+@dataclass(frozen=True)
+class Spec:
+    """Everything the experiment loop may change about the local model, one field at a time."""
+
+    alpha: float = ALPHA
+    word_ngrams: tuple[int, int] = TFIDF["ngram_range"]
+    min_df: int = TFIDF["min_df"]
+    max_features: int = TFIDF["max_features"]
+    sublinear: bool = TFIDF["sublinear_tf"]
+    # Character n-grams inside word boundaries, added to the word features; None leaves them out.
+    char_ngrams: tuple[int, int] | None = None
+    # None keeps confidence tied to label frequency; "balanced" reweights rare labels.
+    class_weight: str | None = None
+
+    def to_json(self) -> dict:
+        return asdict(self)
+
+    @classmethod
+    def from_json(cls, raw: dict) -> Spec:
+        pair = lambda v: None if v is None else tuple(v)  # noqa: E731 - JSON has lists only
+        return cls(
+            **{
+                **raw,
+                "word_ngrams": pair(raw["word_ngrams"]),
+                "char_ngrams": pair(raw["char_ngrams"]),
+            }
+        )
+
+
+def features(spec: Spec):
+    words = TfidfVectorizer(
+        sublinear_tf=spec.sublinear,
+        ngram_range=spec.word_ngrams,
+        min_df=spec.min_df,
+        max_features=spec.max_features,
+    )
+    if spec.char_ngrams is None:
+        return words
+    chars = TfidfVectorizer(
+        analyzer="char_wb",
+        sublinear_tf=spec.sublinear,
+        ngram_range=spec.char_ngrams,
+        min_df=spec.min_df,
+        max_features=spec.max_features,
+    )
+    return FeatureUnion([("words", words), ("chars", chars)])
+
+
+def pipeline(spec: Spec | float = Spec()):
+    # lbfgs with the default multinomial loss.
+    spec = spec if isinstance(spec, Spec) else Spec(alpha=spec)
     return make_pipeline(
-        TfidfVectorizer(**TFIDF), LogisticRegression(alpha=alpha, max_iter=300, random_state=0)
+        features(spec),
+        LogisticRegression(
+            alpha=spec.alpha, max_iter=300, random_state=0, class_weight=spec.class_weight
+        ),
     )
 
 
-def fit(train: list[dict], calibration: list[dict], alpha: float = ALPHA) -> TriageModel:
+def fit(train: list[dict], calibration: list[dict], spec: Spec | float = Spec()) -> TriageModel:
     """Fit on `train`; calibrate on `calibration`, which must not overlap the threshold sample."""
-    base = pipeline(alpha).fit([r["narrative"] for r in train], [r["label"] for r in train])
+    base = pipeline(spec).fit([r["narrative"] for r in train], [r["label"] for r in train])
     calibrated = CalibratedClassifierCV(FrozenEstimator(base), method=CALIBRATION)
     calibrated.fit([r["narrative"] for r in calibration], [r["label"] for r in calibration])
     return TriageModel(calibrated)

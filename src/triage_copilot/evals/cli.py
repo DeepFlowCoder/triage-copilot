@@ -11,7 +11,7 @@ import time
 from pathlib import Path
 
 from triage_copilot.evals import config as C
-from triage_copilot.evals import gold, report
+from triage_copilot.evals import gold, neighbors, report
 from triage_copilot.evals import prompt as P
 from triage_copilot.evals.budget import Budget, BudgetExceeded, write_spend_csv
 from triage_copilot.evals.cache import Cache, CacheMiss
@@ -46,11 +46,11 @@ class Unanswered(RuntimeError):
 def _evaluate(runner, registry, selection: dict[str, dict[str, int | None]], summary: dict):
     problems, prods = runner.problems, runner.prods
     for key, sets in selection.items():
-        name, protocol = C.split_row_key(key)
+        name, protocol, task = C.split_row(key)
         model = registry.models[name]
         for set_name, n in sets.items():
             items = sample(load_set(set_name), n)
-            rows = runner.run(model, items, protocol=protocol)
+            rows = runner.run(model, items, task=task, protocol=protocol)
             missing = sum(e is None for _, e in rows)
             if missing:
                 raise Unanswered(
@@ -78,6 +78,13 @@ def _write(summary: dict, cache: Cache, registry: C.Registry) -> None:
     write_spend_csv(registry, Cache(C.CACHE_DIR), C.SPEND_CSV)
 
 
+def _neighbors():
+    """The committed neighbour lists; their texts come from the train split only when rendering."""
+    from triage_copilot.cascade import neighbors_build
+
+    return neighbors.load(train=neighbors_build.train_records)
+
+
 def cmd_run(args) -> int:
     registry = C.load_registry()
     cache = Cache(C.CACHE_DIR)
@@ -88,6 +95,7 @@ def cmd_run(args) -> int:
         C.labels(),
         P.products(),
         workers=args.workers,
+        neighbors=_neighbors() if neighbors.NEIGHBORS_JSON.exists() else None,
     )
     summary = _load_summary(C.SUMMARY_JSON)
     if args.offline:
@@ -106,10 +114,8 @@ def cmd_run(args) -> int:
             if args.free_only and registry.models[n].provider not in registry.free_tier_providers:
                 sys.exit(f"{n} is not free: --free-only allows {registry.free_tier_providers}")
         selection = {
-            C.row_key(n, args.protocol): {
-                s: args.sample
-                for s in C.SETS_BY_TIER[registry.models[n].tier]
-                if not args.sets or s in args.sets
+            C.row_key(n, args.protocol, args.prompt): {
+                s: args.sample for s in (args.sets or C.SETS_BY_TIER[registry.models[n].tier])
             }
             for n in names
         }
@@ -206,12 +212,18 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="evaluate models, or replay the cache with --offline")
     r.add_argument("--models", nargs="*")
-    r.add_argument("--sets", nargs="*", choices=["bank", "gold", "gold_es"])
+    r.add_argument("--sets", nargs="*", choices=["bank", "validation", "gold", "gold_es"])
     r.add_argument(
         "--protocol",
         choices=C.PROTOCOLS,
         default=C.FREE_TEXT,
         help="json_schema sends the provider's constrained-output mode; the prompt is unchanged",
+    )
+    r.add_argument(
+        "--prompt",
+        choices=C.PROMPTS,
+        default=C.PROMPT_V1,
+        help="triage_v2 adds the label guide and the nearest training complaints",
     )
     r.add_argument("--sample", type=int, help="evaluate a reproducible subset of this size")
     r.add_argument("--free-only", action="store_true", help="only providers with a free tier")
