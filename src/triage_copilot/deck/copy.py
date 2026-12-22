@@ -164,7 +164,7 @@ DECK = {
             title="A public demo that cannot run up a bill",
             body=[
                 "Live mode allows {per_visitor} requests a day per visitor and {per_day_total} in total; past a limit, the page shows only the local answer.",
-                "Text that looks like a card number, email, phone or SSN is never sent to a model.",
+                "Personal data is masked before any model sees the text, and text the pattern check still flags after masking is refused.",
                 "All the work so far cost US${spend_total} of a US${spend_cap} cap, across {n_providers} providers.",
             ],
         ),
@@ -296,7 +296,7 @@ DECK = {
             title="Una demo pública que no puede generar una factura",
             body=[
                 "El modo en vivo permite {per_visitor} solicitudes al día por visitante y {per_day_total} en total; pasado un límite, la página muestra solo la respuesta local.",
-                "El texto que parece número de tarjeta, correo, teléfono o SSN nunca se envía a un modelo.",
+                "Los datos personales se enmascaran antes de que cualquier modelo vea el texto, y se rechaza el que el chequeo de patrones aún marca tras enmascarar.",
                 "Todo el trabajo hasta hoy costó US${spend_total} de un tope de US${spend_cap}, repartidos en {n_providers} proveedores.",
             ],
         ),

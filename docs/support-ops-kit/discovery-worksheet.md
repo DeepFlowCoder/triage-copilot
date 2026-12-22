@@ -9,7 +9,7 @@ it had no client to ask.
 | 1 | How many requests a month, and how fast must each be routed? | Sets the value of automation and the delay you can accept. | | A fixed monthly volume in an editable file |
 | 2 | What are the categories, who chose them, and how often do people disagree? | A tool cannot be more accurate than the labels it is judged against. | | The category a consumer picked, known to be noisy |
 | 3 | What does a wrong route cost compared with a slow one? | Sets how cautious the tool must be before it acts alone. | | Unknown; a person reviews every answer |
-| 4 | Which requests must never reach an outside model (card numbers, health, minors)? | Decides local versus hosted models. See the [personal-data checklist](personal-data-checklist.md). | | Text that looks like personal data is never sent |
+| 4 | Which requests must never reach an outside model (card numbers, health, minors)? | Decides local versus hosted models. See the [personal-data checklist](personal-data-checklist.md). | | The demo masks personal data before any model sees the text and refuses what the pattern check still flags |
 | 5 | What does a reviewer do with a suggestion: accept, edit or ignore? | Decides the real time saved. | | A review of one to two minutes, an assumption |
 | 6 | Which languages arrive? | Each language needs its own test data. | | English, plus a machine translation into Spanish |
 | 7 | Which past cases and policies may a reply cite? | Defines what a supported claim is. | | Past complaints with the company's response, a regulation and a synthetic policy |

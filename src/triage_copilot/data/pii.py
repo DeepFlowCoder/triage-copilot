@@ -6,10 +6,10 @@ every complaint that reaches a committed file is screened here and excluded on a
 
 import re
 
-_CARD_CANDIDATE = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
-_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
-_PHONE = re.compile(r"(?<!\d)(?:\+?1[ .-]?)?(?:\(\d{3}\)[ .-]?|\d{3}[ .-])\d{3}[ .-]\d{4}(?!\d)")
-_SSN = re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")
+CARD_CANDIDATE = re.compile(r"(?<!\d)\d(?:[ -]?\d){12,18}(?!\d)")
+EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
+PHONE = re.compile(r"(?<!\d)(?:\+?1[ .-]?)?(?:\(\d{3}\)[ .-]?|\d{3}[ .-])\d{3}[ .-]\d{4}(?!\d)")
+SSN = re.compile(r"(?<!\d)\d{3}-\d{2}-\d{4}(?!\d)")
 
 
 def luhn_valid(digits: str) -> bool:
@@ -27,15 +27,15 @@ def luhn_valid(digits: str) -> bool:
 def find_pii(text: str) -> list[str]:
     """Return the kinds of personal data found: card, email, phone, ssn."""
     kinds = []
-    for m in _CARD_CANDIDATE.finditer(text):
+    for m in CARD_CANDIDATE.finditer(text):
         digits = re.sub(r"\D", "", m.group())
         if 13 <= len(digits) <= 19 and luhn_valid(digits):
             kinds.append("card")
             break
-    if _EMAIL.search(text):
+    if EMAIL.search(text):
         kinds.append("email")
-    if _PHONE.search(text):
+    if PHONE.search(text):
         kinds.append("phone")
-    if _SSN.search(text):
+    if SSN.search(text):
         kinds.append("ssn")
     return kinds

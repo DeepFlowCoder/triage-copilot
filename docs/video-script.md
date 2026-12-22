@@ -42,7 +42,7 @@ On screen: the threshold sentence and the drift table.
 
 "This is the demo. Pick a real complaint: the cascade gives a category, and the agent drafts a
 reply where every claim cites a past case, a regulation paragraph or a policy section. Citations
-are checked by code. The live box has hard daily limits and refuses personal data. The ROI tab
+are checked by code. The live box has hard daily limits and masks personal data before any model sees it. The ROI tab
 lets you change the minutes and the hourly cost."
 
 On screen: Probar tab with an example, then the ROI tab while changing one assumption.
