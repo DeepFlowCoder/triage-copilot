@@ -24,6 +24,8 @@ jobs:
         run: uv run triage-agent run --offline --check
       - name: Recompute the masking measurement and check the README table
         run: uv run triage-privacy check
+      - name: Replay the verify-and-repair drafts without keys
+        run: uv run triage-agent run --prompt agent_v2 --offline --check
       - name: Check that the README case numbers match results/
         run: uv run triage-case render --check
       - name: Check that the social post drafts match results/

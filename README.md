@@ -475,7 +475,10 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   visitor and 200 a day in total, counted in the BigQuery table `live_usage` so restarts share
   one count. A visitor is a salted hash of the client address; Terraform generates the salt once so every
   instance and restart hashes an address the same way. A live request runs at most four case
-  searches. A limit already reached is remembered in
+  searches and at most 14 model calls in all: the drafting steps, the verifier (the same Gemini
+  model, since the demo has no other key), the one repair round and the verifier's second read.
+  Every call is counted and traced; a draft the verifier leaves with no supported claim shows
+  only the local cascade's answer. A limit already reached is remembered in
   the process, so refused requests cost no BigQuery query. Past a
   limit, without a key, or on a model error the page shows only the local cascade's answer for
   the pasted text. Personal data is masked before any model sees the text, as described in
@@ -569,7 +572,7 @@ the same billing account, so other free-tier use on that account leaves less for
 | BigQuery | 1 TiB of queries, 10 GiB of storage | At most 200 live requests a day, each with one count and one INSERT (at most 16 MiB billed each) and at most four case searches (at most 24 MiB each): under 800 GiB in a month at the daily limit. Rows are added with INSERT queries, not streaming inserts, which have no free tier. Loads are free; the tables hold about 22 MB. |
 | Artifact Registry | 0.5 GB of storage | One image of at most 450 MiB compressed, which CI checks. Deploys delete the older images and a cleanup policy keeps only the newest. Vulnerability scanning, billed per image, is off. |
 | Secret Manager | 6 active secret versions, 10,000 access operations | Two versions (the placeholder and the key); the bootstrap destroys older keys. An instance reads the key once when it starts. |
-| Cloud Trace | 2.5 million spans ([pricing](https://cloud.google.com/products/observability/pricing)) | Spans only for live requests: about 12 each (the recorded agent runs average 5.8 model calls), so about 75,000 a month at the daily limit. |
+| Cloud Trace | 2.5 million spans ([pricing](https://cloud.google.com/products/observability/pricing)) | Spans only for live requests: about 17 each at the 7.6 model calls the recorded Gemini `agent_v2` runs average, and at most about 25 at the 14-call cap, so about 100,000 a month at the daily limit and at most 150,000. |
 | Cloud Logging | 50 GiB per project ([pricing](https://cloud.google.com/products/observability/pricing)) | A request log entry and an access log line per request, about 2 KB; the spend cap pauses Cloud Run long before 50 GiB. |
 | Pub/Sub, Eventarc, Workflows | 10 GiB of messages; Pub/Sub events free ([pricing](https://cloud.google.com/eventarc/pricing)); 5,000 internal steps ([pricing](https://cloud.google.com/workflows/pricing)) | The billing stop: a budget message of about 1 KB every 20 to 25 minutes, so at most about 2,200 a month. In a live run, Google's `internal_step_count` metric counted one workflow step per message (two once it unlinks billing), although the execution history also lists each function call in the check as an entry. |
 | Cloud Storage | 5 GB-months in us-central1, us-east1 or us-west1 | The Terraform state, a few kilobytes; the bootstrap refuses other regions. |
@@ -638,3 +641,44 @@ the same 98 Gemini drafts under both judges: Sonnet marked 26 faithful where Sol
 two agree on 80 of the 98 (Cohen's kappa 0.45, moderate). Sonnet is the more lenient judge on the
 same drafts, yet it still marks far fewer Gemini drafts faithful (26%) than Luna's (83%), so that
 gap is mostly the drafts and not only the judge.
+
+### Verify and repair (`agent_v2`)
+
+`agent_v2` (`prompts/agent_v2.md`) tells the drafter to copy what a source states and to draw
+no rule from one past case, then adds a verifier after the code check of the citations. The
+verifier (`prompts/verify_v1.md`) reads each claim against the text it cites. A claim it cannot
+support is sent back once, in one repair round, and the rewrite is verified again; a claim still
+unsupported is dropped. A draft with no supported claim, or one the verifier gave no verdict on,
+is not delivered. Per decision 5 the verifier is never from the drafter's provider and is never
+one of the judges: Gemini verifies Haiku's and Luna's drafts, Haiku verifies Gemini's
+(`src/triage_copilot/agent/verifier.py`). The same 100 gold complaints were drafted again and
+judged by the same judges as before (Sol for Haiku and Gemini, Sonnet for Luna), so the rows
+differ only in the prompt and the verifier. Drafts are in `results/agent/drafts_v2.jsonl`.
+
+<!-- agent-v2:start -->
+| Draft model | Prompt | Delivered | Faithful drafts, of those judged (95% CI) | Faithful, of 100 complaints (95% CI) | Supported claims | US$ per 1,000 drafts | Seconds per draft |
+|---|---|---:|---|---|---:|---:|---:|
+| claude-haiku-5-5 | agent_v1 | 100/100 | 8/100 (4% to 15%) | 8/100 (4% to 15%) | 380/585 | 2.20 | 11.5 |
+| claude-haiku-5-5 | agent_v2, verified by gemini-3.1-flash-lite | 100/100 | 59/100 (49% to 68%) | 59/100 (49% to 68%) | 446/492 | 3.92 | 16.1 |
+| gemini-3.1-flash-lite | agent_v1 | 98/100 | 14/98 (9% to 23%) | 14/100 (9% to 22%) | 332/494 | 3.80 | 6.7 |
+| gemini-3.1-flash-lite | agent_v2, verified by claude-haiku-5-5 | 100/100 | 79/100 (70% to 86%) | 79/100 (70% to 86%) | 413/436 | 5.45 | 13.2 |
+| gpt-6-luna | agent_v1 | 100/100 | 83/100 (74% to 89%) | 83/100 (74% to 89%) | 441/458 | 1.29 | 13.9 |
+| gpt-6-luna | agent_v2, verified by gemini-3.1-flash-lite | 100/100 | 97/100 (92% to 99%) | 97/100 (92% to 99%) | 390/393 | 1.94 | 12.8 |
+<!-- agent-v2:end -->
+
+- Faithful drafts rose from 8 to 59 of 100 for Haiku, from 14 to 79 for Gemini and from 83 to 97
+  for Luna; none of the three intervals overlaps its earlier one. Under the second judge,
+  Sonnet, Gemini's drafts score 92 of 100 (85% to 96%), against 26 of 98 before.
+- Part of the gain is shorter drafts: the verifier dropped 30 claims for Haiku, 27 for Gemini and
+  9 for Luna, and mean claims per draft fell from 5.9 to 4.9, from 5.0 to 4.4 and from 4.6 to 3.9.
+  A draft that says less is easier to support.
+- The verifier found something to repair in 75 of Haiku's drafts, 62 of Gemini's and 23 of Luna's.
+  No draft was left without a supported claim, so all 100 of each model were delivered.
+- It costs more and takes longer: US$ per 1,000 drafts rose from 2.20 to 3.92 (Haiku), from 3.80
+  to 5.45 (Gemini) and from 1.29 to 1.94 (Luna), of which the verifier is 0.97, 1.14 and 0.55.
+  Seconds per draft is the model time of one draft's calls in sequence, from the recorded
+  latencies; p95 is 21.6, 19.4 and 18.8 s for the three.
+- The verifier and the judge are different models but can share a provider's habits: Haiku
+  verifies Gemini's drafts and is from the provider of Sonnet, the second judge. The rates are
+  still provisional until a person rates 30 drafts.
+
