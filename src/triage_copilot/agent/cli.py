@@ -12,6 +12,7 @@ from pathlib import Path
 
 from triage_copilot.agent import pipeline as PL
 from triage_copilot.agent.index import build_index
+from triage_copilot.agent.verdicts import agreement
 from triage_copilot.evals import config as EC
 from triage_copilot.evals.budget import write_spend_csv
 from triage_copilot.evals.cache import Cache
@@ -155,22 +156,6 @@ def cmd_review_sample(args) -> int:
     out.write_text(json.dumps([{"id": r["id"], "model": r["model"]} for r in pick]), "utf-8")
     print(f"{len(pick)} drafts to rate, written to {out}")
     return 0
-
-
-def agreement(rows: list[dict], ratings: dict[tuple[int, str], bool]) -> dict:
-    judged = [(r, ratings[(r["id"], r["model"])]) for r in rows if (r["id"], r["model"]) in ratings]
-    judged = [(r, h) for r, h in judged if PL.faithful(r) is not None]
-    stats = PL.agreement_stats([bool(PL.faithful(r)) for r, _ in judged], [h for _, h in judged])
-    return {
-        "n": stats["n"],
-        "agree": stats["agree"],
-        "agreement": stats["agreement"],
-        "kappa": stats["kappa"],
-        "judge_faithful": stats["first_faithful"],
-        "human_faithful": stats["second_faithful"],
-        "both_faithful": stats["both_faithful"],
-        "both_unfaithful": stats["both_unfaithful"],
-    }
 
 
 def cmd_agreement(args) -> int:

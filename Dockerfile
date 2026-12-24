@@ -30,6 +30,8 @@ COPY --from=build /app /app
 WORKDIR /app
 RUN useradd --create-home app
 USER app
-ENV PORT=8080 TRIAGE_TRACE=gcp TRIAGE_WORK_DIR=/tmp
+# Gradio otherwise calls api.gradio.app at startup and reports usage, which the privacy notice
+# does not mention.
+ENV PORT=8080 TRIAGE_TRACE=gcp TRIAGE_WORK_DIR=/tmp GRADIO_ANALYTICS_ENABLED=False
 EXPOSE 8080
 CMD ["/opt/venv/bin/triage-demo", "serve"]

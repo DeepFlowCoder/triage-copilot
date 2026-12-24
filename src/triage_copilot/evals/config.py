@@ -8,6 +8,10 @@ from pathlib import Path
 
 import yaml
 
+# The models whose answers must all agree before a gold label is trusted; the Bandeja shows the
+# same trio, so it lives here and not beside the CLI that imports litellm.
+STRONG_VOTERS = ("gemini-4-hydrogen", "claude-sonnet-5-5", "gpt-6-2-sol")
+
 ROOT = Path(__file__).resolve().parents[3]
 PRICES = ROOT / "config" / "prices.yaml"
 RESULTS = ROOT / "results"

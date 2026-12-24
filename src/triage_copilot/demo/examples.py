@@ -10,7 +10,6 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from triage_copilot.agent import pipeline as PL
 from triage_copilot.agent.index import Index, load_index
 from triage_copilot.cascade import llm as cascade_llm
 from triage_copilot.cascade import model as M
@@ -43,6 +42,10 @@ def _spread_by_label(rows: list[dict], n: int) -> list[dict]:
 
 
 def build(index: Index | None = None) -> list[dict]:
+    # Only the offline build needs the pipeline, which imports google.adk and litellm; the app
+    # imports this module for the examples file and must start without them.
+    from triage_copilot.agent import pipeline as PL
+
     index = index or load_index()
     registry = EC.load_registry()
     gold = {

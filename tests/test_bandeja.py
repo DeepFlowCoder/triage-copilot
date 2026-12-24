@@ -9,7 +9,7 @@ import gradio as gr
 import pytest
 from fastapi.testclient import TestClient
 
-from triage_copilot.agent.cli import agreement
+from triage_copilot.agent.verdicts import agreement
 from triage_copilot.demo import app as A
 from triage_copilot.demo.bandeja import EXAMPLES_LOG, load_routing
 from triage_copilot.demo.limits import Limiter, MemoryUsage

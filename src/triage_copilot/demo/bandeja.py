@@ -23,11 +23,10 @@ from pathlib import Path
 import yaml
 
 from triage_copilot.agent import corpus as C
-from triage_copilot.agent import pipeline as PL
-from triage_copilot.agent.cli import agreement
+from triage_copilot.agent.verdicts import agreement, faithful
 from triage_copilot.evals import config as EC
 from triage_copilot.evals import metrics as M
-from triage_copilot.evals.cli import STRONG_VOTERS
+from triage_copilot.evals.config import STRONG_VOTERS
 from triage_copilot.evals.sets import ReviewError, load_set, parse_review
 
 ROUTING = EC.ROOT / "config" / "routing.yaml"
@@ -414,5 +413,5 @@ class Bandeja:
             "decisions": len(review),
             "models": models,
             "agreement": agreement(self.draft_rows(), ratings),
-            "judge_drafts": len([r for r in self.draft_rows() if PL.faithful(r) is not None]),
+            "judge_drafts": len([r for r in self.draft_rows() if faithful(r) is not None]),
         }
