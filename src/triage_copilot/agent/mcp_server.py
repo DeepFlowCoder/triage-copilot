@@ -2,8 +2,10 @@
 
 Every tool is read-only: nothing is sent anywhere but the model provider, the embedding
 service and the verifier's provider (draft_reply), and nothing is written to the repository.
-Calls it makes are cached under the user's cache folder (TRIAGE_MCP_CACHE) so the committed
-evaluation files stay untouched.
+Each tool masks personal data before any of them sees the text and refuses, as the demo does,
+whatever the repository's own check (`data/pii.py`) still finds in the masked text. Calls are
+cached under the user's cache folder (TRIAGE_MCP_CACHE) for 30 days, masked text only
+(`agent/mcp_cache.py`); TRIAGE_MCP_NO_CACHE=1 keeps them in memory instead.
 """
 
 from __future__ import annotations
@@ -11,16 +13,23 @@ from __future__ import annotations
 import os
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from triage_copilot.agent import mcp_cache as MC
 from triage_copilot.agent import pipeline as PL
 from triage_copilot.agent import verifier as V
+from triage_copilot.agent.embed import QueryEmbedder
+from triage_copilot.data.pii import find_pii
 from triage_copilot.evals import prompt as P
+from triage_copilot.evals.cache import Cache
 from triage_copilot.evals.config import Model
+
+if TYPE_CHECKING:
+    from triage_copilot.privacy.mask import Masked
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 READ_ONLY = ToolAnnotations(
@@ -43,16 +52,19 @@ def cache_root() -> Path:
     return Path(os.environ.get("TRIAGE_MCP_CACHE", default))
 
 
+def cache_on() -> bool:
+    return os.environ.get("TRIAGE_MCP_NO_CACHE", "").strip().lower() not in ("1", "true", "yes")
+
+
 @lru_cache(maxsize=1)
 def context() -> PL.Context:
     root = cache_root()
-    return PL.make_context(
-        offline=False,
-        eval_cache_dir=root / "evals",
-        agent_cache_dir=root / "agent",
-        query_cache=root / "queries.jsonl",
-        version=PL.V2,
-    )
+    MC.prune(root)
+    if cache_on():
+        caches = MC.DailyCache(root / "evals"), MC.DailyCache(root / "agent"), MC.DailyQueries(root)
+    else:
+        caches = Cache(None), Cache(None), QueryEmbedder(None)
+    return PL.context_from(*caches, offline=False, version=PL.V2)
 
 
 def model_name() -> str:
@@ -97,15 +109,37 @@ def _require_keys(ctx: PL.Context, *models: Model, embeds: bool = False) -> None
         )
 
 
+def _masked(text: str) -> Masked:
+    """The text with personal data replaced by placeholders, or an error before any call.
+
+    Also deletes cache files past their 30 days, so a server left running keeps that promise.
+    """
+    # Imported here: Presidio and spaCy take seconds to load, and listing the tools needs neither.
+    from triage_copilot.privacy.mask import get_masker
+
+    MC.prune(cache_root())
+    masked = get_masker().mask(text)
+    left = find_pii(masked.text)
+    if left:
+        raise ToolError(
+            "the text still holds personal data the masking could not replace "
+            f"({', '.join(left)}); nothing was sent. Remove it and try again."
+        )
+    return masked
+
+
 @mcp.tool(annotations=READ_ONLY)
 def classify_complaint(complaint: str) -> dict[str, Any]:
-    """Classify a consumer complaint into a problem label and a product label with a confidence."""
+    """Classify a consumer complaint into a problem label and a product label with a confidence.
+
+    Personal data is masked first; `masked` counts what was replaced, by type.
+    """
+    masked = _masked(_complaint(complaint))
     ctx = context()
-    text = _complaint(complaint)
     model = ctx.registry.models[model_name()]
     _require_keys(ctx, model)
     runner = ctx.triage()
-    entry = runner.answer(model, text)
+    entry = runner.answer(model, masked.text)
     answer = P.parse_answer(entry.raw, runner.problems, runner.prods)
     if answer is None:
         raise ToolError("the model returned no valid classification")
@@ -114,18 +148,23 @@ def classify_complaint(complaint: str) -> dict[str, Any]:
         "product": answer.product,
         "confidence": answer.confidence,
         "reason": answer.reason,
+        "masked": masked.counts,
     }
 
 
 @mcp.tool(annotations=READ_ONLY)
-def search_cases(query: str, top_k: int = 4) -> list[dict]:
-    """Find past CFPB complaints similar to a description, with how the company responded."""
+def search_cases(query: str, top_k: int = 4) -> dict[str, Any]:
+    """Find past CFPB complaints similar to a description, with how the company responded.
+
+    Personal data in the description is masked first; `masked` counts what was replaced, by type.
+    """
     from triage_copilot.agent import corpus as C
 
+    masked = _masked(query)
     ctx = context()
     _require_keys(ctx, embeds=True)
-    hits = ctx.index.search(ctx.embed(query), C.CASE, max(1, min(top_k, 6)))
-    return [
+    hits = ctx.index.search(ctx.embed(masked.text), C.CASE, max(1, min(top_k, 6)))
+    cases = [
         {
             "id": h.doc.id,
             "problem": h.doc.meta["label"],
@@ -135,6 +174,7 @@ def search_cases(query: str, top_k: int = 4) -> list[dict]:
         }
         for h in hits
     ]
+    return {"cases": cases, "masked": masked.counts}
 
 
 @mcp.tool(annotations=READ_ONLY)
@@ -145,12 +185,15 @@ def draft_reply(complaint: str) -> dict[str, Any]:
     policy. A second model from another provider then checks each claim against its cited text;
     a claim it cannot support is rewritten once or removed. A draft that fails the citation
     checks, or has no supported claim left, is not returned.
+
+    Personal data is masked first, so the reply may hold placeholders such as [PERSON];
+    `masked` counts what was replaced, by type.
     """
+    masked = _masked(_complaint(complaint))
     ctx = context()
-    text = _complaint(complaint)
     model = ctx.registry.models[model_name()]
     _require_keys(ctx, model, V.verifier_for(model, ctx.registry), embeds=True)
-    res = ctx.drafter(model.name).draft(text)
+    res = ctx.drafter(model.name).draft(masked.text)
     if not res.delivered or res.check.draft is None:
         raise ToolError(
             "no draft passed the citation and verification checks: " + "; ".join(res.check.errors)
@@ -162,6 +205,7 @@ def draft_reply(complaint: str) -> dict[str, Any]:
         "reply": d.text(),
         "claims": [{"text": c.text, "cites": list(c.cites)} for c in d.claims],
         "sources": sources,
+        "masked": masked.counts,
     }
 
 

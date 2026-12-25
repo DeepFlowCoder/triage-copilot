@@ -69,17 +69,28 @@ def embed_documents(texts: list[str], progress=None) -> np.ndarray:
 
 
 class QueryEmbedder:
-    """Query vectors from the cache; `online=False` makes a cache miss an error."""
+    """Query vectors from the cache; `online=False` makes a cache miss an error.
 
-    def __init__(self, path: Path = QUERY_CACHE, online: bool = True):
+    `path=None` keeps the vectors in memory only: no file is read or written.
+    """
+
+    def __init__(self, path: Path | None = QUERY_CACHE, online: bool = True):
         self.path = path
         self.online = online
         self._lock = threading.Lock()
         self._vectors: dict[str, np.ndarray] = {}
-        if path.exists():
-            for line in path.read_text(encoding="utf-8").splitlines():
+        for cached in self.files():
+            for line in cached.read_text(encoding="utf-8").splitlines():
                 row = json.loads(line)
                 self._vectors[row["key"]] = np.array(row["v"], dtype=np.float32)
+
+    def files(self) -> list[Path]:
+        """The cache files read at start."""
+        return [self.path] if self.path is not None and self.path.exists() else []
+
+    def file(self) -> Path | None:
+        """The file a new vector is appended to; None keeps it in memory only."""
+        return self.path
 
     def __call__(self, text: str) -> np.ndarray:
         key = _key(text)
@@ -94,8 +105,10 @@ class QueryEmbedder:
         vec = np.array([round(float(x), 5) for x in _call([text])[0]], dtype=np.float32)
         with self._lock:
             self._vectors[key] = vec
-            self.path.parent.mkdir(parents=True, exist_ok=True)
-            row = {"key": key, "v": [float(x) for x in vec]}
-            with self.path.open("a", encoding="utf-8") as f:
-                f.write(json.dumps(row) + "\n")
+            target = self.file()
+            if target is not None:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                row = {"key": key, "v": [float(x) for x in vec]}
+                with target.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps(row) + "\n")
         return vec

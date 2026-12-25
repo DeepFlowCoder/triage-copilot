@@ -610,6 +610,10 @@ recognizers; person names come from spaCy's small English and Spanish models
 still finds anything in the masked text, the demo refuses as it did before masking existed, so
 the demo is never weaker than that refusal.
 
+The MCP server masks and refuses the same way before `classify_complaint`, `search_cases` and
+`draft_reply`, and caches only masked calls for 30 days
+([docs/mcp/README.md](docs/mcp/README.md#personal-data)).
+
 Masking is measured on the 200 gold complaints and their Spanish mirror. Each complaint gets
 three fake values of different types, generated from a fixed seed every time the command runs
 and never committed. Recall counts an injected value only when spans of its type cover all
