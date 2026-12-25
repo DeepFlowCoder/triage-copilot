@@ -171,16 +171,17 @@ def test_an_exported_review_is_read_by_load_review_and_rescoring_and_agreement(c
     assert q["agreement"]["agree"] == 1
 
 
-def test_translation_review_is_written_in_its_documented_shape(client):
+def test_translation_review_is_written_in_its_documented_shape_without_the_reviewers_name(client):
+    # Approved privacy plan: the docs say to commit this file to the public repository.
     files = client.post(
         "/api/bandeja/export", json={"log": [line(CID, "translation", "fine")]}
     ).json()
     assert json.loads(files["translation_review.jsonl"]) == {
         "id": CID,
         "translation": "fine",
-        "reviewer": WHO,
         "at": WHEN,
     }
+    assert all(WHO not in text for text in files.values())
 
 
 def test_a_draft_with_one_claim_unrated_is_not_exported_as_a_rating(client):

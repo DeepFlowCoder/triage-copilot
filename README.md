@@ -535,7 +535,8 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   public demo and in a team file with `--review-log` (no sign-in: internal networks only).
   **Exportar archivos** writes `data/gold_review.jsonl`, `data/judge_ratings.jsonl` and
   `data/translation_review.jsonl`, which `triage-evals run --offline` and
-  `triage-agent agreement` read; **Calidad** recomputes accuracy per model and person-judge kappa
+  `triage-agent agreement` read; they hold decisions, not reviewer names, so they can be
+  committed to a public repository; **Calidad** recomputes accuracy per model and person-judge kappa
   with `POST /api/quality` and no model call. The page is static and uses no Gradio session
   memory, which would keep the Cloud Run instance billed
   ([decision 8](docs/decisions/0008-bandeja-corrections-without-session-memory.md),

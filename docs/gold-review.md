@@ -100,10 +100,11 @@ final label equals the CFPB label, `relabel` when it differs and `drop` for **No
 `data/translation_review.jsonl`, one object per complaint whose Spanish mirror was checked:
 
 ```
-{"id": 10000001, "translation": "fine", "reviewer": "Ana", "at": "2026-12-22T10:00:00+00:00"}
+{"id": 10000001, "translation": "fine", "at": "2026-12-22T10:00:00+00:00"}
 ```
 
-`translation` is `fine` or `wrong`. Nothing reads this file yet; it records which mirrors a person
+`translation` is `fine` or `wrong`. The reviewer's name stays in the correction log and out of
+this file, which is meant to be committed. Nothing reads this file yet; it records which mirrors a person
 found faithful, so a later change can drop or retranslate the `wrong` ones.
 
 `data/judge_ratings.jsonl` is described in [judge-review.md](judge-review.md).
