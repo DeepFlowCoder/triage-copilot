@@ -18,6 +18,7 @@ from triage_copilot.data.pii import find_pii
 from triage_copilot.demo import examples as EX
 from triage_copilot.demo import roi as R
 from triage_copilot.demo import texts as T
+from triage_copilot.demo.hardening import Hardening
 from triage_copilot.demo.limits import Limiter, MemoryUsage, visitor_id
 from triage_copilot.evals import config as EC
 
@@ -322,6 +323,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     # Before the Gradio mount at "/", which would otherwise answer every path.
     bandeja_routes.mount(app, demo, settings.review_log)
+    app.add_middleware(Hardening)
     return gr.mount_gradio_app(app, build_blocks(demo), path="/")
 
 
