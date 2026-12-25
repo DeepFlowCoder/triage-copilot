@@ -478,6 +478,36 @@ fails if the committed file stops matching its pin, if a fresh measurement diffe
 | ACCOUNT | es | 97 | 100.0 | 82.9 |
 <!-- pii:end -->
 
+#### Optional GLiNER recognizer (a separate row, off by default)
+
+Set `TRIAGE_GLINER=1` where the MCP server starts and install the `gliner` dependency group
+(`uv sync --group gliner`) and the server also runs `urchade/gliner_multi_pii-v1` (Apache-2.0, pinned at one
+commit) beside the rules, on this computer, with a span filter (a person must be capitalized and
+not a pronoun or an X redaction; an email needs an @; an address a digit; a card, phone, SSN or
+account at least four digits). It is never in the demo or its container image. The text never
+leaves the computer. The first use downloads about 1.1 GB of weights (and the base model's tokenizer
+files, a few MB, each at a pinned commit) from Hugging Face; later runs read them from the local cache
+and work offline. These numbers are from `uv run --group gliner triage-privacy gliner-eval --write`, on the
+heldout half read once; the table above is the default masking and does not change.
+
+<!-- pii-gliner:start -->
+**Optional GLiNER, heldout half:** recall 95.1 %, precision 60.2 % over 864 values, against 83.9 % and 70.8 % for the default masking. `urchade/gliner_multi_pii-v1` (Apache-2.0) at revision `1fcf13e`, threshold 0.5, after the span filter, beside the rules and the spaCy models en_core_web_md and es_core_news_md.
+
+| Entity | Values | Recall % | Precision % |
+|---|---:|---:|---:|
+| CARD | 55 | 98.2 | 80.6 |
+| EMAIL | 58 | 94.8 | 40.3 |
+| PHONE | 68 | 97.1 | 80.2 |
+| SSN | 43 | 97.7 | 69.4 |
+| PERSON | 350 | 96.3 | 48.6 |
+| ADDRESS | 229 | 93.4 | 83.2 |
+| ACCOUNT | 61 | 88.5 | 71.1 |
+
+**On the real gold complaints** (already redacted by the CFPB, so what it masks is almost all false positive): 0.2 % of English and 0.32 % of Spanish characters masked, 21 of 200 English complaints touched.
+
+**Cost:** median 1.76 s per complaint on 1 CPU thread (90th percentile 3.66 s) and 1.04 s on 4 (60 English complaints); peak memory 3,337 MB.
+<!-- pii-gliner:end -->
+
 The injected values follow common formats and sentence templates the rules were written
 against, so recall on real pastes will be lower than this table; names are the weakest type, and
 a lone first name is masked only in the cases listed above. Treat masking as risk reduction, not anonymization.

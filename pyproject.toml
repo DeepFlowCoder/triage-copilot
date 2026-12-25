@@ -37,6 +37,11 @@ train = ["mlflow>=3.18.1"]
 # Local embeddings for the triage_v2 neighbours and the encoder fine-tune; CPU-only torch, kept out
 # of the container image like `train`.
 encoder = ["sentence-transformers>=5.1.0", "torch>=2.8.0", "transformers>=4.57.0"]
+# Optional local GLiNER recognizer for the MCP server (TRIAGE_GLINER=1), measured by
+# `triage-privacy gliner-eval`. Pulls torch and onnxruntime; kept out of the container image and off unless the setting asks for it.
+# sentencepiece 0.2.3 is built against protobuf 7 and cannot read the tokenizer next to the
+# protobuf 6 that google-cloud-* pins, so transformers falls to a tiktoken path that fails.
+gliner = ["presidio-analyzer[gliner]>=2.2.362", "sentencepiece<0.2.3"]
 report = [
     "matplotlib>=3.11.2",
 ]
@@ -88,5 +93,8 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Browser journeys need Chrome and a running app; ci.yml runs them with `pytest -m e2e`.
-addopts = "-m 'not e2e'"
-markers = ["e2e: a person's journey in a real browser against the local app"]
+addopts = "-m 'not e2e and not gliner'"
+markers = [
+    "e2e: a person's journey in a real browser against the local app",
+    "gliner: needs the gliner dependency group and its 1.1 GB of weights in the Hugging Face cache",
+]

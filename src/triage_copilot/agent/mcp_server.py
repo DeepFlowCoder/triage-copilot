@@ -114,10 +114,15 @@ def _masked(text: str) -> Masked:
     Also deletes cache files past their 30 days, so a server left running keeps that promise.
     """
     # Imported here: Presidio and spaCy take seconds to load, and listing the tools needs neither.
+    from triage_copilot.privacy.gliner import GlinerUnavailable, enabled
     from triage_copilot.privacy.mask import get_masker
 
     MC.prune(cache_root())
-    masked = get_masker().mask(text)
+    try:
+        masked = get_masker(enabled()).mask(text)
+    except GlinerUnavailable as exc:
+        # Fails closed: a person who turned GLiNER on expects it, so rules alone must not stand in.
+        raise ToolError(f"{exc}. Nothing was sent.") from exc
     left = find_pii(masked.text)
     if left:
         raise ToolError(
