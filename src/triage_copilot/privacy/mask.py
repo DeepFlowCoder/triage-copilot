@@ -542,9 +542,7 @@ def _masker(gliner: bool) -> Masker:
     return Masker(gliner)
 
 
-def get_masker(gliner: bool | None = None) -> Masker:
-    """The shared masker. GLiNER joins the rules only when asked: `gliner=True`, or the
-    `TRIAGE_GLINER` setting when `gliner` is None. The public demo passes False."""
-    from triage_copilot.privacy import gliner as G
-
-    return _masker(G.enabled() if gliner is None else gliner)
+def get_masker(gliner: bool = False) -> Masker:
+    """The shared masker: the rules, and GLiNER too only when a caller asks. The server reads
+    `TRIAGE_GLINER` and asks; the demo, the evaluation and the published tables never do."""
+    return _masker(gliner)

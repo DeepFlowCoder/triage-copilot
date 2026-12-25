@@ -20,7 +20,7 @@ import time
 from triage_copilot.evals import config as C
 from triage_copilot.privacy import evaluate, gliner, independent
 from triage_copilot.privacy.entities import ENTITIES
-from triage_copilot.privacy.mask import Masker
+from triage_copilot.privacy.mask import SPACY_MODELS, Masker
 
 RESULT = C.RESULTS / "pii_masking_gliner.json"
 START, END = "<!-- pii-gliner:start -->", "<!-- pii-gliner:end -->"
@@ -91,6 +91,7 @@ def measure() -> dict:
     masker = Masker(gliner=True)
     masker.mask("warm up", "en")  # loads the weights; their download is not a per-complaint cost
     result = {
+        "spacy_models": list(SPACY_MODELS.values()),
         "model": gliner.MODEL,
         "revision": gliner.REVISION,
         "threshold": gliner.THRESHOLD,
@@ -137,7 +138,8 @@ def block(saved: dict, default: dict) -> str:
         f"**Optional GLiNER, heldout half:** recall {recall} %, precision {precision} % over "
         f"{n} values, against {base['recall']} % and {base['precision']} % for the default "
         f"masking. `{saved['model']}` (Apache-2.0) at revision `{saved['revision'][:7]}`, "
-        f"threshold {saved['threshold']}, after the span filter, beside the rules.\n\n"
+        f"threshold {saved['threshold']}, after the span filter, beside the rules and the spaCy "
+        f"models {' and '.join(saved['spacy_models'])}.\n\n"
         "| Entity | Values | Recall % | Precision % |\n|---|---:|---:|---:|\n"
         f"{per_type}\n\n"
         f"**On the real gold complaints** (already redacted by the CFPB, so what it masks is "

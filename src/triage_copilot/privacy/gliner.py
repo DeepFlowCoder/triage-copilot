@@ -25,7 +25,11 @@ REVISION = "1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d"
 TOKENIZER = "microsoft/mdeberta-v3-base"
 TOKENIZER_REVISION = "a0484667b22365f84929a935b5e50a51f71f159d"
 THRESHOLD = 0.5
-CHUNK_CHARS = 1200
+# The model reads at most 384 words per text and silently drops the rest (`max_len` in its config).
+# A word is a run of letters and digits or one other symbol, as in GLiNER's own splitter; a
+# margin covers the splitter's finer handling of combining marks.
+CHUNK_WORDS = 300
+_WORD = re.compile(r"\w+(?:[-_]\w+)*|\S")
 
 # The model's free-text labels, mapped to the masking's seven types.
 LABELS = {
@@ -92,6 +96,39 @@ def keep(entity: str, span: str, not_names: frozenset[str] = frozenset()) -> boo
     return len(re.sub(r"\D", "", span)) >= _MIN_DIGITS
 
 
+_PINNED_DIR = None  # keeps the folder of `_model` alive for the life of the process
+
+
+def _pinned_folder() -> str:
+    """A folder with the model's files at REVISION whose config names the tokenizer's pinned local
+    snapshot instead of its Hugging Face name.
+
+    GLiNER reads `model_name` from the config twice, for the tokenizer and for the encoder's
+    config, and fetches both by name from the base model's moving main branch; a local path makes
+    both read the snapshot at TOKENIZER_REVISION. Both snapshots resolve from the local cache when
+    offline."""
+    global _PINNED_DIR
+    import json
+    import tempfile
+    from pathlib import Path
+
+    from huggingface_hub import snapshot_download
+
+    weights = Path(snapshot_download(MODEL, revision=REVISION))
+    tokenizer = snapshot_download(
+        TOKENIZER, revision=TOKENIZER_REVISION, allow_patterns=["*.json", "spm.model"]
+    )
+    _PINNED_DIR = tempfile.TemporaryDirectory(prefix="triage-gliner-")
+    folder = Path(_PINNED_DIR.name)
+    for item in weights.iterdir():
+        if item.name != "gliner_config.json":
+            (folder / item.name).symlink_to(item.resolve())
+    config = json.loads((weights / "gliner_config.json").read_text(encoding="utf-8"))
+    config["model_name"] = tokenizer
+    (folder / "gliner_config.json").write_text(json.dumps(config), encoding="utf-8")
+    return str(folder)
+
+
 @lru_cache(maxsize=1)
 def _model():
     """One copy of the weights for both languages' recognizers (about 2.3 GB resident)."""
@@ -99,38 +136,29 @@ def _model():
         from gliner import GLiNER
     except ImportError as exc:
         raise GlinerUnavailable(
-            f"{SETTING} is on but GLiNER is not installed; run `uv sync --group gliner`. "
-            "Nothing was masked."
+            f"{SETTING} is on but GLiNER is not installed; run `uv sync --group gliner`"
         ) from exc
-
-    class Pinned(GLiNER):
-        # `_get_tokenizer_source` is private: GLiNER offers no public way to pin the tokenizer.
-        # tests/test_masking_gliner.py loads the real weights, so a rename there fails loudly.
-        @classmethod
-        def _get_tokenizer_source(cls, config):
-            from huggingface_hub import snapshot_download
-
-            return snapshot_download(
-                TOKENIZER,
-                revision=TOKENIZER_REVISION,
-                allow_patterns=["*.json", "spm.model"],
-            )
-
-    model = Pinned.from_pretrained(MODEL, revision=REVISION)
+    model = GLiNER.from_pretrained(_pinned_folder())
     model.eval()
     return model
 
 
+def chunks(text: str) -> list[tuple[int, int]]:
+    """(start, end) of consecutive pieces of `text`, none longer than CHUNK_WORDS words."""
+    starts = [m.start() for m in _WORD.finditer(text)]
+    cuts = [0, *starts[CHUNK_WORDS::CHUNK_WORDS], len(text)]
+    return [(a, b) for a, b in zip(cuts, cuts[1:], strict=False) if text[a:b].strip()]
+
+
 def recognizer(language: str, not_names: frozenset[str] = frozenset()):
-    """A Presidio recognizer for `language`. Importing it needs the `gliner` dependency group."""
-    try:
-        from presidio_analyzer.chunkers import CharacterBasedTextChunker
-        from presidio_analyzer.predefined_recognizers import GLiNERRecognizer
-    except ImportError as exc:
-        raise GlinerUnavailable(
-            f"{SETTING} is on but presidio-analyzer[gliner] is not installed; "
-            "run `uv sync --group gliner`. Nothing was masked"
-        ) from exc
+    """A Presidio recognizer for `language`, reading the shared model."""
+    from presidio_analyzer.chunkers import BaseTextChunker
+    from presidio_analyzer.chunkers.base_chunker import TextChunk
+    from presidio_analyzer.predefined_recognizers import GLiNERRecognizer
+
+    class WordChunker(BaseTextChunker):
+        def chunk(self, text):
+            return [TextChunk(text=text[a:b], start=a, end=b) for a, b in chunks(text)]
 
     class FilteredGliner(GLiNERRecognizer):
         def load(self) -> None:
@@ -149,5 +177,5 @@ def recognizer(language: str, not_names: frozenset[str] = frozenset()):
         supported_language=language,
         threshold=THRESHOLD,
         map_location="cpu",
-        text_chunker=CharacterBasedTextChunker(chunk_size=CHUNK_CHARS, chunk_overlap=0),
+        text_chunker=WordChunker(),
     )

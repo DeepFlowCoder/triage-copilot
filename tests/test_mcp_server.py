@@ -5,6 +5,7 @@ finds, say what was masked, and cache only masked calls for 30 days or not at al
 import asyncio
 import datetime as dt
 import json
+import sys
 
 import litellm
 import pytest
@@ -338,7 +339,7 @@ def test_text_that_still_holds_personal_data_after_masking_is_refused_and_nothin
         def mask(self, text):
             return Masked(text + f" card {CARD}", {"PERSON": 1}, "en")
 
-    monkeypatch.setattr("triage_copilot.privacy.mask.get_masker", lambda: Leaky())
+    monkeypatch.setattr("triage_copilot.privacy.mask.get_masker", lambda gliner=False: Leaky())
     complaint = english_gold()["text"]
     for name, args in (
         ("classify_complaint", {"complaint": complaint}),
@@ -349,24 +350,24 @@ def test_text_that_still_holds_personal_data_after_masking_is_refused_and_nothin
     assert (stand_ins.prompts, stand_ins.embedded, stand_ins.agent) == ([], [], [])
 
 
-def test_gliner_turned_on_but_unavailable_stops_every_tool_before_anything_is_sent(
+def test_gliner_turned_on_but_not_installed_stops_every_tool_before_anything_is_sent(
     stand_ins, monkeypatch
 ):
     """Plan part gliner-local: asked for explicitly, so rules alone must not stand in for it."""
     from triage_copilot.privacy import gliner as G
 
-    def missing():
-        raise G.GlinerUnavailable("TRIAGE_GLINER is on but GLiNER is not installed")
-
     monkeypatch.setenv(G.SETTING, "1")
-    monkeypatch.setattr(G, "_model", missing)
+    monkeypatch.setitem(sys.modules, "gliner", None)  # `import gliner` raises ImportError
+    G._model.cache_clear()
     complaint = english_gold()["text"]
     for name, args in (
         ("classify_complaint", {"complaint": complaint}),
         ("search_cases", {"query": "my wallet is frozen"}),
         ("draft_reply", {"complaint": complaint}),
     ):
-        assert error_text(M.mcp, name, **args).endswith("not installed. Nothing was sent.")
+        assert error_text(M.mcp, name, **args).endswith(
+            "GLiNER is not installed; run `uv sync --group gliner`. Nothing was sent."
+        )
     assert (stand_ins.prompts, stand_ins.embedded, stand_ins.agent) == ([], [], [])
 
 

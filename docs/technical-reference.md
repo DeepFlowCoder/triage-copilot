@@ -480,14 +480,14 @@ fails if the committed file stops matching its pin, if a fresh measurement diffe
 
 #### Optional GLiNER recognizer (a separate row, off by default)
 
-Set `TRIAGE_GLINER=1` and install the `gliner` dependency group (`uv sync --group gliner`) and the
-MCP server and the local CLI also run `urchade/gliner_multi_pii-v1` (Apache-2.0, pinned at one
+Set `TRIAGE_GLINER=1` where the MCP server starts and install the `gliner` dependency group
+(`uv sync --group gliner`) and the server also runs `urchade/gliner_multi_pii-v1` (Apache-2.0, pinned at one
 commit) beside the rules, on this computer, with a span filter (a person must be capitalized and
 not a pronoun or an X redaction; an email needs an @; an address a digit; a card, phone, SSN or
 account at least four digits). It is never in the demo or its container image. The text never
-leaves the computer. The first use downloads about 1.1 GB of weights (and the model's tokenizer
-files, a few MB, at a pinned commit) from Hugging Face; later runs read them from the local cache
-and work offline. These numbers are from `uv run triage-privacy gliner-eval --write`, on the
+leaves the computer. The first use downloads about 1.1 GB of weights (and the base model's tokenizer
+files, a few MB, each at a pinned commit) from Hugging Face; later runs read them from the local cache
+and work offline. These numbers are from `uv run --group gliner triage-privacy gliner-eval --write`, on the
 heldout half read once; the table above is the default masking and does not change.
 
 <!-- pii-gliner:start -->

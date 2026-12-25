@@ -41,8 +41,8 @@ Set `TRIAGE_GLINER=1` where your MCP client starts this server, after installing
 dependencies from a clone of the repository with `uv sync --group gliner`. The server then also
 runs the `urchade/gliner_multi_pii-v1` model (Apache-2.0, pinned at one commit) beside the rules
 and keeps only the spans that pass the filter described in the
-[technical reference](../technical-reference.md#personal-data). The same setting turns it on for
-`triage-privacy`.
+[technical reference](../technical-reference.md#personal-data). The command that measures it is
+`uv run --group gliner triage-privacy gliner-eval`; no other command reads the setting.
 
 - The text never leaves your computer: the model runs locally, and nothing but the weights'
   own download uses the network.

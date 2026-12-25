@@ -36,7 +36,11 @@ def cmd_gliner_eval(args) -> int:
     if problem:
         print(problem, file=sys.stderr)
         return 1
-    result = gliner_eval.measure()
+    try:
+        result = gliner_eval.measure()
+    except gliner_eval.gliner.GlinerUnavailable as exc:
+        print(exc, file=sys.stderr)
+        return 1
     default = evaluate.load()
     print(gliner_eval.block(result, default))
     if args.write:
@@ -87,7 +91,8 @@ def cmd_check(args) -> int:
         if gliner_eval.with_block(current, gliner_saved, saved) != current:
             print(
                 "docs/technical-reference.md GLiNER row differs from "
-                "results/pii_masking_gliner.json; run `uv run triage-privacy gliner-eval --write`",
+                "results/pii_masking_gliner.json; "
+                "run `uv run --group gliner triage-privacy gliner-eval --write`",
                 file=sys.stderr,
             )
             return 1
