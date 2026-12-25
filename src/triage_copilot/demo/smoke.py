@@ -6,11 +6,23 @@ import json
 import urllib.request
 
 MIN_EXAMPLES = 12
-TABS = ("Probar", "Evals", "ROI")
+# The navigation every page shows, as its links name them.
+PAGES = {"/": "Probar", "/evals": "Evals", "/roi": "ROI", "/bandeja": "Bandeja"}
 
 
 def _get(url: str, timeout: float) -> tuple[int, str]:
     with urllib.request.urlopen(url, timeout=timeout) as resp:
+        return resp.status, resp.read().decode("utf-8")
+
+
+def _post(url: str, payload: dict, timeout: float) -> tuple[int, str]:
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode(),
+        headers={"content-type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as resp:
         return resp.status, resp.read().decode("utf-8")
 
 
@@ -41,10 +53,16 @@ def run(base: str, timeout: float = 30.0) -> list[str]:
         example = json.loads(first)
         if not example["reply"]["claims"] or not example["cascade"]["label"]:
             problems.append("/api/examples/0: no cascade label or reply claims")
-    config = check("/config")
-    if config is not None:
-        missing = [t for t in TABS if f'"{t}"' not in config]
-        if missing:
-            problems.append(f"/config: tabs missing {missing}")
-    check("/")
+    try:
+        # A precomputed example calls no model and takes nothing from the daily limits.
+        status, body = _post(base + "/api/triage", {"example": 0}, timeout)
+        answer = json.loads(body)
+        if status != 200 or not answer["verdict"].startswith("Cascada:") or not answer["reply"]:
+            problems.append("/api/triage: no cascade verdict or reply for example 0")
+    except Exception as e:
+        problems.append(f"/api/triage: {type(e).__name__}: {e}")
+    for path, name in PAGES.items():
+        page = check(path)
+        if page is not None and f'aria-current="page">{name}</a>' not in page:
+            problems.append(f"{path}: the page does not mark {name} as the current one")
     return problems

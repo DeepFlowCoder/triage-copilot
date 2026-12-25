@@ -1,7 +1,7 @@
 """HTTP side of the Bandeja: the static page, its data, the optional team log file, Calidad.
 
-The page is plain HTML, CSS and JS served as files; nothing here uses Gradio, whose session
-memory would open a heartbeat connection and keep the Cloud Run instance billed.
+The page is plain HTML, CSS and JS served as files; it holds no per-visitor session, which would
+keep a connection open and the Cloud Run instance billed.
 """
 
 from __future__ import annotations
@@ -11,12 +11,13 @@ import threading
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse
+from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from triage_copilot.demo import app as A
 from triage_copilot.demo import limits
+from triage_copilot.demo import pages as P
 from triage_copilot.demo import texts as T
 from triage_copilot.demo.bandeja import (
     EXAMPLES_LOG,
@@ -54,8 +55,8 @@ def mount(app: FastAPI, demo: A.Demo, review_log: Path | None, bandeja: Bandeja 
             raise HTTPException(422, str(e)) from None
 
     @app.get("/bandeja", include_in_schema=False)
-    def page():
-        return FileResponse(STATIC / "index.html")
+    def page() -> HTMLResponse:
+        return HTMLResponse(P.bandeja_page(P.LIVE))
 
     @api.get("/bandeja/config")
     def config() -> dict:
@@ -63,7 +64,7 @@ def mount(app: FastAPI, demo: A.Demo, review_log: Path | None, bandeja: Bandeja 
             **bandeja.settings(),
             "storage": "file" if review_log else "browser",
             "live": demo.settings.live_key,
-            "privacy": {"notice": T.BANDEJA_PII_NOTICE, "terms_url": T.GEMINI_TERMS_URL},
+            "privacy": {"notice": T.PII_NOTICE, "terms_url": T.GEMINI_TERMS_URL},
             "limits": {
                 "per_visitor_per_day": limits.PER_VISITOR_PER_DAY,
                 "total_per_day": limits.TOTAL_PER_DAY,

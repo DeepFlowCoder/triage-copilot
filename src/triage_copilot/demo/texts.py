@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
+from triage_copilot.demo.categories import display
+
 HEADER = """# Triage Copilot
 Clasifica quejas públicas de la CFPB sobre transferencias de dinero con una cascada
 (modelo local primero, un LLM pequeño si la confianza es baja) y redacta una respuesta
 que cita casos pasados, el Reglamento E y una política sintética de soporte."""
-
-# Only the served demo has the page; the static copy builds its intro from HEADER alone.
-BANDEJA_LINK = """[Bandeja de quejas](/bandeja): el equipo de soporte de una empresa gestiona
-las quejas con el modelo y lo corrige."""
 
 PROBAR_INTRO = """Elige una de las quejas reales precalculadas o pega la tuya.
 El modo precalculado no llama a ningún modelo externo. El modo en vivo usa una clave gratuita
@@ -27,19 +25,11 @@ _LIVE_DATA_USE = (
 )
 LIVE_DATA_USE = _LIVE_DATA_USE.format(terms="sus términos")
 
+# One wording for Probar and the Bandeja, drawn as plain text with GEMINI_TERMS_URL linked after it.
 PII_NOTICE = (
-    "**Evita pegar datos personales.** Antes de usar cualquier modelo, la página sustituye "
-    "nombres, direcciones, números de cuenta o tarjeta, correos, teléfonos y SSN por marcas "
-    "como `[PERSON]` y te muestra el texto enmascarado. El enmascarado no es perfecto. "
-    + _LIVE_DATA_USE.format(terms=f"[sus términos]({GEMINI_TERMS_URL})")
-    + " Las trazas de uso se guardan."
-)
-
-# The Bandeja draws this as plain text and links GEMINI_TERMS_URL after it.
-BANDEJA_PII_NOTICE = (
     "No pegues datos personales. Antes de usar cualquier modelo se enmascaran nombres, "
     "direcciones, cuentas, tarjetas, correos, teléfonos y SSN, pero el enmascarado no es "
-    "perfecto. " + LIVE_DATA_USE
+    "perfecto. " + LIVE_DATA_USE + " Las trazas de uso se guardan."
 )
 
 PII_REFUSED = (
@@ -66,16 +56,6 @@ def mask_summary(masked) -> str:
     return f"Enmascaré {found}."
 
 
-def mask_notice(masked) -> str:
-    """The Markdown notice of the Gradio demo: what was masked and the text the models saw."""
-    if not masked.counts:
-        return ""
-    return (
-        f"**{mask_summary(masked)}** Los modelos solo vieron este texto:\n\n"
-        f"> {' '.join(masked.text.split())}\n\n"
-    )
-
-
 EVALS_INTRO = """Resultados reproducibles desde la caché de respuestas del repositorio. Exactitud
 y F1 con intervalos de confianza al 95 %, costo por 1,000 quejas y latencia."""
 
@@ -85,8 +65,7 @@ El costo del LLM por defecto es el de la tabla de evals."""
 
 def cascade_line(label: str | None, confidence: float, source: str) -> str:
     who = "modelo local" if source == "local" else "LLM de respaldo"
-    shown = label if label is not None else "(respuesta no válida)"
-    return f"Cascada: **{shown}** · confianza {confidence:.0%} · respondió el {who}."
+    return f"Cascada: {display(label)} · confianza {confidence:.0%} · respondió el {who}."
 
 
 def meter_line(result) -> str:

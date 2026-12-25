@@ -1,22 +1,23 @@
-"""The public app: FastAPI for health and examples, Gradio for the page (Probar, Evals, ROI)."""
+"""The public app: FastAPI serving the pages (Probar, Evals, ROI, Bandeja) and their API."""
 
 from __future__ import annotations
 
-import json
 import os
 import secrets
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
-import gradio as gr
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
 
 from triage_copilot.cascade import model as M
-from triage_copilot.cascade.router import SWEEP_JSON
 from triage_copilot.data.pii import find_pii
+from triage_copilot.demo import categories as CAT
 from triage_copilot.demo import examples as EX
-from triage_copilot.demo import roi as R
+from triage_copilot.demo import pages as P
 from triage_copilot.demo import texts as T
 from triage_copilot.demo.hardening import Hardening
 from triage_copilot.demo.limits import Limiter, MemoryUsage, visitor_id
@@ -29,7 +30,7 @@ if TYPE_CHECKING:
 MIN_PASTE_CHARS, MAX_PASTE_CHARS = 30, 3000
 # What Terraform stores in the secret until the owner adds the real key.
 UNSET_KEY = "unset"
-LIVE, PRECOMPUTED = "En vivo (Gemini gratuito)", "Precalculado"
+LIVE, PRECOMPUTED = "live", "precomputed"
 
 
 @dataclass
@@ -90,7 +91,7 @@ def _cloud_live_factory(project: str | None, dataset: str | None):
     return make
 
 
-def client_ip(request: gr.Request | None) -> str:
+def client_ip(request: Request | None) -> str:
     if request is None:
         return "unknown"
     forwarded = request.headers.get("x-forwarded-for", "")
@@ -98,6 +99,36 @@ def client_ip(request: gr.Request | None) -> str:
         # Cloud Run appends the real client address last; earlier entries come from the client.
         return forwarded.split(",")[-1].strip()
     return request.client.host if request.client else "unknown"
+
+
+@dataclass
+class Triage:
+    """What the page shows for one complaint."""
+
+    verdict: str
+    reply: str
+    sources: dict[str, str]
+    meter: str
+    cfpb: str | None = None  # an example's CFPB label, named beside the cascade's answer
+    masking: str = ""  # what masking did to a pasted text, empty when it found nothing
+    masked_text: str | None = None  # the text the models saw, present only when masking changed it
+    notice: str = ""  # why the local model answered, or that no external model was called
+
+    def as_json(self) -> dict:
+        return {
+            "verdict": self.verdict,
+            "cfpb": self.cfpb,
+            "masking": self.masking,
+            "masked_text": self.masked_text,
+            "notice": self.notice,
+            "reply": self.reply,
+            "sources": [{"id": i, "title": t} for i, t in self.sources.items()],
+            "meter": self.meter,
+        }
+
+
+class Refused(ValueError):
+    """A request no model may see, with the reason shown to the person."""
 
 
 class Demo:
@@ -117,58 +148,58 @@ class Demo:
             self._live = self.settings.live_factory()
         return self._live
 
-    def example_names(self) -> list[str]:
-        return [
-            f"{i + 1:02d} · {e['true_label']} ({e['language']})"
-            for i, e in enumerate(self.examples)
-        ]
-
-    def find_example(self, name: str) -> dict | None:
-        names = self.example_names()
-        return self.examples[names.index(name)] if name in names else None
-
-    def precomputed(self, example: dict, notice: str = "") -> tuple[str, str, str, str]:
+    def precomputed(self, example: dict) -> Triage:
         c = example["cascade"]
-        verdict = T.cascade_line(c["label"], c["confidence"], c["source"])
-        verdict += f"\n\nEtiqueta de la CFPB: **{example['true_label']}**."
-        sources = "\n".join(f"- `{i}`: {s['title']}" for i, s in example["sources"].items())
-        meter = "Resultado precalculado: no hizo llamadas en vivo."
-        return (notice + verdict).strip(), EX.reply_text(example), sources, meter
-
-    def local_only(self, text: str, notice: str) -> tuple[str, str, str, str]:
-        pred = self.cascade().predict([text])
-        verdict = T.cascade_line(pred.labels[0], float(pred.confidence[0]), "local")
-        return (
-            f"{notice}\n\n{verdict}".strip(),
-            "El borrador con citas necesita el modo en vivo.",
-            "",
-            "Sin llamadas a modelos de pago: solo el modelo local.",
+        return Triage(
+            verdict=T.cascade_line(c["label"], c["confidence"], c["source"]),
+            cfpb=CAT.display(example["true_label"]),
+            reply=EX.reply_text(example),
+            sources={i: s["title"] for i, s in example["sources"].items()},
+            meter="Resultado precalculado: no hizo llamadas en vivo.",
         )
 
-    def run(self, example_name: str, pasted: str, mode: str, request: gr.Request | None = None):
+    def local_only(self, text: str, notice: str, masking: str, masked_text: str | None) -> Triage:
+        pred = self.cascade().predict([text])
+        return Triage(
+            verdict=T.cascade_line(pred.labels[0], float(pred.confidence[0]), "local"),
+            reply="El borrador con citas necesita el modo en vivo.",
+            sources={},
+            meter="Sin llamadas a modelos de pago: solo el modelo local.",
+            masking=masking,
+            masked_text=masked_text,
+            notice=notice,
+        )
+
+    def run(
+        self, example: int | None, pasted: str | None, mode: str, ip: str = "unknown"
+    ) -> Triage:
+        """A precomputed example when nothing is pasted, else the pasted text: masked, then the
+        live agent within the limits, or the local cascade. Raises Refused before any model."""
         pasted = (pasted or "").strip()
-        example = self.find_example(example_name)
         if not pasted:
-            if example is None:
-                return "Elige una queja o pega una.", "", "", ""
-            return self.precomputed(example)
-        pasted, masked, refused = self.prepare(pasted)
+            if example is None or not 0 <= example < len(self.examples):
+                raise Refused("Elige una queja o pega una.")
+            return self.precomputed(self.examples[example])
+        text, masked, refused = self.prepare(pasted)
         if refused:
-            return refused, "", "", ""
-        mask_notice = T.mask_notice(masked)
+            raise Refused(refused)
+        masking = T.mask_summary(masked)
+        shown = text if masking else None
         if mode != LIVE:
-            return self.local_only(
-                pasted,
-                mask_notice + "Modo precalculado: no se llama a ningún modelo externo.",
-            )
-        result, reason = self.try_live(pasted, client_ip(request))
+            notice = "Modo precalculado: no se llama a ningún modelo externo."
+            return self.local_only(text, notice, masking, shown)
+        result, reason = self.try_live(text, ip)
         if result is None:
-            return self._fallback(pasted, mask_notice + reason)
-        return (
-            mask_notice + T.cascade_line(result.label, result.confidence, result.source),
-            result.reply,
-            "\n".join(f"- `{i}`: {t}" for i, t in result.sources.items()),
-            T.meter_line(result),
+            # Local cascade on the pasted text: a reply drafted for another complaint would mislead.
+            notice = f"{reason} Muestro solo el resultado del modelo local."
+            return self.local_only(text, notice, masking, shown)
+        return Triage(
+            verdict=T.cascade_line(result.label, result.confidence, result.source),
+            reply=result.reply,
+            sources=dict(result.sources),
+            meter=T.meter_line(result),
+            masking=masking,
+            masked_text=shown,
         )
 
     def prepare(self, pasted: str) -> tuple[str, Masked | None, str | None]:
@@ -200,99 +231,12 @@ class Demo:
             return None, "El agente no produjo un borrador con citas y afirmaciones verificadas."
         return result, ""
 
-    def _fallback(self, pasted: str, reason: str):
-        """Local cascade on the pasted text: a reply drafted for another complaint would mislead."""
-        return self.local_only(pasted, f"{reason} Muestro solo el resultado del modelo local.")
 
-
-def _evals_tab() -> None:
-    gr.Markdown(T.EVALS_INTRO)
-    gr.Markdown((EC.RESULTS / "table.md").read_text(encoding="utf-8"))
-    gr.Markdown("### Cascada: cobertura y exactitud según el umbral (999 quejas de validación)")
-    sweep = json.loads(SWEEP_JSON.read_text(encoding="utf-8"))
-    rows = [
-        {"umbral": p["threshold"], "serie": "exactitud", "valor": p["accuracy"]}
-        for p in sweep["points"]
-    ] + [
-        {"umbral": p["threshold"], "serie": "cobertura local", "valor": p["coverage"]}
-        for p in sweep["points"]
-    ]
-    import pandas as pd
-
-    gr.LinePlot(pd.DataFrame(rows), x="umbral", y="valor", color="serie", height=300)
-    gr.Markdown("### Costo por 1,000 quejas frente a exactitud")
-    gr.Image(str(EC.RESULTS / "cost_curve.png"), show_label=False, interactive=False)
-    gr.Markdown((EC.RESULTS / "agent" / "table.md").read_text(encoding="utf-8"))
-
-
-def _roi_tab() -> None:
-    d = R.Assumptions()
-    gr.Markdown(T.ROI_INTRO)
-    with gr.Row():
-        with gr.Column():
-            n = gr.Number(d.complaints_per_month, label="Quejas por mes", minimum=0)
-            m = gr.Number(
-                d.minutes_per_manual_triage, label="Minutos por clasificación manual", minimum=0
-            )
-            h = gr.Number(d.hourly_cost_usd, label="Costo por hora de una persona (US$)", minimum=0)
-            rv = gr.Number(
-                d.minutes_per_review, label="Minutos de revisión por queja automatizada", minimum=0
-            )
-            sh = gr.Slider(
-                0, 1, d.local_share, step=0.05, label="Parte que responde el modelo local"
-            )
-            lc = gr.Number(d.llm_cost_per_1000_usd, label="US$ por 1,000 quejas al LLM", minimum=0)
-        out = gr.Markdown(T.roi_text(R.compute(d)))
-
-    def calc(*values):
-        try:
-            return T.roi_text(R.compute(R.Assumptions(*values)))
-        except (ValueError, TypeError) as e:
-            return f"Revisa los supuestos: {e}"
-
-    inputs = [n, m, h, rv, sh, lc]
-    for box in inputs:
-        box.change(calc, inputs, out)
-    gr.Button("Calcular").click(calc, inputs, out)
-
-
-def build_blocks(demo: Demo) -> gr.Blocks:
-    with gr.Blocks(title="Triage Copilot") as page:
-        gr.Markdown(T.HEADER + "\n\n" + T.BANDEJA_LINK)
-        with gr.Tabs():
-            with gr.Tab("Probar"):
-                gr.Markdown(T.PROBAR_INTRO)
-                names = demo.example_names()
-                example = gr.Dropdown(names, value=names[0], label="Queja real precalculada")
-                shown = gr.Textbox(
-                    demo.examples[0]["complaint"],
-                    label="Texto de la queja",
-                    lines=6,
-                    interactive=False,
-                )
-                pasted = gr.Textbox(
-                    label="O pega una queja", lines=4, placeholder="Texto en inglés o español"
-                )
-                gr.Markdown(T.PII_NOTICE)
-                mode = gr.Radio([PRECOMPUTED, LIVE], value=PRECOMPUTED, label="Modo")
-                go = gr.Button("Clasificar y redactar", variant="primary")
-                verdict = gr.Markdown(label="Cascada")
-                reply = gr.Textbox(
-                    label="Borrador de respuesta con citas", lines=8, interactive=False
-                )
-                sources = gr.Markdown()
-                meter = gr.Markdown()
-                example.change(
-                    lambda n: demo.find_example(n)["complaint"] if demo.find_example(n) else "",
-                    example,
-                    shown,
-                )
-                go.click(demo.run, [example, pasted, mode], [verdict, reply, sources, meter])
-            with gr.Tab("Evals"):
-                _evals_tab()
-            with gr.Tab("ROI"):
-                _roi_tab()
-    return page
+class TriageBody(BaseModel):
+    example: int | None = Field(None, ge=0)
+    # Longer than the limit so Demo.prepare, not the schema, says why a long paste is refused.
+    text: str | None = Field(None, max_length=MAX_PASTE_CHARS * 4)
+    mode: Literal["precomputed", "live"] = PRECOMPUTED
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -319,12 +263,35 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise HTTPException(404, "no such example")
         return demo.examples[index]
 
+    @app.post("/api/triage")
+    def triage(body: TriageBody, request: Request) -> dict:
+        try:
+            return demo.run(body.example, body.text, body.mode, client_ip(request)).as_json()
+        except Refused as e:
+            raise HTTPException(422, str(e)) from None
+
+    @app.get("/", include_in_schema=False)
+    def probar() -> HTMLResponse:
+        return HTMLResponse(P.probar_page(demo.examples, P.LIVE))
+
+    @app.get("/evals", include_in_schema=False)
+    def evals() -> HTMLResponse:
+        return HTMLResponse(P.evals_page(P.LIVE))
+
+    @app.get("/roi", include_in_schema=False)
+    def roi() -> HTMLResponse:
+        return HTMLResponse(P.roi_page(P.LIVE))
+
+    @app.get("/assets/cost_curve.png", include_in_schema=False)
+    def cost_curve() -> FileResponse:
+        return FileResponse(EC.RESULTS / "cost_curve.png")
+
     from triage_copilot.demo import bandeja_routes
 
-    # Before the Gradio mount at "/", which would otherwise answer every path.
     bandeja_routes.mount(app, demo, settings.review_log)
+    app.mount("/assets", StaticFiles(directory=P.ASSETS), name="site-assets")
     app.add_middleware(Hardening)
-    return gr.mount_gradio_app(app, build_blocks(demo), path="/")
+    return app
 
 
 def main(review_log: Path | None = None) -> None:

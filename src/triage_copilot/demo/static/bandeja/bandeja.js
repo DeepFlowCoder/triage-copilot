@@ -24,13 +24,15 @@ function h(tag, attrs, ...kids) {
   return el;
 }
 
-// The static copy (GitHub Pages) has no server: its page sets BANDEJA_BUNDLE to a JSON file holding
-// what the API would answer. Corrections stay in the browser and the review files are written here.
+// The static copy (GitHub Pages) has no server: its page names a JSON file in <body data-bundle>
+// holding what the API would answer. Corrections stay in the browser and the review files are
+// written here.
 let BUNDLE = null;
-const STATIC = typeof window.BANDEJA_BUNDLE === "string";
+const BUNDLE_URL = document.body.dataset.bundle;
+const STATIC = typeof BUNDLE_URL === "string";
 
 async function staticApi(path, body) {
-  BUNDLE = BUNDLE || await (await fetch(window.BANDEJA_BUNDLE)).json();
+  BUNDLE = BUNDLE || await (await fetch(BUNDLE_URL)).json();
   const one = path.match(/^\/api\/bandeja\/complaints\/(\d+)$/);
   if (one) return BUNDLE.details[one[1]];
   if (path === "/api/bandeja/config") return BUNDLE.config;
@@ -114,7 +116,11 @@ function renderFilters() {
   for (const [key, text] of defs) box.append(h("button", { "aria-pressed": String(S.filter === key), onclick: () => { S.filter = key; render(); } }, text));
 }
 
-const short = (label) => label.length > 46 ? label.slice(0, 44) + "…" : label;
+// Screen names are Spanish; the CFPB's name stays in the data, in the tooltip and beside the
+// Spanish one where there is room.
+const es = (label) => (S.cfg.labels_es && S.cfg.labels_es[label]) || label;
+const named = (label) => es(label) === label ? label : `${es(label)} (${label})`;
+const cat = (label) => h("abbr", { title: `CFPB: ${label}` }, es(label));
 
 function renderList() {
   const ul = $("list"); ul.replaceChildren();
@@ -126,7 +132,7 @@ function renderList() {
       h("div", { class: "row between" }, h("span", { class: "id" }, `${c.new ? "nueva" : c.id} · ${c.date}`), h("span", { class: "badge" }, st)),
       h("div", { class: "lbl" }, c.company),
       h("div", { class: "row" },
-        h("span", { class: "lbl" }, `${short(c.local_label)} · ${Math.round(c.local_confidence * 100)} %`),
+        h("span", { class: "lbl" }, cat(c.local_label), ` · ${Math.round(c.local_confidence * 100)} %`),
         h("span", { class: "badge accent" }, c.team),
         c.flagged && h("span", { class: "badge" }, "por revisar"),
         c.drafts > 0 && h("span", { class: "badge" }, `${c.drafts} borradores`),
@@ -177,18 +183,18 @@ function renderDetail() {
   box.append(h("h3", {}, "Categoría"));
   const noDecision = S.cfg.no_decision, fin = finalOf(id);
   const kv = h("dl", { class: "kv" },
-    !isNew && [h("dt", {}, "Etiqueta del cliente (CFPB)"), h("dd", {}, d.cfpb_label)],
+    !isNew && [h("dt", {}, "Etiqueta del cliente (CFPB)"), h("dd", {}, named(d.cfpb_label))],
     h("dt", {}, isNew && d.data.source !== "local" ? "LLM de respaldo" : "Modelo local"),
-    h("dd", {}, `${d.local_label} · confianza ${Math.round(d.local_confidence * 100)} % · equipo ${d.team}`));
+    h("dd", {}, `${named(d.local_label)} · confianza ${Math.round(d.local_confidence * 100)} % · equipo ${d.team}`));
   if (!isNew) {
     kv.append(h("dt", {}, "Modelos fuertes"),
-      h("dd", {}, Object.entries(d.votes).map(([m, v]) => h("div", {}, `${m}: ${v || "(sin respuesta válida)"}`))));
+      h("dd", {}, Object.entries(d.votes).map(([m, v]) => h("div", {}, `${m}: ${v ? named(v) : "(sin respuesta válida)"}`))));
   }
   box.append(kv);
   box.append(h("label", { class: "field mt-12" }, "Categoría final",
     h("select", { onchange: (ev) => record(id, "final_label", ev.target.value || null) },
       h("option", { value: "" }, "Sin decidir"),
-      S.cfg.labels.map((l) => h("option", { value: l, selected: fin === l }, `${l} · ${S.cfg.team_of[l]}`)),
+      S.cfg.labels.map((l) => h("option", { value: l, selected: fin === l }, `${named(l)} · ${S.cfg.team_of[l]}`)),
       h("option", { value: noDecision, selected: fin === noDecision }, "No se puede decidir (sale del conjunto de oro)"))));
   // An example's label is already selected, so choosing it again fires no event: a button
   // makes the decision the reviewer's own.
@@ -196,7 +202,7 @@ function renderDetail() {
     box.append(h("p", { class: "muted" }, "Esta categoría viene de un ejemplo y no se exporta. ",
       h("button", { onclick: () => record(id, "final_label", fin) }, "Confirmar esta categoría")));
   box.append(h("details", { class: "mt-8" }, h("summary", {}, "Guía de categorías"),
-    h("dl", { class: "kv" }, S.cfg.labels.map((l) => [h("dt", {}, l), h("dd", {}, S.cfg.guide[l])]))));
+    h("dl", { class: "kv" }, S.cfg.labels.map((l) => [h("dt", {}, cat(l)), h("dd", {}, S.cfg.guide[l])]))));
 
   box.append(h("h3", {}, "Borradores de respuesta"));
   if (isNew) renderNewDraft(box, d); else if (!d.drafts.length) box.append(h("p", { class: "muted" }, "Esta queja no tiene borradores guardados."));

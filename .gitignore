@@ -13,4 +13,4 @@ mlflow/
 infra/.terraform/
 *.tfstate*
 # Build output of the presentation workflow and of `triage-demo site`; never committed.
-site/
+/site/

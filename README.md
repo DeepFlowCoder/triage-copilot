@@ -105,6 +105,7 @@ Each one has a page with the context, the choice and what it gives up.
 7. [Keep the public demo inside the always-free tier, with two stops](docs/decisions/0007-free-tier-with-two-stops.md)
 8. [A complaint inbox that corrects the model, with no session memory](docs/decisions/0008-bandeja-corrections-without-session-memory.md)
 9. [A keep-or-revert loop for the local model, a richer LLM prompt, and a cascade that did not win](docs/decisions/0009-keep-or-revert-loop-and-triage-v2.md)
+10. [One interface for the live demo, the Pages copy and the Bandeja, without Gradio](docs/decisions/0010-one-interface-without-gradio.md)
 
 ## Results, cost and ROI
 
@@ -507,11 +508,12 @@ the full test split from `make data`, so CI does not replay it.
 
 ## Demo
 
-`triage-demo serve` runs one FastAPI app with a Gradio page (Spanish on screen) in a single
-container. Tabs: **Probar** (14 real complaints with the cascade's answer and the agent's cited
-reply, precomputed in `data/demo_examples.jsonl`, plus a box to paste one), **Evals** (the
-tables and curves above) and **ROI** (editable assumptions). A separate page, the **Bandeja**
-at `/bandeja`, is linked from the header.
+`triage-demo serve` runs one FastAPI app (Spanish on screen) in a single container. It serves
+four pages with one look and one navigation, the same ones the Pages copy builds: **Probar** (14
+real complaints with the cascade's answer and the agent's cited reply, precomputed in
+`data/demo_examples.jsonl`, plus a box to paste one, answered by `POST /api/triage`),
+**Evals** (the tables and curves above), **ROI** (editable assumptions) and the **Bandeja**.
+Category names read in Spanish with the CFPB's name beside them; the data keeps the CFPB's.
 
 ```
 uv run triage-demo serve                 # http://localhost:8080, needs no key
@@ -537,8 +539,8 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   `data/translation_review.jsonl`, which `triage-evals run --offline` and
   `triage-agent agreement` read; they hold decisions, not reviewer names, so they can be
   committed to a public repository; **Calidad** recomputes accuracy per model and person-judge kappa
-  with `POST /api/quality` and no model call. The page is static and uses no Gradio session
-  memory, which would keep the Cloud Run instance billed
+  with `POST /api/quality` and no model call. The page is static and holds no server-side session,
+  which would keep the Cloud Run instance billed
   ([decision 8](docs/decisions/0008-bandeja-corrections-without-session-memory.md),
   [gold review](docs/gold-review.md), [judge review](docs/judge-review.md)). The two earlier
   relabels (18459922, 18587231) show as examples; the published tables do not use them.

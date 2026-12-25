@@ -97,8 +97,7 @@ class Person:
         expect(self.page.get_by_role("button", name="Clasificar y redactar")).to_be_visible()
 
     def picks_example(self, number: int):
-        self.page.get_by_label("Queja real precalculada").click()
-        self.page.get_by_role("option", name=re.compile(rf"^{number:02d} ")).click()
+        self.page.get_by_label("Queja real precalculada").select_option(index=number - 1)
 
     def pastes_complaint(self, text: str):
         self.page.get_by_label("O pega una queja").fill(text)
@@ -114,3 +113,27 @@ class Person:
 
     def page_text(self) -> str:
         return self.page.locator("body").inner_text()
+
+    # ---- Navigation, Evals, ROI -----------------------------------------------------------
+
+    def nav_labels(self) -> list[str]:
+        return self.page.get_by_label("Páginas de la demo").get_by_role("link").all_inner_texts()
+
+    def current_page(self) -> str:
+        return (
+            self.page.get_by_label("Páginas de la demo").locator("[aria-current=page]").inner_text()
+        )
+
+    def goes_to(self, name: str):
+        self.page.get_by_label("Páginas de la demo").get_by_role(
+            "link", name=name, exact=True
+        ).click()
+        expect(self.page.get_by_role("heading", level=1, name=re.compile(name))).to_be_attached()
+
+    def sets_assumption(self, label: str, value: str):
+        self.page.get_by_label(label).fill(value)
+
+    def roi_row(self, name: str) -> str:
+        row = self.page.locator("#roi-result tr", has_text=name)
+        expect(row).to_be_visible()
+        return row.inner_text()

@@ -7,8 +7,8 @@ repository already reads (`data/gold_review.jsonl`, `data/judge_ratings.jsonl`) 
 `data/translation_review.jsonl`, and recomputes quality with the same code the evals use, so no
 model is called and nothing costs money.
 
-No Gradio session memory is used here or on the page: in Gradio 6.33.1 a gr.State, an unload or
-stream event, or a per-session cache opens a heartbeat that keeps a Cloud Run instance billed.
+The page keeps no server-side session: a held connection per visitor would keep a Cloud Run
+instance billed.
 """
 
 from __future__ import annotations
@@ -26,6 +26,7 @@ import yaml
 
 from triage_copilot.agent import corpus as C
 from triage_copilot.agent.verdicts import agreement, faithful
+from triage_copilot.demo.categories import NAMES_ES
 from triage_copilot.evals import config as EC
 from triage_copilot.evals import metrics as M
 from triage_copilot.evals.config import STRONG_VOTERS
@@ -238,6 +239,7 @@ class Bandeja:
             "statuses": list(STATUSES),
             "outcomes": list(OUTCOMES),
             "labels": self.labels,
+            "labels_es": dict(NAMES_ES),
             "teams": self.routing["teams"],
             "team_of": self.routing["team_of"],
             "guide": self.routing["guide"],

@@ -115,3 +115,70 @@ def test_probar_masks_a_name_and_a_phone_before_any_model(page):
     assert "respondió el modelo local" in text
     seen = page.get_by_text("Los modelos solo vieron este texto").locator("..").inner_text()
     assert "Carlos" not in seen and "415-555-0123" not in seen
+
+
+LAPTOP = {"width": 1366, "height": 768}
+
+
+def test_probar_shows_the_result_beside_the_complaint_without_scrolling_on_a_laptop(page):
+    """Intent: TRC-68 part una-interfaz, «el resultado junto a la queja y visible sin desplazar a
+    1366×768»."""
+    page.set_viewport_size(LAPTOP)
+    person = Person(page)
+    person.opens_probar()
+    person.picks_example(4)
+    person.presses_classify()
+    person.sees_result()
+    complaint = page.locator("#complaint")
+    verdict = page.get_by_text("Cascada:")
+    reply = person.reply_box()
+    for shown in (complaint, verdict, reply):
+        expect(shown).to_be_in_viewport(ratio=1)
+    beside, result = complaint.bounding_box(), reply.bounding_box()
+    assert result["x"] >= beside["x"] + beside["width"]
+    assert page.evaluate("document.documentElement.scrollHeight <= window.innerHeight")
+
+
+def test_categories_read_in_spanish_with_the_cfpb_name_beside_them_and_the_data_unchanged(page):
+    """Intent: TRC-68 part una-interfaz, «nombres de categoría en español en pantalla con el
+    nombre de la CFPB al lado o al pasar el cursor, sin cambiar los datos»."""
+    person = Person(page)
+    person.opens_probar()
+    person.picks_example(4)
+    person.presses_classify()
+    person.sees_result()
+    expect(page.get_by_text("Cascada: Fraude o estafa (Fraud or scam)")).to_be_visible()
+
+    person.opens_bandeja()
+    person.picks_complaint(COMPLAINT)
+    # The list shows the Spanish name and keeps the CFPB's in its tooltip.
+    row = page.get_by_role("button", name=re.compile(rf"\b{COMPLAINT}\b"))
+    assert row.locator("abbr").first.get_attribute("title").startswith("CFPB: ")
+    # The CFPB label, in both languages, next to the customer's category.
+    expect(
+        page.get_by_text(
+            "Problemas para acceder a los fondos de la billetera móvil o digital (Trouble"
+        ).first
+    ).to_be_visible()
+    # What is stored is still the CFPB's name.
+    options = (
+        page.get_by_label("Categoría final")
+        .locator("option")
+        .evaluate_all("os => os.map(o => o.value)")
+    )
+    assert RELABEL in options
+
+
+def test_one_navigation_leads_through_probar_evals_roi_and_the_bandeja(page):
+    """Intent: TRC-68 part una-interfaz, «la misma navegación en las tres»; the ROI calculator
+    answers in the browser."""
+    person = Person(page)
+    person.opens_probar()
+    for name in ("Evals", "ROI", "Bandeja", "Probar"):
+        assert person.nav_labels() == ["Probar", "Evals", "ROI", "Bandeja"]
+        person.goes_to(name)
+        assert person.current_page() == name
+    person.goes_to("ROI")
+    before = person.roi_row("Ahorro")
+    person.sets_assumption("Quejas por mes", "20000")
+    assert person.roi_row("Ahorro") != before
