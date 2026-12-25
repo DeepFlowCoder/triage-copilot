@@ -194,6 +194,7 @@ def _copy_results(tmp_path):
     for rel in (
         "data/MANIFEST.json",
         "data/labels.json",
+        "results/pii_masking.json",
         "results/summary.json",
         "results/cascade_test.json",
         "results/cascade_sweep.json",

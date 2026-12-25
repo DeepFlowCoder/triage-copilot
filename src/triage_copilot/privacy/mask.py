@@ -26,11 +26,10 @@ from presidio_anonymizer import AnonymizerEngine
 from presidio_anonymizer.entities import OperatorConfig
 
 from triage_copilot.data import pii
+from triage_copilot.privacy.entities import ENTITIES
 
 LANGUAGES = ("en", "es")
 SPACY_MODELS = {"en": "en_core_web_sm", "es": "es_core_news_sm"}
-# Entity types and the placeholder each becomes.
-ENTITIES = ("CARD", "EMAIL", "PHONE", "SSN", "PERSON", "ADDRESS", "ACCOUNT")
 
 _UPPER = r"[A-ZÁÉÍÓÚÑ]"
 _WORD = r"[A-Za-zÁÉÍÓÚÑáéíóúñ'’-]+"

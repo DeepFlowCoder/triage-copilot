@@ -19,6 +19,7 @@ from triage_copilot.case import render
 from triage_copilot.demo import limits
 from triage_copilot.demo.roi import Assumptions, compute
 from triage_copilot.evals import config as C
+from triage_copilot.privacy import report
 
 NUMBER = re.compile(r"(?<![A-Za-z])\d[\d,]*(?:\.\d+)?")
 
@@ -149,8 +150,15 @@ def load(root: Path = C.ROOT) -> Facts:
         if line
     ]
     labels = read("data/labels.json")
+    pii = report.headline(read("results/pii_masking.json"))
     f = Facts()
     t = f.t
+    t["pii_real_recall"], t["pii_real_precision"] = (
+        pii["independent"][k] for k in ("recall", "precision")
+    )
+    t["pii_smoke_recall"], t["pii_smoke_precision"] = (
+        pii["smoke"][k] for k in ("recall", "precision")
+    )
 
     s, rem = manifest["splits"], manifest["dedup"]["removed"]
     t["n_train"], t["n_val"], t["n_test"] = (

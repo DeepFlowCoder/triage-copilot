@@ -183,6 +183,44 @@
   "committed_files": {
     "data/bank.jsonl": "5f60f76c0ddba5cc2f64d9af46a2be08e0b4737193601bfa2cd898430f390148",
     "data/gold_candidates.jsonl": "7a04cd5b9222a27965164f0e4b6330b43cf9619757c0030ce93f13c517e7855c",
-    "data/labels.json": "0969e9c8b5f5305f3c4d9c90d4d4a4024ac86da87dfff30d8c1b9ea861dc7a60"
+    "data/labels.json": "0969e9c8b5f5305f3c4d9c90d4d4a4024ac86da87dfff30d8c1b9ea861dc7a60",
+    "data/pii_independent.jsonl": "ec253783d445ffa0b03db8436f742caff68af7bebb59d8ccdc72e33fd7ffe68e"
+  },
+  "pii_independent": {
+    "dataset": "gretelai/synthetic_pii_finance_multilingual",
+    "license": "Apache-2.0",
+    "revision": "7b844d16738527a04264f50214cb426a4cea0897",
+    "source_files": {
+      "English_test": "c02b06d3c5b7c375525136d6f74acc52ab8fc07fa863d0aa50734910ec0ef2ad",
+      "English_train": "2858af81ec59d8528f81059facb099ac33e6b47caf2501da3eac113bccfee9c7",
+      "Spanish_test": "89ff0e5b6cfd14119d299a17ce08d4bc46ce69b32cfb3740ec3bdef64de1f427",
+      "Spanish_train": "39954d0931f3d3771af1200f0255016bbe29905dcd0fec539864d3b01ea63b7b"
+    },
+    "labels": {
+      "name": "PERSON",
+      "first_name": "PERSON",
+      "last_name": "PERSON",
+      "street_address": "ADDRESS",
+      "phone_number": "PHONE",
+      "email": "EMAIL",
+      "ssn": "SSN",
+      "credit_card_number": "CARD",
+      "bban": "ACCOUNT",
+      "iban": "ACCOUNT",
+      "bank_routing_number": "ACCOUNT"
+    },
+    "selection": {
+      "max_chars": 2500,
+      "docs_per_entity": 40,
+      "dropped_labels": [
+        "account_pin",
+        "api_key",
+        "password"
+      ],
+      "order": "sha256 of the id"
+    },
+    "file": "data/pii_independent.jsonl",
+    "sha256": "ec253783d445ffa0b03db8436f742caff68af7bebb59d8ccdc72e33fd7ffe68e",
+    "rows": 431
   }
 }
