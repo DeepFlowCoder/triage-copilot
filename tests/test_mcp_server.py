@@ -1,10 +1,12 @@
 """The local MCP server (goal: official Python SDK, classify, search cases and draft, read-only)."""
 
 import asyncio
+import json
 
 import pytest
 from mcp import Client
 
+from scripted_llm import script
 from triage_copilot.agent import mcp_server as M
 from triage_copilot.agent import pipeline as PL
 
@@ -53,12 +55,63 @@ def test_draft_reply_returns_a_cited_reply_for_a_gold_complaint(server):
     assert reply["claims"] == committed["draft"]["claims"]  # the verified draft, not the first
 
 
-def test_an_empty_complaint_is_an_error(server):
+# Expected errors carry their reason to the client: skills/triage-complaint/SKILL.md tells the
+# model to name an empty complaint and stop, and to say when no draft passed the checks.
+
+
+def error_text(server, tool, complaint):
     async def go():
         async with Client(server) as client:
-            return await client.call_tool("classify_complaint", {"complaint": "  "})
+            return await client.call_tool(tool, {"complaint": complaint})
 
-    assert run(go()).is_error
+    result = run(go())
+    assert result.is_error
+    return result.content[0].text
+
+
+@pytest.mark.parametrize("tool", ["classify_complaint", "draft_reply"])
+def test_an_empty_complaint_reaches_the_client_with_its_reason(server, tool):
+    assert error_text(server, tool, "  ").endswith("the complaint is empty")
+
+
+def test_a_complaint_over_the_limit_reaches_the_client_with_its_reason(server):
+    pasted = " ".join(item["text"] for item in PL.load_set())[: 2 * M.MAX_COMPLAINT_CHARS]
+    text = error_text(server, "classify_complaint", pasted)
+    assert text.endswith(f"the complaint is over {M.MAX_COMPLAINT_CHARS} characters")
+
+
+def test_an_answer_with_no_valid_label_reaches_the_client_with_its_reason(server):
+    # Haiku's committed triage answer for this complaint names the product "Other", which is
+    # not one of the product labels.
+    item = next(i for i in PL.load_set() if i["id"] == 23883671)
+    text = error_text(server, "classify_complaint", item["text"])
+    assert text.endswith("the model returned no valid classification")
+
+
+def test_a_draft_that_fails_the_checks_reaches_the_client_with_their_errors(monkeypatch, tmp_path):
+    monkeypatch.setenv("TRIAGE_MCP_MODEL", "claude-haiku-5-5")
+    ctx = PL.make_context(
+        offline=False,
+        eval_cache_dir=tmp_path / "evals",
+        agent_cache_dir=tmp_path / "agent",
+        query_cache=tmp_path / "queries.jsonl",
+        version=PL.V2,
+    )
+    monkeypatch.setattr(M, "context", lambda: ctx)
+    # Every answer, the first and both repairs, cites a policy section the policy does not have.
+    bad = {
+        "language": "en",
+        "greeting": "Hello,",
+        "claims": [{"text": "Holds are released in 5 business days.", "cites": ["policy:9.9"]}],
+        "closing": "Regards",
+    }
+    script(monkeypatch, [{"role": "assistant", "content": json.dumps(bad)}])
+    item = next(i for i in PL.load_set() if i["language"] == "en")
+    text = error_text(M.mcp, "draft_reply", item["text"])
+    assert text.endswith(
+        "no draft passed the citation and verification checks: "
+        "claim 1 cites policy:9.9, which is not a source id"
+    )
 
 
 def test_an_empty_model_setting_falls_back_to_the_default(monkeypatch):

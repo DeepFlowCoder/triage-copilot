@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from triage_copilot.agent import pipeline as PL
@@ -49,12 +50,15 @@ def model_name() -> str:
     return os.environ.get("TRIAGE_MCP_MODEL") or DEFAULT_MODEL
 
 
+# Every error a tool expects is a ToolError: the SDK passes its text to the client, while any
+# other exception reaches the client only as "Error executing tool <name>", so the skill could
+# not name what the user has to fix.
 def _complaint(text: str) -> str:
     text = text.strip()
     if not text:
-        raise ValueError("the complaint is empty")
+        raise ToolError("the complaint is empty")
     if len(text) > MAX_COMPLAINT_CHARS:
-        raise ValueError(f"the complaint is over {MAX_COMPLAINT_CHARS} characters")
+        raise ToolError(f"the complaint is over {MAX_COMPLAINT_CHARS} characters")
     return text
 
 
@@ -66,7 +70,7 @@ def classify_complaint(complaint: str) -> dict[str, Any]:
     entry = runner.answer(ctx.registry.models[model_name()], _complaint(complaint))
     answer = P.parse_answer(entry.raw, runner.problems, runner.prods)
     if answer is None:
-        raise ValueError("the model returned no valid classification")
+        raise ToolError("the model returned no valid classification")
     return {
         "problem": answer.problem,
         "product": answer.product,
@@ -107,7 +111,7 @@ def draft_reply(complaint: str) -> dict[str, Any]:
     text = _complaint(complaint)
     res = ctx.drafter(model_name()).draft(text)
     if not res.delivered or res.check.draft is None:
-        raise ValueError(
+        raise ToolError(
             "no draft passed the citation and verification checks: " + "; ".join(res.check.errors)
         )
     d = res.check.draft
