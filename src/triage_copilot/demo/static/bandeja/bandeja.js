@@ -10,6 +10,8 @@ const S = {
 };
 const $ = (id) => document.getElementById(id);
 
+// The page's CSP refuses style attributes (Chrome logs an error and drops them), so attrs carry
+// classes from bandeja.css, never a style.
 function h(tag, attrs, ...kids) {
   const el = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs || {})) {
@@ -168,7 +170,7 @@ function renderDetail() {
     box.append(h("div", { class: "cols" },
       h("div", {}, h("div", { class: "muted" }, "Original en inglés"), h("div", { class: "text" }, d.text)),
       h("div", {}, h("div", { class: "muted" }, "Espejo en español (traducido por un modelo)"), h("div", { class: "text" }, d.text_es))),
-      h("div", { class: "row", style: "margin-top:8px" }, h("span", {}, "¿La traducción es fiel?"),
+      h("div", { class: "row mt-8" }, h("span", {}, "¿La traducción es fiel?"),
         seg([["fine", "Correcta", "yes"], ["wrong", "Incorrecta", "no"]], tr, (v) => record(id, "translation", v))));
   }
 
@@ -183,7 +185,7 @@ function renderDetail() {
       h("dd", {}, Object.entries(d.votes).map(([m, v]) => h("div", {}, `${m}: ${v || "(sin respuesta válida)"}`))));
   }
   box.append(kv);
-  box.append(h("label", { class: "field", style: "margin-top:12px" }, "Categoría final",
+  box.append(h("label", { class: "field mt-12" }, "Categoría final",
     h("select", { onchange: (ev) => record(id, "final_label", ev.target.value || null) },
       h("option", { value: "" }, "Sin decidir"),
       S.cfg.labels.map((l) => h("option", { value: l, selected: fin === l }, `${l} · ${S.cfg.team_of[l]}`)),
@@ -193,7 +195,7 @@ function renderDetail() {
   if (fin && !S.mine.some((e) => e.id === id && e.field === "final_label"))
     box.append(h("p", { class: "muted" }, "Esta categoría viene de un ejemplo y no se exporta. ",
       h("button", { onclick: () => record(id, "final_label", fin) }, "Confirmar esta categoría")));
-  box.append(h("details", { style: "margin-top:8px" }, h("summary", {}, "Guía de categorías"),
+  box.append(h("details", { class: "mt-8" }, h("summary", {}, "Guía de categorías"),
     h("dl", { class: "kv" }, S.cfg.labels.map((l) => [h("dt", {}, l), h("dd", {}, S.cfg.guide[l])]))));
 
   box.append(h("h3", {}, "Borradores de respuesta"));
@@ -240,7 +242,7 @@ function renderDraft(id, dr) {
       dr.verdicts.map((v) => `${v.judge}: ${v.supported.every(Boolean) ? "fiel" : "no fiel"}. `).join(""),
       dr.verdicts.some((v) => v.supported.every(Boolean) !== mine) ? "No coinciden." : "Coinciden."));
   }
-  el.append(h("div", { class: "row", style: "margin-top:8px" },
+  el.append(h("div", { class: "row mt-8" },
     seg([["approved", "Aprobar borrador", "yes"], ["rejected", "Rechazar borrador", "no"]], dec, (v) => {
       if (v === "approved" && !complete) say("Califica todas las afirmaciones antes de aprobar el borrador."); else record(id, "draft:" + dr.model, v);
     })));
@@ -254,7 +256,7 @@ function renderNewDraft(box, d) {
   const dec = value(d.id, "draft:live");
   box.append(h("div", { class: "draft" }, h("div", { class: "text" }, r.reply),
     h("details", {}, h("summary", {}, "Fuentes citadas"), h("ul", {}, Object.entries(r.sources).map(([k, t]) => h("li", {}, `${k}: ${t}`)))),
-    h("div", { class: "row", style: "margin-top:8px" },
+    h("div", { class: "row mt-8" },
       seg([["approved", "Aprobar borrador", "yes"], ["rejected", "Rechazar borrador", "no"]], dec, (v) => record(d.id, "draft:live", v)))));
 }
 
@@ -269,7 +271,7 @@ function newPanel() {
     h("p", { class: "notice" }, `${S.cfg.privacy.notice} `,
       h("a", { href: S.cfg.privacy.terms_url, target: "_blank", rel: "noopener" }, "Términos de la API de Gemini")),
     h("textarea", { id: "new-text", placeholder: "Texto en inglés o español" }),
-    h("div", { class: "row", style: "margin-top:8px" },
+    h("div", { class: "row mt-8" },
       h("button", { class: "primary", id: "new-go", onclick: sendNew }, "Clasificar y redactar"), h("button", { onclick: () => { p.hidden = true; } }, "Cancelar")));
 }
 
