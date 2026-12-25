@@ -113,12 +113,13 @@ def test_the_published_numbers_are_the_counts_added_up():
         "smoke": {"stats": {"en": rows, "es": {e: zero for e in ENTITIES}}},
         "independent": {
             "stats": {
-                "dev": {lang: rows for lang in ("en", "es")},
-                "heldout": {lang: {e: zero for e in ENTITIES} for lang in ("en", "es")},
+                "dev": {lang: {e: cell(5, 5, 5, 5) for e in ENTITIES} for lang in ("en", "es")},
+                "heldout": {lang: rows for lang in ("en", "es")},
             }
         },
     }
-    # smoke: 6 of 20 found, 10 of 20 predicted right; independent counts the set twice (en, es).
+    # smoke: 6 of 20 found, 10 of 20 predicted right. Independent is its heldout half only, with
+    # the same rows in en and es; the dev half (all found here) must not enter the number.
     assert report.headline(saved)["smoke"] == {
         "recall": "30.0",
         "precision": "50.0",
@@ -126,6 +127,7 @@ def test_the_published_numbers_are_the_counts_added_up():
     }
     assert report.headline(saved)["independent"]["recall"] == "30.0"
     assert report.headline(saved)["independent"]["values"] == "40"
+    assert report.headline(saved)["independent_dev"]["recall"] == "100.0"
 
 
 def test_the_readme_caveat_on_luhn_valid_cards_holds():
