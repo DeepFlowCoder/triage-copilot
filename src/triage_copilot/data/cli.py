@@ -66,6 +66,13 @@ def main(argv: list[str] | None = None) -> None:
     print(summarize(manifest))
 
     path = args.root / MANIFEST
+    # The independent PII set is built by `triage-privacy build-independent`, not from the CFPB
+    # archive, so a rebuild keeps its pin.
+    pinned = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if "pii_independent" in pinned:
+        manifest["pii_independent"] = pinned["pii_independent"]
+        file, digest = pinned["pii_independent"]["file"], pinned["pii_independent"]["sha256"]
+        manifest["committed_files"][file] = digest
     if args.write_manifest:
         path.write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         print(f"wrote {MANIFEST}")

@@ -1,102 +1,295 @@
 {
-  "seed": 20261221,
-  "complaints": {
-    "en": 200,
-    "es": 200
-  },
-  "per_complaint": 3,
-  "language_detected_wrong": 0,
-  "models": [
-    "en_core_web_sm",
-    "es_core_news_sm"
-  ],
-  "stats": {
-    "en": {
-      "CARD": {
-        "injected": 80,
-        "found": 80,
-        "predicted": 80,
-        "correct": 80
-      },
-      "EMAIL": {
-        "injected": 66,
-        "found": 66,
-        "predicted": 66,
-        "correct": 66
-      },
-      "PHONE": {
-        "injected": 86,
-        "found": 86,
-        "predicted": 86,
-        "correct": 86
-      },
-      "SSN": {
-        "injected": 88,
-        "found": 88,
-        "predicted": 88,
-        "correct": 88
-      },
-      "PERSON": {
-        "injected": 95,
-        "found": 95,
-        "predicted": 111,
-        "correct": 95
-      },
-      "ADDRESS": {
-        "injected": 91,
-        "found": 91,
-        "predicted": 91,
-        "correct": 91
-      },
-      "ACCOUNT": {
-        "injected": 94,
-        "found": 94,
-        "predicted": 94,
-        "correct": 94
-      }
+  "smoke": {
+    "seed": 20261221,
+    "complaints": {
+      "en": 200,
+      "es": 200
     },
-    "es": {
-      "CARD": {
-        "injected": 82,
-        "found": 82,
-        "predicted": 85,
-        "correct": 82
+    "per_complaint": 3,
+    "language_detected_wrong": 0,
+    "models": [
+      "en_core_web_sm",
+      "es_core_news_sm"
+    ],
+    "stats": {
+      "en": {
+        "CARD": {
+          "injected": 80,
+          "found": 80,
+          "predicted": 80,
+          "correct": 80
+        },
+        "EMAIL": {
+          "injected": 66,
+          "found": 66,
+          "predicted": 66,
+          "correct": 66
+        },
+        "PHONE": {
+          "injected": 86,
+          "found": 86,
+          "predicted": 86,
+          "correct": 86
+        },
+        "SSN": {
+          "injected": 88,
+          "found": 88,
+          "predicted": 88,
+          "correct": 88
+        },
+        "PERSON": {
+          "injected": 95,
+          "found": 95,
+          "predicted": 111,
+          "correct": 95
+        },
+        "ADDRESS": {
+          "injected": 91,
+          "found": 91,
+          "predicted": 91,
+          "correct": 91
+        },
+        "ACCOUNT": {
+          "injected": 94,
+          "found": 94,
+          "predicted": 94,
+          "correct": 94
+        }
       },
-      "EMAIL": {
-        "injected": 78,
-        "found": 78,
-        "predicted": 78,
-        "correct": 78
+      "es": {
+        "CARD": {
+          "injected": 82,
+          "found": 82,
+          "predicted": 85,
+          "correct": 82
+        },
+        "EMAIL": {
+          "injected": 78,
+          "found": 78,
+          "predicted": 78,
+          "correct": 78
+        },
+        "PHONE": {
+          "injected": 85,
+          "found": 85,
+          "predicted": 85,
+          "correct": 85
+        },
+        "SSN": {
+          "injected": 94,
+          "found": 94,
+          "predicted": 94,
+          "correct": 94
+        },
+        "PERSON": {
+          "injected": 84,
+          "found": 83,
+          "predicted": 108,
+          "correct": 83
+        },
+        "ADDRESS": {
+          "injected": 80,
+          "found": 80,
+          "predicted": 80,
+          "correct": 80
+        },
+        "ACCOUNT": {
+          "injected": 97,
+          "found": 97,
+          "predicted": 97,
+          "correct": 97
+        }
+      }
+    }
+  },
+  "independent": {
+    "dataset": "gretelai/synthetic_pii_finance_multilingual",
+    "license": "Apache-2.0",
+    "documents": {
+      "en": 212,
+      "es": 219
+    },
+    "language_detected_wrong": 39,
+    "stats": {
+      "dev": {
+        "en": {
+          "CARD": {
+            "injected": 20,
+            "found": 10,
+            "predicted": 12,
+            "correct": 10
+          },
+          "EMAIL": {
+            "injected": 32,
+            "found": 28,
+            "predicted": 58,
+            "correct": 30
+          },
+          "PHONE": {
+            "injected": 40,
+            "found": 29,
+            "predicted": 34,
+            "correct": 33
+          },
+          "SSN": {
+            "injected": 23,
+            "found": 20,
+            "predicted": 20,
+            "correct": 20
+          },
+          "PERSON": {
+            "injected": 168,
+            "found": 61,
+            "predicted": 131,
+            "correct": 69
+          },
+          "ADDRESS": {
+            "injected": 99,
+            "found": 1,
+            "predicted": 30,
+            "correct": 25
+          },
+          "ACCOUNT": {
+            "injected": 21,
+            "found": 2,
+            "predicted": 3,
+            "correct": 2
+          }
+        },
+        "es": {
+          "CARD": {
+            "injected": 17,
+            "found": 8,
+            "predicted": 9,
+            "correct": 8
+          },
+          "EMAIL": {
+            "injected": 20,
+            "found": 14,
+            "predicted": 36,
+            "correct": 16
+          },
+          "PHONE": {
+            "injected": 45,
+            "found": 29,
+            "predicted": 38,
+            "correct": 35
+          },
+          "SSN": {
+            "injected": 23,
+            "found": 9,
+            "predicted": 9,
+            "correct": 9
+          },
+          "PERSON": {
+            "injected": 176,
+            "found": 51,
+            "predicted": 99,
+            "correct": 51
+          },
+          "ADDRESS": {
+            "injected": 102,
+            "found": 0,
+            "predicted": 16,
+            "correct": 6
+          },
+          "ACCOUNT": {
+            "injected": 21,
+            "found": 0,
+            "predicted": 1,
+            "correct": 0
+          }
+        }
       },
-      "PHONE": {
-        "injected": 85,
-        "found": 85,
-        "predicted": 85,
-        "correct": 85
-      },
-      "SSN": {
-        "injected": 94,
-        "found": 94,
-        "predicted": 94,
-        "correct": 94
-      },
-      "PERSON": {
-        "injected": 84,
-        "found": 83,
-        "predicted": 108,
-        "correct": 83
-      },
-      "ADDRESS": {
-        "injected": 80,
-        "found": 80,
-        "predicted": 80,
-        "correct": 80
-      },
-      "ACCOUNT": {
-        "injected": 97,
-        "found": 97,
-        "predicted": 97,
-        "correct": 97
+      "heldout": {
+        "en": {
+          "CARD": {
+            "injected": 25,
+            "found": 11,
+            "predicted": 11,
+            "correct": 11
+          },
+          "EMAIL": {
+            "injected": 26,
+            "found": 18,
+            "predicted": 61,
+            "correct": 21
+          },
+          "PHONE": {
+            "injected": 32,
+            "found": 24,
+            "predicted": 28,
+            "correct": 24
+          },
+          "SSN": {
+            "injected": 22,
+            "found": 19,
+            "predicted": 19,
+            "correct": 19
+          },
+          "PERSON": {
+            "injected": 168,
+            "found": 51,
+            "predicted": 127,
+            "correct": 54
+          },
+          "ADDRESS": {
+            "injected": 110,
+            "found": 2,
+            "predicted": 30,
+            "correct": 22
+          },
+          "ACCOUNT": {
+            "injected": 29,
+            "found": 7,
+            "predicted": 9,
+            "correct": 7
+          }
+        },
+        "es": {
+          "CARD": {
+            "injected": 30,
+            "found": 18,
+            "predicted": 25,
+            "correct": 18
+          },
+          "EMAIL": {
+            "injected": 32,
+            "found": 28,
+            "predicted": 51,
+            "correct": 32
+          },
+          "PHONE": {
+            "injected": 36,
+            "found": 24,
+            "predicted": 33,
+            "correct": 30
+          },
+          "SSN": {
+            "injected": 21,
+            "found": 5,
+            "predicted": 5,
+            "correct": 5
+          },
+          "PERSON": {
+            "injected": 182,
+            "found": 49,
+            "predicted": 113,
+            "correct": 54
+          },
+          "ADDRESS": {
+            "injected": 119,
+            "found": 0,
+            "predicted": 17,
+            "correct": 12
+          },
+          "ACCOUNT": {
+            "injected": 32,
+            "found": 0,
+            "predicted": 0,
+            "correct": 0
+          }
+        }
       }
     }
   }

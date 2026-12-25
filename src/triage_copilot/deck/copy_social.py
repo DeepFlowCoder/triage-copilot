@@ -191,11 +191,11 @@ SOCIAL = {
                 ),
                 (
                     "What it does not do",
-                    "On synthetic data, cards, emails, phones, SSNs, addresses and accounts were masked in full. Names were the weak spot, and a lone first name can pass. Masking reduces risk; it does not anonymize.",
+                    "On a public set of fake personal data the rules never saw, the masking found {pii_real_recall} % of the annotated values, with {pii_real_precision} % precision. Addresses, account numbers and names are the weak spots. My own synthetic sentences score {pii_smoke_recall} %, which only shows the rules work on what they were written for. Masking reduces risk; it does not anonymize.",
                     None,
                 ),
             ],
-            post="Complaints carry card numbers, emails, phone numbers and names. My demo used to refuse any text that looked like personal data, which was safe but left that complaint untriaged. Now it masks cards, emails, phones, SSNs, names, addresses and account numbers before any model reads the text, and refuses only if the old check still finds personal data after masking. On synthetic data, cards, emails, phones, SSNs, addresses and accounts were masked in full; names are the weak spot, and a lone first name can pass. This reduces risk, it does not anonymize. The method and the recall and precision table are in the repository.",
+            post="Complaints carry card numbers, emails, phone numbers and names. My demo used to refuse any text that looked like personal data, which was safe but left that complaint untriaged. Now it masks cards, emails, phones, SSNs, names, addresses and account numbers before any model reads the text, and refuses only if the old check still finds personal data after masking. I first measured it on sentences built from the same shapes the rules look for, and it scored {pii_smoke_recall} % recall, which says little. On a public set of fake personal data in English and Spanish that the rules never saw, recall is {pii_real_recall} % and precision {pii_real_precision} %; addresses, account numbers and names are the weak spots. I did not tune the rules to that set. This reduces risk, it does not anonymize. The method and the per-type tables are in the repository.",
         ),
         "es": dict(
             link="Tapar los datos personales antes de clasificar",
@@ -217,11 +217,11 @@ SOCIAL = {
                 ),
                 (
                     "Lo que no resuelve",
-                    "Con datos sintéticos, se taparon completos tarjetas, correos, teléfonos, SSN, direcciones y cuentas. Los nombres son lo más débil, y un nombre suelto puede pasar. Reduce el riesgo; no anonimiza.",
+                    "En un conjunto público de datos personales falsos que las reglas nunca vieron, el enmascarado encontró {pii_real_recall} % de los valores anotados, con {pii_real_precision} % de precisión. Direcciones, cuentas y nombres son lo más débil. Mis frases sintéticas dan {pii_smoke_recall} %, lo que solo muestra que las reglas funcionan con lo que se escribió para ellas. Reduce el riesgo; no anonimiza.",
                     None,
                 ),
             ],
-            post="Las quejas traen números de tarjeta, correos, teléfonos y nombres. Mi demo rechazaba cualquier texto con datos personales: era seguro, pero esa queja no se clasificaba. Ahora tapa tarjetas, correos, teléfonos, SSN, nombres, direcciones y cuentas antes de que un modelo lea el texto, y rechaza solo si el chequeo aún encuentra un dato personal después de taparlo. Con datos sintéticos se taparon completos tarjetas, correos, teléfonos, SSN, direcciones y cuentas; los nombres son lo más débil, y un nombre suelto puede pasar. Reduce el riesgo, no anonimiza. El método y la tabla de recall y precisión están en el repositorio.",
+            post="Las quejas traen números de tarjeta, correos, teléfonos y nombres. Mi demo rechazaba cualquier texto con datos personales: era seguro, pero esa queja no se clasificaba. Ahora tapa tarjetas, correos, teléfonos, SSN, nombres, direcciones y cuentas antes de que un modelo lea el texto, y rechaza solo si el chequeo aún encuentra un dato personal después de taparlo. Primero lo medí con frases armadas con las mismas formas que buscan las reglas y dio {pii_smoke_recall} % de recall, que dice poco. En un conjunto público de datos personales falsos en inglés y español que las reglas nunca vieron, el recall es {pii_real_recall} % y la precisión {pii_real_precision} %; direcciones, cuentas y nombres son lo más débil. No ajusté las reglas a ese conjunto. Reduce el riesgo, no anonimiza. El método y las tablas por tipo están en el repositorio.",
         ),
     },
     "roi": {

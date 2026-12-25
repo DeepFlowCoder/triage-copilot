@@ -626,18 +626,59 @@ The MCP server masks and refuses the same way before `classify_complaint`, `sear
 `draft_reply`, and caches only masked calls for 30 days
 ([docs/mcp/README.md](docs/mcp/README.md#personal-data)).
 
-Masking is measured on the 200 gold complaints and their Spanish mirror. Each complaint gets
-three fake values of different types, generated from a fixed seed every time the command runs
-and never committed. Recall counts an injected value only when spans of its type cover all
-of it. Precision counts a predicted span as right only when it overlaps an injected value of
-that type, so a company name tagged as a person or a number in the original text counts against
-it. Reproduce with `uv run triage-privacy eval`; `--write` saves `results/pii_masking.json` and
-rewrites the table.
+Masking is measured on two sets, and only one of them is the number to quote.
+
+- **Independent set (the real number).** 431 English and Spanish documents from
+  [`gretelai/synthetic_pii_finance_multilingual`](https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual)
+  (Apache-2.0, fake data with annotated spans), committed as `data/pii_independent.jsonl`
+  and pinned by hash in `data/MANIFEST.json`. Its text and annotations were written apart from
+  the masking rules. The selection (documents up to 2,500 characters and without an annotated credential, about 40 per type and
+  language, in hash order) and the mapping of its labels to the masking's types are in
+  `privacy/independent.py` and the manifest, and were fixed before the masking ran on it.
+  Rebuild with `uv run triage-privacy build-independent`.
+- **Synthetic smoke test.** Each of the 200 gold complaints and their Spanish mirror gets three
+  fake values from a fixed seed, written into sentences with the shapes the rules look for
+  ("My name is", "The account number is", the street kinds). It passes by construction, so it
+  only shows the rules still work on what they were written for.
+
+Recall counts a value only when spans of its type cover all of it; precision counts a predicted
+span as right only when it overlaps an annotated value of that type. Read the independent
+numbers with four limits in mind. The source annotates only some of what looks like personal
+data (an email address can go unlabelled), so its precision is a floor. Only 47 of its
+92 card numbers pass the Luhn check, which the card rule requires. Its `ssn` label also holds
+non-US national IDs, which the SSN rule does not cover. A lone first or last name counts as a
+person and the masking leaves lone first names unmasked.
+
+The masking rules are not tuned against the independent set. Each document carries a `dev` or
+`heldout` flag, a fixed half chosen by the hash of its id. A change to the rules looks at
+failures on `dev` only and reports the result on `heldout`. `uv run triage-privacy check`
+fails if the committed file stops matching its pin, if a fresh measurement differs from
+`results/pii_masking.json`, or if the tables below or `docs/social/pii.md` differ from it.
+`uv run triage-privacy eval --write` saves the result and rewrites the tables.
 
 <!-- pii:start -->
-Each of the 200 gold complaints and their 200 Spanish mirror gets 3 fake values of different types (seed 20261221), generated on every run and never committed.
+**Independent set, the number to quote:** recall 31.0 %, precision 60.8 %, over 1,671 annotated values in 212 English and 219 Spanish documents (`gretelai/synthetic_pii_finance_multilingual`, Apache-2.0, pinned in `data/MANIFEST.json`).
 
-| Entity | Language | Injected | Recall % | Precision % |
+| Entity | Language | Values | Recall % | Precision % |
+|---|---|---:|---:|---:|
+| CARD | en | 45 | 46.7 | 91.3 |
+| CARD | es | 47 | 55.3 | 76.5 |
+| EMAIL | en | 58 | 79.3 | 42.9 |
+| EMAIL | es | 52 | 80.8 | 55.2 |
+| PHONE | en | 72 | 73.6 | 91.9 |
+| PHONE | es | 81 | 65.4 | 91.5 |
+| SSN | en | 45 | 86.7 | 100.0 |
+| SSN | es | 44 | 31.8 | 100.0 |
+| PERSON | en | 336 | 33.3 | 47.7 |
+| PERSON | es | 358 | 27.9 | 49.5 |
+| ADDRESS | en | 209 | 1.4 | 78.3 |
+| ADDRESS | es | 221 | 0.0 | 54.5 |
+| ACCOUNT | en | 50 | 18.0 | 75.0 |
+| ACCOUNT | es | 53 | 0.0 | 0.0 |
+
+**Synthetic smoke test:** recall 99.9 %, precision 96.5 %. Each of the 200 gold complaints and their 200 Spanish mirror gets 3 fake values of different types (seed 20261221), generated on every run and never committed, from sentences with the shapes the rules look for. It shows the rules still work on what they were written for, not how they do on text they were not written for.
+
+| Entity | Language | Values | Recall % | Precision % |
 |---|---|---:|---:|---:|
 | CARD | en | 80 | 100.0 | 100.0 |
 | CARD | es | 82 | 100.0 | 96.5 |
