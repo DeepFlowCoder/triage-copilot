@@ -362,8 +362,8 @@ A pasted complaint goes through [Microsoft Presidio](https://github.com/microsof
 before the cascade or any hosted model reads it. Card numbers (Luhn-checked), emails, phones and
 SSNs use the same patterns as the repository's `find_pii` check, now registered as Presidio
 recognizers. On top of that floor, local rules by type (regular expressions and check digits;
-no new dependency, nothing sent anywhere) cover: person names from spaCy's small English and
-Spanish models (`en_core_web_sm`, `es_core_news_sm`), repaired for accents, hyphens, initials,
+no new dependency, nothing sent anywhere) cover: person names from spaCy's medium English and
+Spanish models (`en_core_web_md`, `es_core_news_md`), repaired for accents, hyphens, initials,
 honorifics and line breaks, plus names after labels, greetings, sign-offs and introductions and
 every repeat of a name found; US, Spanish, Mexican and European street addresses with unit,
 city and postcode on the same line; phone shapes with a digit-count check; IBAN (mod-97), ABA
@@ -439,7 +439,7 @@ fails if the committed file stops matching its pin, if a fresh measurement diffe
 `uv run triage-privacy eval --write` saves the result and rewrites the tables.
 
 <!-- pii:start -->
-**Independent set, heldout half, the number to quote:** recall 81.9 %, precision 64.3 %, over 864 annotated values in half of its 212 English and 219 Spanish documents (`gretelai/synthetic_pii_finance_multilingual`, Apache-2.0, pinned in `data/MANIFEST.json`). The other half, `dev`, is what the rules were written from, so its recall of 87.0 % and precision of 66.6 % are not quoted.
+**Independent set, heldout half, the number to quote:** recall 83.9 %, precision 70.8 %, over 864 annotated values in half of its 212 English and 219 Spanish documents (`gretelai/synthetic_pii_finance_multilingual`, Apache-2.0, pinned in `data/MANIFEST.json`). The other half, `dev`, is what the rules were written from, so its recall of 88.5 % and precision of 73.0 % are not quoted.
 
 | Entity | Language | Values | Recall % | Precision % |
 |---|---|---:|---:|---:|
@@ -451,14 +451,14 @@ fails if the committed file stops matching its pin, if a fresh measurement diffe
 | PHONE | es | 36 | 94.4 | 88.1 |
 | SSN | en | 22 | 90.9 | 83.3 |
 | SSN | es | 21 | 85.7 | 66.7 |
-| PERSON | en | 168 | 81.5 | 52.3 |
-| PERSON | es | 182 | 69.2 | 46.9 |
+| PERSON | en | 168 | 85.1 | 61.4 |
+| PERSON | es | 182 | 75.3 | 63.2 |
 | ADDRESS | en | 110 | 91.8 | 85.1 |
 | ADDRESS | es | 119 | 77.3 | 86.8 |
 | ACCOUNT | en | 29 | 93.1 | 73.0 |
 | ACCOUNT | es | 32 | 81.2 | 81.2 |
 
-**Synthetic smoke test:** recall 99.9 %, precision 90.9 %. Each of the 200 gold complaints and their 200 Spanish mirror gets 3 fake values of different types (seed 20261221), generated on every run and never committed, from sentences with the shapes the rules look for. It shows the rules still work on what they were written for, not how they do on text they were not written for.
+**Synthetic smoke test:** recall 100.0 %, precision 94.4 %. Each of the 200 gold complaints and their 200 Spanish mirror gets 3 fake values of different types (seed 20261221), generated on every run and never committed, from sentences with the shapes the rules look for. It shows the rules still work on what they were written for, not how they do on text they were not written for.
 
 | Entity | Language | Values | Recall % | Precision % |
 |---|---|---:|---:|---:|
@@ -470,8 +470,8 @@ fails if the committed file stops matching its pin, if a fresh measurement diffe
 | PHONE | es | 85 | 100.0 | 97.7 |
 | SSN | en | 88 | 100.0 | 100.0 |
 | SSN | es | 94 | 100.0 | 100.0 |
-| PERSON | en | 95 | 100.0 | 78.5 |
-| PERSON | es | 84 | 98.8 | 64.8 |
+| PERSON | en | 95 | 100.0 | 90.5 |
+| PERSON | es | 84 | 100.0 | 88.4 |
 | ADDRESS | en | 91 | 100.0 | 100.0 |
 | ADDRESS | es | 80 | 100.0 | 100.0 |
 | ACCOUNT | en | 94 | 100.0 | 81.0 |

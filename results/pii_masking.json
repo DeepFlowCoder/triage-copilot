@@ -8,8 +8,8 @@
     "per_complaint": 3,
     "language_detected_wrong": 0,
     "models": [
-      "en_core_web_sm",
-      "es_core_news_sm"
+      "en_core_web_md",
+      "es_core_news_md"
     ],
     "stats": {
       "en": {
@@ -40,7 +40,7 @@
         "PERSON": {
           "injected": 95,
           "found": 95,
-          "predicted": 121,
+          "predicted": 105,
           "correct": 95
         },
         "ADDRESS": {
@@ -83,9 +83,9 @@
         },
         "PERSON": {
           "injected": 84,
-          "found": 83,
-          "predicted": 128,
-          "correct": 83
+          "found": 84,
+          "predicted": 95,
+          "correct": 84
         },
         "ADDRESS": {
           "injected": 80,
@@ -139,9 +139,9 @@
           },
           "PERSON": {
             "injected": 168,
-            "found": 150,
-            "predicted": 253,
-            "correct": 152
+            "found": 151,
+            "predicted": 239,
+            "correct": 157
           },
           "ADDRESS": {
             "injected": 99,
@@ -183,9 +183,9 @@
           },
           "PERSON": {
             "injected": 176,
-            "found": 127,
-            "predicted": 266,
-            "correct": 126
+            "found": 138,
+            "predicted": 209,
+            "correct": 142
           },
           "ADDRESS": {
             "injected": 102,
@@ -229,9 +229,9 @@
           },
           "PERSON": {
             "injected": 168,
-            "found": 137,
-            "predicted": 264,
-            "correct": 138
+            "found": 143,
+            "predicted": 233,
+            "correct": 143
           },
           "ADDRESS": {
             "injected": 110,
@@ -273,9 +273,9 @@
           },
           "PERSON": {
             "injected": 182,
-            "found": 126,
-            "predicted": 286,
-            "correct": 134
+            "found": 137,
+            "predicted": 234,
+            "correct": 148
           },
           "ADDRESS": {
             "injected": 119,

@@ -74,7 +74,7 @@ def run(masker: Masker, seed: int = synthetic.SEED, limit: int | None = None) ->
         "complaints": {lang: len(_read(C.DATA / name)[:limit]) for lang, name in SETS.items()},
         "per_complaint": synthetic.PER_COMPLAINT,
         "language_detected_wrong": wrong_language,
-        "models": ["en_core_web_sm", "es_core_news_sm"],
+        "models": ["en_core_web_md", "es_core_news_md"],
         "stats": stats,
     }
 
