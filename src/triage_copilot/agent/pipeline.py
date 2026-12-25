@@ -22,6 +22,7 @@ from triage_copilot.agent.drafter import (
 from triage_copilot.agent.embed import QUERY_CACHE, QueryEmbedder
 from triage_copilot.agent.index import Index, load_index
 from triage_copilot.agent.llm import REQUEST_ID, REQUEST_ID_V2, paced
+from triage_copilot.agent.verdicts import agreement_stats, cross_faithful, faithful
 from triage_copilot.evals import config as EC
 from triage_copilot.evals.budget import Budget, BudgetExceeded
 from triage_copilot.evals.cache import Cache, CacheMiss
@@ -259,38 +260,6 @@ def run_all(ctx: Context, models, items: list[dict], workers: int = 4) -> list[d
 
     with ThreadPoolExecutor(workers) as pool:
         return list(pool.map(one, jobs))
-
-
-def _is_faithful(v: dict | None) -> bool | None:
-    return None if v is None else bool(v["supported"]) and all(v["supported"])
-
-
-def faithful(row: dict) -> bool | None:
-    return _is_faithful(row.get("verdict"))
-
-
-def cross_faithful(row: dict) -> bool | None:
-    return _is_faithful(row.get("cross_verdict"))
-
-
-def agreement_stats(first: list[bool], second: list[bool]) -> dict:
-    """Agreement and Cohen's kappa between two raters' calls on the same drafts."""
-    n = len(first)
-    both = sum(a and b for a, b in zip(first, second, strict=True))
-    neither = sum((not a) and (not b) for a, b in zip(first, second, strict=True))
-    yes_a, yes_b = sum(first), sum(second)
-    observed = (both + neither) / n if n else 0.0
-    expected = (yes_a / n) * (yes_b / n) + (1 - yes_a / n) * (1 - yes_b / n) if n else 0.0
-    return {
-        "n": n,
-        "agree": both + neither,
-        "agreement": observed,
-        "kappa": (observed - expected) / (1 - expected) if expected < 1 else 1.0,
-        "first_faithful": yes_a,
-        "second_faithful": yes_b,
-        "both_faithful": both,
-        "both_unfaithful": neither,
-    }
 
 
 def cross_summary(mine: list[dict]) -> dict | None:

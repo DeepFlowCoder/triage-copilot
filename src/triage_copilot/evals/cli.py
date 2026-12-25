@@ -15,11 +15,10 @@ from triage_copilot.evals import gold, neighbors, report
 from triage_copilot.evals import prompt as P
 from triage_copilot.evals.budget import Budget, BudgetExceeded, write_spend_csv
 from triage_copilot.evals.cache import Cache, CacheMiss
+from triage_copilot.evals.config import STRONG_VOTERS
 from triage_copilot.evals.providers import litellm_provider
 from triage_copilot.evals.runner import Runner
 from triage_copilot.evals.sets import load_set, sample
-
-STRONG_VOTERS = ("gemini-4-hydrogen", "claude-sonnet-5-5", "gpt-6-2-sol")
 
 
 def _load_summary(path: Path) -> dict:
