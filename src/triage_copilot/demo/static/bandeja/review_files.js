@@ -45,7 +45,7 @@
     const rows = [];
     for (const e of latest(log).values())
       if (e.field === "translation" && typeof e.id === "number" && e.after !== null)
-        rows.push({ id: e.id, translation: e.after, reviewer: e.reviewer, at: e.at });
+        rows.push({ id: e.id, translation: e.after, at: e.at });
     return rows.sort((a, b) => a.id - b.id);
   }
 

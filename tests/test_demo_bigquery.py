@@ -1,12 +1,20 @@
-"""The upload sends the index's cases with outcome and embedding, and nothing else."""
+"""The upload sends the index's cases with outcome and embedding, and nothing else; the same deploy
+step makes BigQuery delete each day of live_usage after 35 days (approved privacy plan: the table
+keeps salted address hashes, and the deploy reaches the live project with no bootstrap run)."""
 
 import numpy as np
 import pytest
+from google.auth.credentials import AnonymousCredentials
+from google.cloud import bigquery
 
-from bq_fake import FakeBigQuery
+from bq_fake import FakeBigQuery, TableApi
 from triage_copilot.agent import corpus as C
 from triage_copilot.agent import index as I
 from triage_copilot.demo import bigquery as BQ
+from triage_copilot.demo import cli
+
+USAGE = "proj.ds.live_usage"
+DAYS_35_MS = 3_024_000_000
 
 
 @pytest.fixture(scope="module")
@@ -45,3 +53,49 @@ def test_an_upload_that_leaves_a_different_row_count_fails(idx):
 
     with pytest.raises(RuntimeError, match="holds 2999 rows after loading 3000"):
         BQ.upload_cases(Lossy(), "proj", "ds", idx)
+
+
+def test_the_deploy_upload_step_makes_live_usage_delete_each_day_after_35_days(monkeypatch, capsys):
+    client = FakeBigQuery()
+    # As infra/main.tf creates it before this change: day partitions, kept forever.
+    client.partitioning[USAGE] = bigquery.TimePartitioning(type_="DAY", field="day")
+    monkeypatch.setattr(bigquery, "Client", lambda project: client)
+
+    assert cli.main(["upload", "--project", "proj", "--dataset", "ds"]) == 0
+
+    kept = client.partitioning[USAGE]
+    assert (kept.type_, kept.field, kept.expiration_ms) == ("DAY", "day", DAYS_35_MS)
+    assert "proj.ds.live_usage deletes each day's rows after 35 days" in capsys.readouterr().out
+
+
+def test_an_expiry_bigquery_did_not_keep_stops_the_deploy_step():
+    class Ignoring(FakeBigQuery):
+        def update_table(self, table, fields):
+            return table
+
+    client = Ignoring()
+    client.partitioning[USAGE] = bigquery.TimePartitioning(type_="DAY", field="day")
+    with pytest.raises(RuntimeError, match="keeps its partitions forever"):
+        BQ.expire_usage_partitions(client, "proj", "ds")
+
+
+def test_the_real_client_patches_only_the_partition_expiry_of_live_usage():
+    api = TableApi(
+        {
+            "tableReference": {"projectId": "proj", "datasetId": "ds", "tableId": "live_usage"},
+            "etag": "e1",
+            "timePartitioning": {"type": "DAY", "field": "day"},
+            "schema": {"fields": [{"name": "day", "type": "DATE", "mode": "REQUIRED"}]},
+        }
+    )
+    client = bigquery.Client(project="proj", credentials=AnonymousCredentials(), _http=api)
+
+    assert BQ.expire_usage_partitions(client, "proj", "ds") == 35
+
+    patches = [(url, body) for method, url, body in api.requests if method == "PATCH"]
+    assert patches == [
+        (
+            "https://bigquery.googleapis.com/bigquery/v2/projects/proj/datasets/ds/tables/live_usage",
+            {"timePartitioning": {"type": "DAY", "field": "day", "expirationMs": "3024000000"}},
+        )
+    ]

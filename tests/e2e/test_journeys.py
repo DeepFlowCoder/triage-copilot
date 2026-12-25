@@ -54,7 +54,9 @@ def test_a_reviewer_corrects_the_model_in_the_bandeja(page):
     assert rows["judge_ratings.jsonl"] == [{"id": COMPLAINT, "model": MODEL, "faithful": False}]
     [translation] = rows["translation_review.jsonl"]
     assert translation["id"] == COMPLAINT and translation["translation"] == "fine"
-    assert translation["reviewer"] == REVIEWER
+    # The docs say to commit this file to a public repository, so it names no reviewer; the
+    # correction log keeps who made each change.
+    assert sorted(translation) == ["at", "id", "translation"]
     listing = person.export_listing()
     assert listing.count("1 línea") == 3
 

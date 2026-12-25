@@ -171,16 +171,17 @@ def test_an_exported_review_is_read_by_load_review_and_rescoring_and_agreement(c
     assert q["agreement"]["agree"] == 1
 
 
-def test_translation_review_is_written_in_its_documented_shape(client):
+def test_translation_review_is_written_in_its_documented_shape_without_the_reviewers_name(client):
+    # Approved privacy plan: the docs say to commit this file to the public repository.
     files = client.post(
         "/api/bandeja/export", json={"log": [line(CID, "translation", "fine")]}
     ).json()
     assert json.loads(files["translation_review.jsonl"]) == {
         "id": CID,
         "translation": "fine",
-        "reviewer": WHO,
         "at": WHEN,
     }
+    assert all(WHO not in text for text in files.values())
 
 
 def test_a_draft_with_one_claim_unrated_is_not_exported_as_a_rating(client):
@@ -211,6 +212,16 @@ def test_one_unsupported_claim_makes_the_draft_unfaithful_and_all_yes_makes_it_f
 def test_a_log_line_the_page_could_not_write_is_refused(client, bad):
     assert client.post("/api/bandeja/export", json={"log": [bad]}).status_code == 422
     assert client.post("/api/quality", json={"log": [bad]}).status_code == 422
+
+
+def test_the_new_complaint_panel_says_google_may_read_and_use_what_a_free_key_sends(client):
+    # Approved privacy plan, answer "decir": the Gemini API terms, Unpaid Services, read 24 Dec.
+    privacy = client.get("/api/bandeja/config").json()["privacy"]
+    notice = privacy["notice"]
+    assert "clave gratuita" in notice
+    assert "Google puede leerlo" in notice and "usarlo para mejorar sus productos" in notice
+    assert "piden no enviarle datos personales" in notice
+    assert privacy["terms_url"] == "https://ai.google.dev/gemini-api/terms"
 
 
 def test_the_public_demo_keeps_the_log_in_the_browser(client):

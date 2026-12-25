@@ -139,20 +139,23 @@ def make_context(
     query_cache: Path = QUERY_CACHE,
     version: str = V1,
 ) -> Context:
-    """Committed caches by default; the MCP server passes folders of its own so it writes none."""
-    registry = EC.load_registry()
-    eval_cache, agent_cache = Cache(eval_cache_dir), Cache(agent_cache_dir)
-    budget = Budget(registry, _Union(eval_cache, agent_cache))  # type: ignore[arg-type]
-    return Context(
-        registry,
-        load_index(),
+    """The committed caches by default."""
+    return context_from(
+        Cache(eval_cache_dir),
+        Cache(agent_cache_dir),
         QueryEmbedder(query_cache, online=not offline),
-        eval_cache,
-        agent_cache,
-        budget,
         offline,
         version,
     )
+
+
+def context_from(
+    eval_cache: Cache, agent_cache: Cache, embed: QueryEmbedder, offline: bool, version: str = V1
+) -> Context:
+    """A context over caches the caller built; the MCP server's write nothing to the repository."""
+    registry = EC.load_registry()
+    budget = Budget(registry, _Union(eval_cache, agent_cache))  # type: ignore[arg-type]
+    return Context(registry, load_index(), embed, eval_cache, agent_cache, budget, offline, version)
 
 
 def draft_one(ctx: Context, model: str, item: dict) -> dict:

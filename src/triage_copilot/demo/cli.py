@@ -26,12 +26,13 @@ def cmd_upload(args) -> int:
     from google.cloud import bigquery
 
     from triage_copilot.agent.index import load_index
-    from triage_copilot.demo.bigquery import upload_cases
+    from triage_copilot.demo.bigquery import expire_usage_partitions, upload_cases
 
-    rows = upload_cases(
-        bigquery.Client(project=args.project), args.project, args.dataset, load_index()
-    )
+    client = bigquery.Client(project=args.project)
+    rows = upload_cases(client, args.project, args.dataset, load_index())
     print(f"{args.project}.{args.dataset}.cases holds {rows} cases")
+    days = expire_usage_partitions(client, args.project, args.dataset)
+    print(f"{args.project}.{args.dataset}.live_usage deletes each day's rows after {days} days")
     return 0
 
 
@@ -67,7 +68,10 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("precompute", help="rebuild data/demo_examples.jsonl").set_defaults(
         fn=cmd_precompute
     )
-    up = sub.add_parser("upload", help="load the index's cases and embeddings into BigQuery")
+    up = sub.add_parser(
+        "upload",
+        help="load the index's cases and embeddings into BigQuery and set live_usage's retention",
+    )
     up.add_argument("--project", required=True)
     up.add_argument("--dataset", required=True)
     up.set_defaults(fn=cmd_upload)

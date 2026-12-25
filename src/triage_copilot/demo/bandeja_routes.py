@@ -63,6 +63,7 @@ def mount(app: FastAPI, demo: A.Demo, review_log: Path | None, bandeja: Bandeja 
             **bandeja.settings(),
             "storage": "file" if review_log else "browser",
             "live": demo.settings.live_key,
+            "privacy": {"notice": T.BANDEJA_PII_NOTICE, "terms_url": T.GEMINI_TERMS_URL},
             "limits": {
                 "per_visitor_per_day": limits.PER_VISITOR_PER_DAY,
                 "total_per_day": limits.TOTAL_PER_DAY,

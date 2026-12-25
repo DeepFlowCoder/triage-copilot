@@ -1,20 +1,29 @@
-"""The local MCP server (goal: official Python SDK, classify, search cases and draft, read-only)."""
+"""The local MCP server (goal: official Python SDK, classify, search cases and draft, read-only;
+and, from the approved privacy plan, mask before any provider, refuse what the old check still
+finds, say what was masked, and cache only masked calls for 30 days or not at all)."""
 
 import asyncio
+import datetime as dt
 import json
 
 import litellm
 import pytest
 from mcp import Client
 
-from scripted_llm import script
+from scripted_llm import script, tool_call, verifier
+from triage_copilot.agent import index as I
+from triage_copilot.agent import mcp_cache as MC
 from triage_copilot.agent import mcp_server as M
 from triage_copilot.agent import pipeline as PL
+from triage_copilot.evals import prompt as P
+from triage_copilot.evals.providers import Completion
+from triage_copilot.privacy.mask import Masked
 
 
 @pytest.fixture()
-def server(monkeypatch):
+def server(monkeypatch, tmp_path):
     monkeypatch.setenv("TRIAGE_MCP_MODEL", "claude-haiku-5-5")
+    monkeypatch.setenv("TRIAGE_MCP_CACHE", str(tmp_path))  # each call prunes the cache folder
     ctx = PL.make_context(offline=True, version=PL.V2)
     monkeypatch.setattr(M, "context", lambda: ctx)
     return M.mcp
@@ -32,6 +41,14 @@ def live(monkeypatch, tmp_path):
 
 def run(coro):
     return asyncio.run(coro)
+
+
+def call(server, tool, **args):
+    async def go():
+        async with Client(server) as client:
+            return await client.call_tool(tool, args)
+
+    return run(go())
 
 
 def test_the_server_offers_exactly_the_three_read_only_tools(server):
@@ -73,12 +90,7 @@ def test_draft_reply_returns_a_cited_reply_for_a_gold_complaint(server):
 def error_text(server, tool, complaint=None, **args):
     if complaint is not None:
         args["complaint"] = complaint
-
-    async def go():
-        async with Client(server) as client:
-            return await client.call_tool(tool, args)
-
-    result = run(go())
+    result = call(server, tool, **args)
     assert result.is_error
     return result.content[0].text
 
@@ -197,3 +209,171 @@ def test_the_servers_own_context_drafts_with_verify_and_repair(monkeypatch, tmp_
         assert M.context().version == PL.V2
     finally:
         M.context.cache_clear()
+
+
+# Values a support agent might paste with a real gold complaint; none may reach a provider.
+NAME, CARD = "Maria Lopez", "4111 1111 1111 1111"
+EMAIL, PHONE = "maria.lopez@example.com", "(415) 555-0132"
+ADDED = f" My name is {NAME} and my card is {CARD}. Write to {EMAIL} or call {PHONE}."
+ORIGINALS = (NAME, "Lopez", CARD, EMAIL, PHONE, "555-0132")
+ONE_OF_EACH = {"PERSON": 1, "CARD": 1, "EMAIL": 1, "PHONE": 1}
+TODAY = dt.date(2026, 12, 24)
+
+
+def english_gold():
+    return next(i for i in PL.load_set() if i["language"] == "en")
+
+
+class Providers:
+    """Every text the server hands a model or the embedding service, kept as it was sent.
+
+    The triage model answers with a valid label and, as models often do, quotes the complaint's
+    last sentence in its reason, so what it was sent shows in what the cache keeps. The verifier
+    (Gemini, for Haiku's drafts) supports every claim, and the embedding service returns a vector
+    from the committed index.
+    """
+
+    def __init__(self, monkeypatch):
+        self.prompts, self.embedded = [], []
+        check = verifier([True])
+        labels, products = P.labels(), P.products()
+
+        def provider(model, prompt, cap, response_format=None):
+            self.prompts.append(prompt)
+            if model.name == "gemini-3.1-flash-lite":
+                return check(model, prompt, cap, response_format)
+            complaint = prompt.rsplit('"""', 2)[1].strip()  # the triage prompt ends with it
+            answer = {
+                "problem": labels[0],
+                "product": products[0],
+                "confidence": 0.9,
+                "reason": "The consumer writes: " + complaint.rsplit(". ", 1)[-1],
+            }
+            return Completion(json.dumps(answer), 400, 40, 0.5, "stop")
+
+        vector = I.load_index().vectors[:1]
+
+        def embed(texts):
+            self.embedded.extend(texts)
+            return vector
+
+        monkeypatch.setattr(PL, "litellm_provider", provider)
+        monkeypatch.setattr("triage_copilot.agent.embed._call", embed)
+        self.agent = script(
+            monkeypatch,
+            [
+                tool_call("classify_complaint", {}),
+                {
+                    "role": "assistant",
+                    "content": json.dumps(
+                        {
+                            "language": "en",
+                            "greeting": "Hello [PERSON],",
+                            "claims": [{"text": "You report a problem.", "cites": ["complaint"]}],
+                            "closing": "Regards",
+                        }
+                    ),
+                },
+            ],
+        )
+
+    def sent(self) -> str:
+        return json.dumps([self.prompts, self.embedded, self.agent], ensure_ascii=False)
+
+
+@pytest.fixture()
+def stand_ins(live, monkeypatch):
+    """The server's own context with stand-ins in every provider's place, on placeholder keys."""
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "placeholder")
+    monkeypatch.setenv("GEMINI_API_KEY", "placeholder")
+    monkeypatch.delenv("TRIAGE_MCP_NO_CACHE", raising=False)
+    monkeypatch.setattr(MC, "today", lambda: TODAY)
+    return Providers(monkeypatch)
+
+
+def test_each_tool_sends_only_masked_text_and_says_what_it_masked(stand_ins):
+    complaint = english_gold()["text"] + ADDED
+    classified = call(M.mcp, "classify_complaint", complaint=complaint)
+    found = call(M.mcp, "search_cases", query=f"{NAME} ({PHONE}) cannot withdraw her balance")
+    drafted = call(M.mcp, "draft_reply", complaint=complaint)
+
+    assert not (classified.is_error or found.is_error or drafted.is_error)
+    sent = stand_ins.sent()
+    assert all(o not in sent for o in ORIGINALS)
+    for placeholder in ("[PERSON]", "[CARD]", "[EMAIL]", "[PHONE]"):
+        assert placeholder in stand_ins.prompts[0]  # the triage prompt of classify_complaint
+    assert stand_ins.embedded == ["[PERSON] ([PHONE]) cannot withdraw her balance"]
+    assert classified.structured_content["masked"] == ONE_OF_EACH
+    assert found.structured_content["masked"] == {"PERSON": 1, "PHONE": 1}
+    assert found.structured_content["cases"]
+    assert drafted.structured_content["masked"] == ONE_OF_EACH
+
+
+def test_text_that_still_holds_personal_data_after_masking_is_refused_and_nothing_is_sent(
+    stand_ins, monkeypatch
+):
+    class Leaky:
+        """A masker that misses a card number, which the old check still finds."""
+
+        def mask(self, text):
+            return Masked(text + f" card {CARD}", {"PERSON": 1}, "en")
+
+    monkeypatch.setattr("triage_copilot.privacy.mask.get_masker", lambda: Leaky())
+    complaint = english_gold()["text"]
+    for name, args in (
+        ("classify_complaint", {"complaint": complaint}),
+        ("search_cases", {"query": "my wallet is frozen"}),
+        ("draft_reply", {"complaint": complaint}),
+    ):
+        assert "(card)" in error_text(M.mcp, name, **args)
+    assert (stand_ins.prompts, stand_ins.embedded, stand_ins.agent) == ([], [], [])
+
+
+def test_the_cache_holds_only_masked_calls_in_files_named_by_day_and_drops_old_ones(
+    stand_ins, tmp_path
+):
+    # Written by an earlier version before masking: no day in the name and the name inside.
+    legacy = tmp_path / "evals" / "claude-haiku-5-5.jsonl"
+    legacy.parent.mkdir()
+    legacy.write_text(json.dumps({"raw": f"Hello {NAME}"}) + "\n", encoding="utf-8")
+    expired = tmp_path / "queries.2026-11-24.jsonl"  # 30 days before TODAY
+    expired.write_text("", encoding="utf-8")
+
+    call(M.mcp, "classify_complaint", complaint=english_gold()["text"] + ADDED)
+    call(M.mcp, "search_cases", query=f"{NAME} cannot withdraw her balance")
+
+    files = sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*") if p.is_file())
+    assert files == ["evals/claude-haiku-5-5.2026-12-24.jsonl", "queries.2026-12-24.jsonl"]
+    on_disk = "".join((tmp_path / f).read_text(encoding="utf-8") for f in files)
+    assert all(o not in on_disk for o in ORIGINALS)
+
+
+def test_with_the_cache_off_the_tools_answer_and_nothing_is_written(
+    stand_ins, tmp_path, monkeypatch
+):
+    monkeypatch.setenv("TRIAGE_MCP_NO_CACHE", "1")
+    result = call(M.mcp, "classify_complaint", complaint=english_gold()["text"] + ADDED)
+    assert not result.is_error and result.structured_content["masked"] == ONE_OF_EACH
+    assert list(tmp_path.rglob("*")) == []
+
+
+def test_the_server_deletes_expired_and_undated_cache_files_before_it_serves(monkeypatch, tmp_path):
+    # A session that calls no tool must not keep calls older than 30 days, nor the files earlier
+    # versions wrote from unmasked text.
+    monkeypatch.setenv("TRIAGE_MCP_CACHE", str(tmp_path))
+    monkeypatch.setattr(MC, "today", lambda: TODAY)
+    (tmp_path / "agent").mkdir()
+    for name in (
+        "agent/claude-haiku-5-5.jsonl",
+        "queries.2026-11-24.jsonl",
+        "queries.2026-11-25.jsonl",
+    ):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    on_disk_when_serving = []
+
+    def serve(transport):
+        on_disk_when_serving.extend(sorted(p.name for p in tmp_path.rglob("*.jsonl")))
+
+    monkeypatch.setattr(M.mcp, "run", serve)
+    M.main()
+    assert on_disk_when_serving == ["queries.2026-11-25.jsonl"]  # 29 days old on TODAY

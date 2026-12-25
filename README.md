@@ -518,7 +518,7 @@ uv run triage-demo serve                 # http://localhost:8080, needs no key
 uv run triage-demo serve --review-log team/log.jsonl   # the Bandeja's log in a shared file
 uv run triage-demo precompute            # rebuild data/demo_examples.jsonl from the committed results
 uv run triage-demo site --out site       # build the static copy that GitHub Pages serves
-uv run triage-demo upload --project P --dataset triage   # cases + embeddings to BigQuery
+uv run triage-demo upload --project P --dataset triage   # cases + embeddings to BigQuery, live_usage expiry
 uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs it after each deploy
 ```
 
@@ -535,7 +535,8 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   public demo and in a team file with `--review-log` (no sign-in: internal networks only).
   **Exportar archivos** writes `data/gold_review.jsonl`, `data/judge_ratings.jsonl` and
   `data/translation_review.jsonl`, which `triage-evals run --offline` and
-  `triage-agent agreement` read; **Calidad** recomputes accuracy per model and person-judge kappa
+  `triage-agent agreement` read; they hold decisions, not reviewer names, so they can be
+  committed to a public repository; **Calidad** recomputes accuracy per model and person-judge kappa
   with `POST /api/quality` and no model call. The page is static and uses no Gradio session
   memory, which would keep the Cloud Run instance billed
   ([decision 8](docs/decisions/0008-bandeja-corrections-without-session-memory.md),
@@ -552,7 +553,9 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
 - **Live mode** uses a free Gemini key from a project without billing: 10 requests a day per
   visitor and 35 a day in total, counted in the BigQuery table `live_usage` so restarts share
   one count. A visitor is a salted hash of the client address; Terraform generates the salt once so every
-  instance and restart hashes an address the same way. A live request runs at most four case
+  instance and restart hashes an address the same way. BigQuery deletes each day of
+  `live_usage` 35 days later (partition expiry, set by the deploy's upload step and declared in
+  `infra/main.tf`). A live request runs at most four case
   searches and at most 14 model calls in the draft: the drafting steps, the verifier (the same Gemini
   model, since the demo has no other key), the one repair round and the verifier's second read.
   The 35 is the free quota of gemini-3.1-flash-lite, 500 requests a day (read in Google AI Studio
@@ -578,7 +581,8 @@ uv run triage-demo smoke https://...     # HTTP checks of a running app; CI runs
   upload, Cloud Run rollout, `triage-demo smoke` on the public URL, then removal of the older
   images. It is skipped until the four repository variables printed by the bootstrap exist.
   It does not apply `infra/`: a change there reaches the live project only when someone reruns
-  `infra/bootstrap.sh` or redeploys the changed resource by hand.
+  `infra/bootstrap.sh` or redeploys the changed resource by hand. The one exception is
+  `live_usage`'s partition expiry, which the upload step sets on every deploy and reads back.
   `.github/workflows/pages.yml` publishes the static copy from `main` to GitHub Pages; it needs
   no Google Cloud access.
 
@@ -609,6 +613,18 @@ recognizers; person names come from spaCy's small English and Spanish models
 `[CARD]`, and the page shows the masked text and how many of each type it masked. If `find_pii`
 still finds anything in the masked text, the demo refuses as it did before masking existed, so
 the demo is never weaker than that refusal.
+
+Live mode sends the masked text to Gemini with a free key, from a project without billing. The
+[Gemini API terms](https://ai.google.dev/gemini-api/terms), section Unpaid Services (read on 24
+December 2026), let Google use what a free key sends to improve its products, with human
+reviewers who may read it, and ask that no sensitive, confidential or personal information be
+sent. The notice under **O pega una queja** in Probar and the one in the Bandeja's **Nueva
+queja** panel say so before anything is sent. Precomputed mode and the local cascade send
+nothing to Google.
+
+The MCP server masks and refuses the same way before `classify_complaint`, `search_cases` and
+`draft_reply`, and caches only masked calls for 30 days
+([docs/mcp/README.md](docs/mcp/README.md#personal-data)).
 
 Masking is measured on the 200 gold complaints and their Spanish mirror. Each complaint gets
 three fake values of different types, generated from a fixed seed every time the command runs

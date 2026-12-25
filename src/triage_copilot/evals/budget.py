@@ -1,4 +1,5 @@
-"""Per-provider spend brake. Spend is read from the cache, so a restart never forgets it."""
+"""Per-provider spend brake. Spend is read from the cache it is given, so a restart forgets only
+the calls that cache did not keep on disk."""
 
 from __future__ import annotations
 

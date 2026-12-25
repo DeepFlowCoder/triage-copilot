@@ -1,13 +1,20 @@
-"""A BigQuery client stand-in for tests: it stores loaded rows and answers the queries the demo
-sends (VECTOR_SEARCH over the cases table, request counts and inserts on the usage table).
+"""BigQuery stand-ins for tests.
 
-It reads the query parameters the code passes and ranks by cosine distance itself, so a test
-fails if the code sends the wrong table, parameters or column names; it cannot prove that the
-real service accepts the SQL.
+`FakeBigQuery` replaces the client: it stores loaded rows, answers the queries the demo sends
+(VECTOR_SEARCH over the cases table, request counts and inserts on the usage table) and keeps each
+table's partitioning. It reads the query parameters the code passes and ranks by cosine distance
+itself, so a test fails if the code sends the wrong table, parameters or column names; it cannot
+prove that the real service accepts the SQL.
+
+`TableApi` replaces only the HTTP session under the real `google.cloud.bigquery.Client`: it answers
+tables.get and tables.patch for one table and keeps every request, so a test sees the exact bytes
+the library would send to BigQuery.
 """
 
 from __future__ import annotations
 
+import copy
+import json
 from types import SimpleNamespace
 
 import numpy as np
@@ -28,6 +35,7 @@ class FakeBigQuery:
         self.queries: list[str] = []
         self.job_configs: list[object] = []
         self.streamed: list[dict] = []
+        self.partitioning: dict[str, object] = {}  # table id -> bigquery.TimePartitioning
 
     def load_table_from_json(self, rows, target, job_config=None):
         self.load_calls.append((target, job_config))
@@ -37,7 +45,16 @@ class FakeBigQuery:
         return _Job()
 
     def get_table(self, target):
-        return SimpleNamespace(num_rows=len(self.tables.get(target, [])))
+        return SimpleNamespace(
+            table_id=target,
+            num_rows=len(self.tables.get(target, [])),
+            time_partitioning=copy.deepcopy(self.partitioning.get(target)),
+        )
+
+    def update_table(self, table, fields):
+        if "time_partitioning" in fields:
+            self.partitioning[table.table_id] = copy.deepcopy(table.time_partitioning)
+        return table
 
     def insert_rows_json(self, table, rows):
         self.streamed.extend(rows)
@@ -71,3 +88,29 @@ class FakeBigQuery:
         today = [r for r in self.tables.get(table, []) if str(r["day"]) == str(params["day"])]
         mine = sum(r["visitor"] == params["visitor"] for r in today)
         return _Job([{"mine": mine, "total": len(today)}])
+
+
+class _Response:
+    def __init__(self, body: dict):
+        self.status_code, self.headers = 200, {"content-type": "application/json"}
+        self.content = json.dumps(body).encode()
+
+    def json(self):
+        return json.loads(self.content)
+
+
+class TableApi:
+    """One table resource behind the BigQuery REST API, as `_http` of a real client."""
+
+    is_mtls = False  # the client reads it to choose between the API's plain and mTLS hosts
+
+    def __init__(self, resource: dict):
+        self.resource = resource
+        self.requests: list[tuple[str, str, dict | None]] = []
+
+    def request(self, method, url, data=None, headers=None, timeout=None, **_):
+        body = json.loads(data) if data else None
+        self.requests.append((method, url.split("?")[0], body))
+        if method == "PATCH":
+            self.resource = {**self.resource, **body}
+        return _Response(self.resource)

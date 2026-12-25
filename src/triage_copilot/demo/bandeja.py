@@ -336,8 +336,9 @@ class Bandeja:
         return rows
 
     def translation_review(self, log: list[dict]) -> list[dict]:
+        """No reviewer names: the docs say to commit this file to a public repository."""
         rows = [
-            {"id": cid, "translation": e["after"], "reviewer": e["reviewer"], "at": e["at"]}
+            {"id": cid, "translation": e["after"], "at": e["at"]}
             for (cid, name), e in self.latest(log).items()
             if name == "translation" and isinstance(cid, int) and e["after"] is not None
         ]
