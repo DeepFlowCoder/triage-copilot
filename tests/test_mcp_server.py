@@ -355,3 +355,25 @@ def test_with_the_cache_off_the_tools_answer_and_nothing_is_written(
     result = call(M.mcp, "classify_complaint", complaint=english_gold()["text"] + ADDED)
     assert not result.is_error and result.structured_content["masked"] == ONE_OF_EACH
     assert list(tmp_path.rglob("*")) == []
+
+
+def test_the_server_deletes_expired_and_undated_cache_files_before_it_serves(monkeypatch, tmp_path):
+    # A session that calls no tool must not keep calls older than 30 days, nor the files earlier
+    # versions wrote from unmasked text.
+    monkeypatch.setenv("TRIAGE_MCP_CACHE", str(tmp_path))
+    monkeypatch.setattr(MC, "today", lambda: TODAY)
+    (tmp_path / "agent").mkdir()
+    for name in (
+        "agent/claude-haiku-5-5.jsonl",
+        "queries.2026-11-24.jsonl",
+        "queries.2026-11-25.jsonl",
+    ):
+        (tmp_path / name).write_text("", encoding="utf-8")
+    on_disk_when_serving = []
+
+    def serve(transport):
+        on_disk_when_serving.extend(sorted(p.name for p in tmp_path.rglob("*.jsonl")))
+
+    monkeypatch.setattr(M.mcp, "run", serve)
+    M.main()
+    assert on_disk_when_serving == ["queries.2026-11-25.jsonl"]  # 29 days old on TODAY

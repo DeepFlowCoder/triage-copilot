@@ -59,7 +59,6 @@ def cache_on() -> bool:
 @lru_cache(maxsize=1)
 def context() -> PL.Context:
     root = cache_root()
-    MC.prune(root)
     if cache_on():
         caches = MC.DailyCache(root / "evals"), MC.DailyCache(root / "agent"), MC.DailyQueries(root)
     else:
@@ -210,6 +209,7 @@ def draft_reply(complaint: str) -> dict[str, Any]:
 
 
 def main() -> None:
+    MC.prune(cache_root())  # before any call, so a session that calls no tool still deletes them
     mcp.run("stdio")
 
 
