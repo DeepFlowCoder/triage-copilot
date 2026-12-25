@@ -134,3 +134,18 @@ def test_the_pinned_real_weights_find_the_seven_kinds_and_run_offline(monkeypatc
         "Hi, my name is [PERSON] and my email is [EMAIL]. My card [CARD] was charged. "
         "I live at [ADDRESS]."
     )
+
+
+def test_masked_characters_count_overlapping_spans_once():
+    from triage_copilot.privacy.gliner_eval import _union_chars
+
+    spans = [("PERSON", 0, 10), ("ADDRESS", 5, 12), ("CARD", 20, 25)]
+    assert _union_chars(spans) == 12 + 5
+
+
+def test_the_published_row_equals_the_saved_measurement():
+    from triage_copilot.evals import config as C
+    from triage_copilot.privacy import evaluate, gliner_eval
+
+    doc = C.TECH_REF.read_text(encoding="utf-8")
+    assert gliner_eval.with_block(doc, gliner_eval.load(), evaluate.load()) == doc

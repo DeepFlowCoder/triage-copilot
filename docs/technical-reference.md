@@ -491,6 +491,21 @@ and work offline. These numbers are from `uv run triage-privacy gliner-eval --wr
 heldout half read once; the table above is the default masking and does not change.
 
 <!-- pii-gliner:start -->
+**Optional GLiNER, heldout half:** recall 95.1 %, precision 54.9 % over 864 values, against 81.9 % and 64.3 % for the default masking. `urchade/gliner_multi_pii-v1` (Apache-2.0) at revision `1fcf13e`, threshold 0.5, after the span filter, beside the rules.
+
+| Entity | Values | Recall % | Precision % |
+|---|---:|---:|---:|
+| CARD | 55 | 98.2 | 80.6 |
+| EMAIL | 58 | 94.8 | 40.8 |
+| PHONE | 68 | 97.1 | 80.2 |
+| SSN | 43 | 97.7 | 69.4 |
+| PERSON | 350 | 96.3 | 40.5 |
+| ADDRESS | 229 | 93.4 | 83.8 |
+| ACCOUNT | 61 | 88.5 | 71.1 |
+
+**On the real gold complaints** (already redacted by the CFPB, so what it masks is almost all false positive): 0.34 % of English and 0.45 % of Spanish characters masked, 28 of 200 English complaints touched.
+
+**Cost:** median 1.07 s per complaint on 1 CPU thread (90th percentile 2.31 s) and 0.48 s on 4 (60 English complaints); peak memory 2,955 MB.
 <!-- pii-gliner:end -->
 
 The injected values follow common formats and sentence templates the rules were written

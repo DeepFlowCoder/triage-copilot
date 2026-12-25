@@ -35,6 +35,28 @@ terms](https://ai.google.dev/gemini-api/terms) (section Unpaid Services, read on
 improve its products, and ask that no personal data be sent. A key from a project with billing
 is a paid service, whose prompts Google does not use that way.
 
+### Stronger masking with a local model (optional, off by default)
+
+Set `TRIAGE_GLINER=1` where your MCP client starts this server, after installing the extra
+dependencies from a clone of the repository with `uv sync --group gliner`. The server then also
+runs the `urchade/gliner_multi_pii-v1` model (Apache-2.0, pinned at one commit) beside the rules
+and keeps only the spans that pass the filter described in the
+[technical reference](../technical-reference.md#personal-data). The same setting turns it on for
+`triage-privacy`.
+
+- The text never leaves your computer: the model runs locally, and nothing but the weights'
+  own download uses the network.
+- The first use downloads about 1.1 GB of weights from Hugging Face; later runs read the local
+  cache and work offline (`HF_HUB_OFFLINE=1` keeps it from checking for updates).
+- It needs about 3 GB of memory and about 1 s per complaint on one CPU core (measured numbers
+  are in the technical reference).
+- It lifts recall and lowers precision: more is masked, including some words that are not
+  personal data.
+- If the setting is on but the dependencies are not installed, every tool returns an error and
+  sends nothing; it never falls back to the rules alone. Any value other than `1`, `true`, `yes`,
+  `on` (on) or empty, `0`, `false`, `no`, `off` (off) is an error too.
+- The public demo and its container image never use it.
+
 ## Cache
 
 Every call is cached so a repeated call costs nothing, and the spend caps in
