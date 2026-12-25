@@ -24,7 +24,7 @@ from triage_copilot.evals.config import split_row
 from triage_copilot.evals.report import output_label
 
 START, END = "<!-- case:start -->", "<!-- case:end -->"
-README_BLOCKS = ("case", "case-findings", "case-limits", "case-next")
+README_BLOCKS = ("case", "case-headline", "case-findings", "case-limits", "case-next")
 CASE_YAML = C.ROOT / "config" / "case.yaml"
 Z95 = 1.959964
 
@@ -578,12 +578,30 @@ def _wrap(md: str, width: int = 100) -> str:
     return "\n".join(out) + "\n"
 
 
+def headline(d: dict) -> str:
+    """The three numbers at the top of the README, each read from the result files."""
+    test, bank = d["test"]["rows"], d["manifest"]["sampled"]["bank"]
+    majority = max(bank["labels"].values()) / bank["count"] * 100
+    local = test["local_only"]["accuracy"]["value"] * 100
+    coverage = test["cascade"]["coverage"]["value"] * 100
+    return (
+        f"- **{local:.1f}%** accuracy of the local model on a test bank of {bank['count']:,} "
+        f"complaints; always answering the most common label scores {majority:.1f}%.\n"
+        f"- **{coverage:.0f}%** of complaints answered by the cascade's local model, with no "
+        "language model call.\n"
+        f"- **US${test['cascade']['cost_per_1000_usd']:.4f}** model cost per 1,000 complaints "
+        f"with the cascade, against US${test['llm_only']['cost_per_1000_usd']:.4f} for the "
+        "language-model route alone.\n"
+    )
+
+
 def prose(d: dict) -> dict[str, str]:
-    """The three prose blocks of the README, keyed by block name."""
+    """The prose blocks of the README and the headline numbers, keyed by block name."""
     n = numbers(d)
     check_claims(n)
     shared = "".join(SHARED.format(model=m, verifier=v, judge=j) for m, v, j in n["_raw"]["shared"])
     return {
+        "case-headline": _wrap(headline(d)),
         "case-findings": _wrap(FINDINGS.format_map(n)),
         "case-limits": _wrap(LIMITS.format_map({**n, "shared": shared})),
         "case-next": _wrap(NEXT.format_map(n)),

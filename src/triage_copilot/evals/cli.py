@@ -80,7 +80,7 @@ def _write(summary: dict, cache: Cache, registry: C.Registry) -> None:
     )
     table_md = report.table(summary)
     C.TABLE_MD.write_text(table_md, encoding="utf-8")
-    readme = C.ROOT / "README.md"
+    readme = C.TECH_REF
     readme.write_text(report.with_table(readme.read_text(encoding="utf-8"), table_md), "utf-8")
     # Reread the cache from disk: runs that overlapped may have spent since this one loaded it.
     write_spend_csv(registry, Cache(C.CACHE_DIR), C.SPEND_CSV)
@@ -145,7 +145,7 @@ def cmd_run(args) -> int:
         return 1
     if args.offline:
         if args.check:
-            readme = (C.ROOT / "README.md").read_text(encoding="utf-8")
+            readme = (C.TECH_REF).read_text(encoding="utf-8")
             if fresh != summary or report.with_table(readme, report.table(fresh)) != readme:
                 print(
                     "replay differs from results/summary.json or the README table", file=sys.stderr

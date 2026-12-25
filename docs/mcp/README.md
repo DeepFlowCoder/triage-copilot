@@ -21,7 +21,7 @@ its answer and embedding caches under `~/.cache/triage-copilot` (override with
 ## Personal data
 
 Before any provider sees the text, every tool masks it the way the public demo does
-([Personal data](../../README.md#personal-data) in the README): card numbers, emails, phones,
+([Personal data](../technical-reference.md#personal-data) in the technical reference): card numbers, emails, phones,
 SSNs, person names, street addresses and account numbers become placeholders such as `[PERSON]`
 and `[CARD]`. If the repository's own pattern check (`data/pii.py`) still finds a card, email,
 phone or SSN in the masked text, the tool returns an error naming the kinds and sends nothing.

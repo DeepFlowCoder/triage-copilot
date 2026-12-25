@@ -83,7 +83,7 @@ def block(sweep: dict, test: dict, drift: dict | None) -> str:
         "\n",
         test_table(test),
         "\n",
-        "![Cost per 1,000 complaints against accuracy](results/cost_curve.png)\n",
+        "![Cost per 1,000 complaints against accuracy](../results/cost_curve.png)\n",
     ]
     if drift:
         parts += ["\n", drift_table(drift)]

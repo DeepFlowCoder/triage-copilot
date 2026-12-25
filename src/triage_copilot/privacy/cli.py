@@ -1,4 +1,4 @@
-"""`triage-privacy`: measure the masking, and keep the README table equal to the measurement."""
+"""`triage-privacy`: measure the masking, and keep its table in the technical reference equal."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 from triage_copilot.evals import config as C
 from triage_copilot.privacy import evaluate, independent, report
 
-README = C.ROOT / "README.md"
+TECH_REF = C.TECH_REF
 
 
 def cmd_eval(args) -> int:
@@ -23,10 +23,10 @@ def cmd_eval(args) -> int:
     print(report.block(result))
     if args.write:
         evaluate.save(result)
-        README.write_text(
-            report.with_block(README.read_text(encoding="utf-8"), result), encoding="utf-8"
+        TECH_REF.write_text(
+            report.with_block(TECH_REF.read_text(encoding="utf-8"), result), encoding="utf-8"
         )
-        print("results/pii_masking.json and the README tables rewritten")
+        print("results/pii_masking.json and the technical reference table rewritten")
         print("run `uv run triage-deck posts` to rewrite docs/social/pii.md")
     return 0
 
@@ -56,16 +56,16 @@ def cmd_check(args) -> int:
                 file=sys.stderr,
             )
             return 1
-    current = README.read_text(encoding="utf-8")
+    current = TECH_REF.read_text(encoding="utf-8")
     if report.with_block(current, saved) != current:
         print(
-            "README.md masking table differs from results/pii_masking.json; "
+            "docs/technical-reference.md masking table differs from results/pii_masking.json; "
             "run `uv run triage-privacy eval --write`",
             file=sys.stderr,
         )
         return 1
     print(
-        "independent set matches its pin; README.md masking tables match results/pii_masking.json"
+        "independent set matches its pin; the technical reference masking tables match the results"
     )
     return 0
 
@@ -78,7 +78,11 @@ def main(argv: list[str] | None = None) -> int:
     )
     e.add_argument("--seed", type=int, default=evaluate.synthetic.SEED)
     e.add_argument("--limit", type=int, default=None, help="first N complaints per language")
-    e.add_argument("--write", action="store_true", help="save results and rewrite the README table")
+    e.add_argument(
+        "--write",
+        action="store_true",
+        help="save results and rewrite the technical reference table",
+    )
     e.set_defaults(fn=cmd_eval)
     b = sub.add_parser(
         "build-independent", help="rebuild the independent set from its pinned public source"
@@ -86,7 +90,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--raw", type=Path, default=C.ROOT / "data/raw/pii", help="download folder")
     b.set_defaults(fn=cmd_build_independent)
     c = sub.add_parser(
-        "check", help="a fresh measurement and the README table equal the saved result"
+        "check", help="a fresh measurement and the technical reference table equal the saved result"
     )
     c.add_argument("--saved-only", action="store_true", help="skip the fresh measurement")
     c.set_defaults(fn=cmd_check)

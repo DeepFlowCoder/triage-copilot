@@ -254,7 +254,7 @@ def _compute() -> tuple[dict, dict]:
 
 
 def _readme_text(s: dict, t: dict, d: dict | None) -> str:
-    readme = C.ROOT / "README.md"
+    readme = C.TECH_REF
     return render.with_block(readme.read_text(encoding="utf-8"), render.block(s, t, d))
 
 
@@ -264,7 +264,7 @@ def cmd_report(args) -> int:
     d = _read(DRIFT_JSON)
     if args.check:
         stored = (_read(SWEEP_JSON), _read(TEST_JSON))
-        readme = (C.ROOT / "README.md").read_text(encoding="utf-8")
+        readme = (C.TECH_REF).read_text(encoding="utf-8")
         if stored != (s, t) or _readme_text(s, t, d) != readme:
             print("replay differs from results/cascade_*.json or the README", file=sys.stderr)
             return 1
@@ -273,7 +273,7 @@ def cmd_report(args) -> int:
     _dump(SWEEP_JSON, s)
     _dump(TEST_JSON, t)
     render.plot_curve(s, t, CURVE_PNG)
-    (C.ROOT / "README.md").write_text(_readme_text(s, t, d), encoding="utf-8")
+    (C.TECH_REF).write_text(_readme_text(s, t, d), encoding="utf-8")
     print(render.sweep_text(s) + render.test_table(t))
     return 0
 
@@ -291,7 +291,7 @@ def cmd_drift(args) -> int:
         validation.load_sample(),
     )
     _dump(DRIFT_JSON, d)
-    (C.ROOT / "README.md").write_text(_readme_text(s, t, d), encoding="utf-8")
+    (C.TECH_REF).write_text(_readme_text(s, t, d), encoding="utf-8")
     print(render.drift_table(d))
     return 0
 
