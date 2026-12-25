@@ -478,6 +478,21 @@ fails if the committed file stops matching its pin, if a fresh measurement diffe
 | ACCOUNT | es | 97 | 100.0 | 82.9 |
 <!-- pii:end -->
 
+#### Optional GLiNER recognizer (a separate row, off by default)
+
+Set `TRIAGE_GLINER=1` and install the `gliner` dependency group (`uv sync --group gliner`) and the
+MCP server and the local CLI also run `urchade/gliner_multi_pii-v1` (Apache-2.0, pinned at one
+commit) beside the rules, on this computer, with a span filter (a person must be capitalized and
+not a pronoun or an X redaction; an email needs an @; an address a digit; a card, phone, SSN or
+account at least four digits). It is never in the demo or its container image. The text never
+leaves the computer. The first use downloads about 1.1 GB of weights (and the model's tokenizer
+files, a few MB, at a pinned commit) from Hugging Face; later runs read them from the local cache
+and work offline. These numbers are from `uv run triage-privacy gliner-eval --write`, on the
+heldout half read once; the table above is the default masking and does not change.
+
+<!-- pii-gliner:start -->
+<!-- pii-gliner:end -->
+
 The injected values follow common formats and sentence templates the rules were written
 against, so recall on real pastes will be lower than this table; names are the weakest type, and
 a lone first name is masked only in the cases listed above. Treat masking as risk reduction, not anonymization.

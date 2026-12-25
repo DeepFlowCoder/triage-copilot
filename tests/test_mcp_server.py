@@ -349,6 +349,27 @@ def test_text_that_still_holds_personal_data_after_masking_is_refused_and_nothin
     assert (stand_ins.prompts, stand_ins.embedded, stand_ins.agent) == ([], [], [])
 
 
+def test_gliner_turned_on_but_unavailable_stops_every_tool_before_anything_is_sent(
+    stand_ins, monkeypatch
+):
+    """Plan part gliner-local: asked for explicitly, so rules alone must not stand in for it."""
+    from triage_copilot.privacy import gliner as G
+
+    def missing():
+        raise G.GlinerUnavailable("TRIAGE_GLINER is on but GLiNER is not installed")
+
+    monkeypatch.setenv(G.SETTING, "1")
+    monkeypatch.setattr(G, "_model", missing)
+    complaint = english_gold()["text"]
+    for name, args in (
+        ("classify_complaint", {"complaint": complaint}),
+        ("search_cases", {"query": "my wallet is frozen"}),
+        ("draft_reply", {"complaint": complaint}),
+    ):
+        assert error_text(M.mcp, name, **args).endswith("not installed. Nothing was sent.")
+    assert (stand_ins.prompts, stand_ins.embedded, stand_ins.agent) == ([], [], [])
+
+
 def test_the_cache_holds_only_masked_calls_in_files_named_by_day_and_drops_old_ones(
     stand_ins, tmp_path
 ):

@@ -479,7 +479,7 @@ class Masked:
 
 
 class Masker:
-    def __init__(self):
+    def __init__(self, gliner: bool = False):
         nlp = NlpEngineProvider(
             nlp_configuration={
                 "nlp_engine_name": "spacy",
@@ -508,6 +508,12 @@ class Masker:
             )
             for pattern in CONTEXT_NAME_PATTERNS:
                 registry.add_recognizer(ContextNameRecognizer(pattern, lang))
+            if gliner:
+                from triage_copilot.privacy import gliner as G
+
+                # Beside the rules, never instead of them: a span either finds is masked.
+                registry.add_recognizer(G.recognizer(lang, frozenset(NOT_NAMES)))
+        self.gliner = gliner
         self.analyzer = AnalyzerEngine(
             registry=registry, nlp_engine=nlp, supported_languages=list(LANGUAGES)
         )
@@ -531,6 +537,14 @@ class Masker:
         return Masked(out.text, dict(counts), language, spans)
 
 
-@lru_cache(maxsize=1)
-def get_masker() -> Masker:
-    return Masker()
+@lru_cache(maxsize=2)
+def _masker(gliner: bool) -> Masker:
+    return Masker(gliner)
+
+
+def get_masker(gliner: bool | None = None) -> Masker:
+    """The shared masker. GLiNER joins the rules only when asked: `gliner=True`, or the
+    `TRIAGE_GLINER` setting when `gliner` is None. The public demo passes False."""
+    from triage_copilot.privacy import gliner as G
+
+    return _masker(G.enabled() if gliner is None else gliner)

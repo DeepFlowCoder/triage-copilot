@@ -7,7 +7,7 @@ import sys
 from pathlib import Path
 
 from triage_copilot.evals import config as C
-from triage_copilot.privacy import evaluate, independent, report
+from triage_copilot.privacy import evaluate, gliner_eval, independent, report
 
 TECH_REF = C.TECH_REF
 
@@ -28,6 +28,24 @@ def cmd_eval(args) -> int:
         )
         print("results/pii_masking.json and the technical reference table rewritten")
         print("run `uv run triage-deck posts` to rewrite docs/social/pii.md")
+    return 0
+
+
+def cmd_gliner_eval(args) -> int:
+    problem = independent.pinned_problem()
+    if problem:
+        print(problem, file=sys.stderr)
+        return 1
+    result = gliner_eval.measure()
+    default = evaluate.load()
+    print(gliner_eval.block(result, default))
+    if args.write:
+        gliner_eval.save(result)
+        TECH_REF.write_text(
+            gliner_eval.with_block(TECH_REF.read_text(encoding="utf-8"), result, default),
+            encoding="utf-8",
+        )
+        print("results/pii_masking_gliner.json and its technical reference row rewritten")
     return 0
 
 
@@ -64,6 +82,15 @@ def cmd_check(args) -> int:
             file=sys.stderr,
         )
         return 1
+    if gliner_eval.RESULT.exists():
+        gliner_saved = gliner_eval.load()
+        if gliner_eval.with_block(current, gliner_saved, saved) != current:
+            print(
+                "docs/technical-reference.md GLiNER row differs from "
+                "results/pii_masking_gliner.json; run `uv run triage-privacy gliner-eval --write`",
+                file=sys.stderr,
+            )
+            return 1
     print(
         "independent set matches its pin; the technical reference masking tables match the results"
     )
@@ -84,6 +111,16 @@ def main(argv: list[str] | None = None) -> int:
         help="save results and rewrite the technical reference table",
     )
     e.set_defaults(fn=cmd_eval)
+    g = sub.add_parser(
+        "gliner-eval",
+        help="measure the optional GLiNER recognizer (downloads about 1.1 GB on first use)",
+    )
+    g.add_argument(
+        "--write",
+        action="store_true",
+        help="save the result and rewrite its technical reference row",
+    )
+    g.set_defaults(fn=cmd_gliner_eval)
     b = sub.add_parser(
         "build-independent", help="rebuild the independent set from its pinned public source"
     )

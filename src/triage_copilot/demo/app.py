@@ -210,7 +210,7 @@ class Demo:
         # Imported here: Presidio and spaCy add about a second to every cold start otherwise.
         from triage_copilot.privacy.mask import get_masker
 
-        masked = (self.settings.masker or get_masker().mask)(pasted)
+        masked = (self.settings.masker or get_masker(gliner=False).mask)(pasted)
         # Never weaker than refusing: whatever the old check still finds after masking stops here.
         if find_pii(masked.text):
             return pasted, None, T.PII_REFUSED
