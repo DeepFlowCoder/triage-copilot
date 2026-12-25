@@ -136,7 +136,7 @@ PHONE_NATIONAL = (  # 0800 123 4567, 020-1234567, (0116) 4960891, 03 22 40 80 04
     r"(?<![\w.])(?:\(0\d{2,4}\)\s?\d{6,8}|0\d{1,4}(?:[ -]\d{2,4}){2,4}|0\d{2,3}-\d{6,8})(?![\w]|:\d)"
 )
 PHONE_CTX = (  # a run of digits right after a phone label
-    r"(?<![A-Za-z])(?i:tel[eé]fono|telephone|cellphone|phone(?: number)?|tel\.?|m[oó]vil|celular|fax|contact number)\s*[:=]?\s*"
+    r"(?<![A-Za-z])(?i:tel[eé]fono|(?:tele|cell)?phone(?: number)?|tel\.?|m[oó]vil|celular|fax|contact number)\s*[:=]?\s*"
     r"(\+?[\d()][\d ()+.-]{6,20}\d)"
 )
 

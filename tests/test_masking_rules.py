@@ -38,6 +38,8 @@ def kinds(masker, text):
         ("Call +44 20 7946 0958 after noon.", "PHONE", "+44 20 7946 0958"),
         ("Telephone 79460958 is the one.", "PHONE", "79460958"),
         ("Cellphone: 4155550123 works.", "PHONE", "4155550123"),
+        ("Telephone number: 79460958 is the one.", "PHONE", "79460958"),
+        ("Cellphone number 4155550123 works.", "PHONE", "4155550123"),
         ("Mastercard 5500005555555558 was charged.", "CARD", "5500005555555558"),
         ("Dear Maria Lopez,\nYou froze my funds.", "PERSON", "Maria Lopez"),
         ("Thanks,\nJohn A. Smith\n", "PERSON", "John A. Smith"),
