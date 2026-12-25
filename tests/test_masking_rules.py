@@ -5,7 +5,7 @@ without the Luhn sum) and never hides CFPB X redactions, amounts or valid-lookin
 
 import pytest
 
-from triage_copilot.privacy.mask import get_masker
+from triage_copilot.privacy.mask import CTX_LABEL, ContextNameRecognizer, get_masker
 
 
 @pytest.fixture(scope="module")
@@ -36,6 +36,9 @@ def kinds(masker, text):
         ("Charged on card 4111 1111 1111 1112 twice.", "CARD", "4111 1111 1111 1112"),
         ("The card ending ****1234 was used.", "CARD", "****1234"),
         ("Call +44 20 7946 0958 after noon.", "PHONE", "+44 20 7946 0958"),
+        ("Telephone 79460958 is the one.", "PHONE", "79460958"),
+        ("Cellphone: 4155550123 works.", "PHONE", "4155550123"),
+        ("Mastercard 5500005555555558 was charged.", "CARD", "5500005555555558"),
         ("Dear Maria Lopez,\nYou froze my funds.", "PERSON", "Maria Lopez"),
         ("Thanks,\nJohn A. Smith\n", "PERSON", "John A. Smith"),
         ("Customer Name: Priya Natarajan\nIssue: frozen", "PERSON", "Priya Natarajan"),
@@ -78,9 +81,12 @@ def test_a_label_name_stops_at_the_line_break(masker):
 
 
 @pytest.mark.parametrize("next_line", ["Email", "Address", "Teléfono", "Fecha"])
-def test_a_label_name_is_masked_whatever_line_follows(masker, next_line):
-    out = masker.mask(f"Customer Name: Priya Natarajan\n{next_line}: none").text
-    assert out == f"Customer Name: [PERSON]\n{next_line}: none"
+def test_the_label_rule_alone_takes_the_name_whatever_line_follows(next_line):
+    """spaCy also finds this name, so the label rule is read on its own output."""
+    text = f"Customer Name: Priya Natarajan\n{next_line}: none"
+    rule = ContextNameRecognizer(CTX_LABEL, "en")
+    spans = [text[r.start : r.end] for r in rule.analyze(text, ["PERSON"])]
+    assert spans == ["Priya Natarajan"]
 
 
 @pytest.mark.parametrize(
@@ -88,7 +94,7 @@ def test_a_label_name_is_masked_whatever_line_follows(masker, next_line):
     [
         "My claim was denied 123456789 times.",
         "The hotel 87654321 charged me twice.",
-        "A significant fee 12345678 appeared.",
+        "A significant fee 987654321 appeared.",
     ],
 )
 def test_a_context_word_inside_another_word_marks_nothing(masker, text):

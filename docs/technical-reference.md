@@ -409,8 +409,8 @@ data (an email address can go unlabelled), so its precision is a floor. Only 47 
 92 card numbers pass the Luhn check, which the bare card rule still requires; card-shaped groups
 and numbers after a card word are masked without it. Its `ssn` label also holds non-US national
 IDs, covered by the European ID rules. A lone first or last name counts as a person; the
-masking catches a lone first name only after a greeting or a label, or when it repeats a name
-found elsewhere in the same text.
+masking catches a lone first name only after a greeting, label, sign-off or declaration
+("I, ...,"), or when it repeats a name found elsewhere in the same text.
 
 About 11 points of the heldout recall in the table below come from shapes that are common in this set but would be rarer in
 real complaints: European addresses and national IDs (UK, Italian, Swedish, French) and card
@@ -480,7 +480,7 @@ fails if the committed file stops matching its pin, if a fresh measurement diffe
 
 The injected values follow common formats and sentence templates the rules were written
 against, so recall on real pastes will be lower than this table; names are the weakest type, and
-a lone first name is masked only in the cases above. Treat masking as risk reduction, not anonymization.
+a lone first name is masked only in the cases listed above. Treat masking as risk reduction, not anonymization.
 
 ### Cost: the always-free tier and two stops
 

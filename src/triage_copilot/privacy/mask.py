@@ -136,14 +136,14 @@ PHONE_NATIONAL = (  # 0800 123 4567, 020-1234567, (0116) 4960891, 03 22 40 80 04
     r"(?<![\w.])(?:\(0\d{2,4}\)\s?\d{6,8}|0\d{1,4}(?:[ -]\d{2,4}){2,4}|0\d{2,3}-\d{6,8})(?![\w]|:\d)"
 )
 PHONE_CTX = (  # a run of digits right after a phone label
-    r"(?<![A-Za-z])(?i:tel[eé]fono|phone(?: number)?|tel\.?|m[oó]vil|celular|fax|contact number)\s*[:=]?\s*"
+    r"(?<![A-Za-z])(?i:tel[eé]fono|telephone|cellphone|phone(?: number)?|tel\.?|m[oó]vil|celular|fax|contact number)\s*[:=]?\s*"
     r"(\+?[\d()][\d ()+.-]{6,20}\d)"
 )
 
 # ---------- CARD ----------
 CARD_GROUPED = r"(?<![\d-])(?:\d{4}[ -]){2,3}\d{1,4}(?![\d-])"  # 4-4-4-x shape, no Luhn
 CARD_CTX = (
-    r"(?<![A-Za-z])(?i:card|tarjeta|credit|cr[eé]dito|d[eé]bito)[^\n\d]{0,30}?"
+    r"(?<![A-Za-z])(?i:card|mastercard|tarjeta|credit|cr[eé]dito|d[eé]bito)[^\n\d]{0,30}?"
     r"((?<!\d)\d(?:[ -]?\d){12,18}(?!\d))"
 )
 CARD_LAST4 = r"(?<![\w*])(?:[*•]{3,}[ -]?){1,4}\d{4}(?!\d)"

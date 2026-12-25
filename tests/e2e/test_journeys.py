@@ -250,6 +250,24 @@ def test_probar_masks_a_name_and_a_phone_before_any_model(page):
     assert "Carlos" not in seen and "415-555-0123" not in seen
 
 
+def test_probar_masks_a_label_name_an_address_and_an_account_before_any_model(page):
+    """Intent: TRC-86 part reglas-por-tipo, «cambia lo que la demo y el MCP ocultan antes de
+    cualquier modelo»: a name on a form label line, a street address and an account number."""
+    person = Person(page)
+    person.opens_probar()
+    person.pastes_complaint(
+        "Nombre del cliente: Carlos Ramirez\nVivo en Calle Morelos 123, Colonia Centro, 64000 "
+        "Monterrey. Mi IBAN es ES91 2100 0418 4502 0005 1332 y sigue congelada y nadie responde."
+    )
+    person.presses_classify()
+    masked = page.get_by_text("Nombre del cliente: [PERSON]")
+    expect(masked).to_be_visible()
+    person.sees_result()
+    assert "Enmascaré 1 número de cuenta, 1 dirección, 1 nombre." in person.page_text()
+    seen = page.get_by_text("Los modelos solo vieron este texto").locator("..").inner_text()
+    assert not any(v in seen for v in ("Carlos", "Calle Morelos", "ES91 2100"))
+
+
 LAPTOP = {"width": 1366, "height": 768}
 
 

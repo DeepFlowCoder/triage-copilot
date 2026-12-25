@@ -309,6 +309,26 @@ def test_each_tool_sends_only_masked_text_and_says_what_it_masked(stand_ins):
     assert drafted.structured_content["masked"] == ONE_OF_EACH
 
 
+def test_a_label_name_an_address_and_an_account_never_reach_a_provider(stand_ins):
+    """Intent: TRC-86 part reglas-por-tipo: the tools mask a form-label name, a street address
+    and an account number before any model and report them in `masked`."""
+    complaint = (
+        english_gold()["text"]
+        + "\nCustomer Name: Priya Natarajan\nI live at 4521 Oak Hill Road, Austin, TX 78701. "
+        "Account number 87654321098 is frozen."
+    )
+    classified = call(M.mcp, "classify_complaint", complaint=complaint)
+
+    assert not classified.is_error
+    sent = stand_ins.sent()
+    assert all(v not in sent for v in ("Priya", "Natarajan", "Oak Hill Road", "87654321098"))
+    assert (
+        "Customer Name: [PERSON]\nI live at [ADDRESS]. Account number [ACCOUNT]"
+        in (stand_ins.prompts[0])
+    )
+    assert classified.structured_content["masked"] == {"PERSON": 1, "ADDRESS": 1, "ACCOUNT": 1}
+
+
 def test_text_that_still_holds_personal_data_after_masking_is_refused_and_nothing_is_sent(
     stand_ins, monkeypatch
 ):
