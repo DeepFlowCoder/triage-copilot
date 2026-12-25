@@ -1,0 +1,120 @@
+{
+  "model": "urchade/gliner_multi_pii-v1",
+  "revision": "1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d",
+  "threshold": 0.5,
+  "dataset": "gretelai/synthetic_pii_finance_multilingual",
+  "heldout": {
+    "en": {
+      "CARD": {
+        "injected": 25,
+        "found": 24,
+        "predicted": 26,
+        "correct": 24
+      },
+      "EMAIL": {
+        "injected": 26,
+        "found": 23,
+        "predicted": 84,
+        "correct": 25
+      },
+      "PHONE": {
+        "injected": 32,
+        "found": 30,
+        "predicted": 40,
+        "correct": 29
+      },
+      "SSN": {
+        "injected": 22,
+        "found": 22,
+        "predicted": 28,
+        "correct": 22
+      },
+      "PERSON": {
+        "injected": 168,
+        "found": 161,
+        "predicted": 386,
+        "correct": 157
+      },
+      "ADDRESS": {
+        "injected": 110,
+        "found": 106,
+        "predicted": 143,
+        "correct": 118
+      },
+      "ACCOUNT": {
+        "injected": 29,
+        "found": 27,
+        "predicted": 41,
+        "correct": 27
+      }
+    },
+    "es": {
+      "CARD": {
+        "injected": 30,
+        "found": 30,
+        "predicted": 41,
+        "correct": 30
+      },
+      "EMAIL": {
+        "injected": 32,
+        "found": 32,
+        "predicted": 63,
+        "correct": 35
+      },
+      "PHONE": {
+        "injected": 36,
+        "found": 36,
+        "predicted": 41,
+        "correct": 36
+      },
+      "SSN": {
+        "injected": 21,
+        "found": 20,
+        "predicted": 34,
+        "correct": 21
+      },
+      "PERSON": {
+        "injected": 182,
+        "found": 176,
+        "predicted": 446,
+        "correct": 180
+      },
+      "ADDRESS": {
+        "injected": 119,
+        "found": 108,
+        "predicted": 141,
+        "correct": 120
+      },
+      "ACCOUNT": {
+        "injected": 32,
+        "found": 27,
+        "predicted": 35,
+        "correct": 27
+      }
+    }
+  },
+  "real": {
+    "en": {
+      "complaints": 200,
+      "complaints_with_any": 28,
+      "masked_char_pct": 0.34
+    },
+    "es": {
+      "complaints": 200,
+      "complaints_with_any": 38,
+      "masked_char_pct": 0.45
+    }
+  },
+  "timing": {
+    "complaints": 60,
+    "threads_1": {
+      "median_s": 1.07,
+      "p90_s": 2.31
+    },
+    "threads_4": {
+      "median_s": 0.48,
+      "p90_s": 0.96
+    }
+  },
+  "peak_memory_mb": 2955
+}
