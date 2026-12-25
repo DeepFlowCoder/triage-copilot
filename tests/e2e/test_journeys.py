@@ -65,6 +65,22 @@ def test_a_reviewer_corrects_the_model_in_the_bandeja(page):
     assert "decisiones tuyas: 1" in quality
     assert "1 borradores calificados por ti" in quality
     assert "kappa de Cohen" in quality
+    assert person.csp_errors() == []
+
+
+def test_the_bandeja_keeps_its_spacing_under_its_own_csp(page):
+    # The Bandeja's CSP takes styles only from its stylesheet: a style attribute is refused with
+    # a console error and its spacing is lost.
+    person = Person(page)
+    person.opens_bandeja()
+    person.picks_complaint(COMPLAINT)
+    person.opens_new_complaint()
+    assert person.space_above("#detail .row", "¿La traducción es fiel?") == "8px"
+    assert person.space_above("#detail label", "Categoría final") == "12px"
+    assert person.space_above("#detail details", "Guía de categorías") == "8px"
+    assert person.space_above("div.draft > .row", "Aprobar borrador") == "8px"
+    assert person.space_above("#new-panel .row", "Clasificar y redactar") == "8px"
+    assert person.csp_errors() == []
 
 
 def test_probar_shows_a_precomputed_example(page):

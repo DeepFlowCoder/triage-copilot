@@ -12,6 +12,10 @@ from playwright.sync_api import Page, expect
 class Person:
     def __init__(self, page: Page):
         self.page = page
+        # Chrome logs a CSP refusal to the console and carries on without what it refused, so
+        # nothing else on the page shows it.
+        self.console: list[str] = []
+        page.on("console", lambda message: self.console.append(message.text))
 
     # ---- Bandeja ------------------------------------------------------------------------
 
@@ -64,6 +68,18 @@ class Person:
 
     def export_listing(self) -> str:
         return self.page.locator("#export-panel").inner_text()
+
+    def opens_new_complaint(self):
+        self.page.get_by_role("button", name="Nueva queja").click()
+        expect(self.page.get_by_role("button", name="Clasificar y redactar")).to_be_visible()
+
+    def space_above(self, block: str, words: str) -> str:
+        """The top margin Chrome draws above the first `block` (a CSS selector) holding `words`."""
+        found = self.page.locator(block, has_text=words).first
+        return found.evaluate("e => getComputedStyle(e).marginTop")
+
+    def csp_errors(self) -> list[str]:
+        return [text for text in self.console if "Content Security Policy" in text]
 
     def opens_quality(self):
         self.page.get_by_role("tab", name="Calidad").click()
