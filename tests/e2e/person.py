@@ -34,6 +34,39 @@ class Person:
     def draft(self, model: str):
         return self.page.locator("div.draft", has_text=model)
 
+    def presses(self, *keys: str):
+        """Keys pressed with nothing focused, as a person reading the list does."""
+        self.page.locator("body").click(position={"x": 2, "y": 2})
+        for key in keys:
+            self.page.keyboard.press(key)
+
+    def draft_progress(self, model: str) -> str:
+        """The «2 de 6» badge in a draft's header."""
+        return self.draft(model).locator(".badge").first.inner_text()
+
+    def draft_is_folded(self, model: str) -> bool:
+        return (
+            self.draft(model).get_by_role("button", name=model).get_attribute("aria-expanded")
+            == "false"
+        )
+
+    def sees_selected_complaint(self) -> str:
+        return self.page.get_by_role("heading", level=2).first.inner_text()
+
+    def sees_shortcut_help(self):
+        expect(self.page.get_by_text("Atajos:")).to_be_visible()
+
+    def asks_to_reset(self):
+        self.page.get_by_role("button", name="Reiniciar").click()
+
+    def tab_names(self) -> list[str]:
+        return self.page.get_by_role("tab").all_inner_texts()
+
+    def page_overflows_sideways(self) -> bool:
+        return self.page.evaluate(
+            "document.documentElement.scrollWidth > document.documentElement.clientWidth"
+        )
+
     def rates_claim(self, model: str, number: int, supported: bool):
         """Answers «¿La fuente lo respalda?» for the nth claim of a draft."""
         answer = "Sí" if supported else "No"
