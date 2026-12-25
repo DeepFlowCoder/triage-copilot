@@ -361,9 +361,15 @@ checksum-verified Terraform, which needs `curl` and `unzip`. On another computer
 A pasted complaint goes through [Microsoft Presidio](https://github.com/microsoft/presidio) (MIT)
 before the cascade or any hosted model reads it. Card numbers (Luhn-checked), emails, phones and
 SSNs use the same patterns as the repository's `find_pii` check, now registered as Presidio
-recognizers; person names come from spaCy's small English and Spanish models
-(`en_core_web_sm`, `es_core_news_sm`), with a few rules for introductions ("my name is",
-"me llamo"), street addresses and account numbers. Each match becomes a placeholder such as
+recognizers. On top of that floor, local rules by type (regular expressions and check digits;
+no new dependency, nothing sent anywhere) cover: person names from spaCy's small English and
+Spanish models (`en_core_web_sm`, `es_core_news_sm`), repaired for accents, hyphens, initials,
+honorifics and line breaks, plus names after labels, greetings, sign-offs and introductions and
+every repeat of a name found; US, Spanish, Mexican and European street addresses with unit,
+city and postcode on the same line; phone shapes with a digit-count check; IBAN (mod-97), ABA
+routing, CLABE and account numbers after an account word; an SSN after its word; CURP, RFC,
+DNI/NIE (mod-23) and European national IDs; card-shaped numbers without the Luhn check and the
+last four after `***`. A CFPB redaction made only of X is never a name. Each match becomes a placeholder such as
 `[CARD]`, and the page shows the masked text and how many of each type it masked. If `find_pii`
 still finds anything in the masked text, the demo refuses as it did before masking existed, so
 the demo is never weaker than that refusal.
@@ -382,11 +388,12 @@ The MCP server masks and refuses the same way before `classify_complaint`, `sear
 
 Masking is measured on two sets, and only one of them is the number to quote.
 
-- **Independent set (the real number).** 431 English and Spanish documents from
+- **Independent set, heldout half (the real number).** 431 English and Spanish documents from
   [`gretelai/synthetic_pii_finance_multilingual`](https://huggingface.co/datasets/gretelai/synthetic_pii_finance_multilingual)
   (Apache-2.0, fake data with annotated spans), committed as `data/pii_independent.jsonl`
   and pinned by hash in `data/MANIFEST.json`. Its text and annotations were written apart from
-  the masking rules. The selection (documents up to 2,500 characters and without an annotated credential, about 40 per type and
+  the masking rules, and half of it (`heldout`) was not read while the rules were written.
+  The selection (documents up to 2,500 characters and without an annotated credential, about 40 per type and
   language, in hash order) and the mapping of its labels to the masking's types are in
   `privacy/independent.py` and the manifest, and were fixed before the masking ran on it.
   Rebuild with `uv run triage-privacy build-independent`.
@@ -399,38 +406,59 @@ Recall counts a value only when spans of its type cover all of it; precision cou
 span as right only when it overlaps an annotated value of that type. Read the independent
 numbers with four limits in mind. The source annotates only some of what looks like personal
 data (an email address can go unlabelled), so its precision is a floor. Only 47 of its
-92 card numbers pass the Luhn check, which the card rule requires. Its `ssn` label also holds
-non-US national IDs, which the SSN rule does not cover. A lone first or last name counts as a
-person and the masking leaves lone first names unmasked.
+92 card numbers pass the Luhn check, which the bare card rule still requires; card-shaped groups
+and numbers after a card word are masked without it. Its `ssn` label also holds non-US national
+IDs, covered by the European ID rules. A lone first or last name counts as a person; the
+masking catches a lone first name only after a greeting, label, sign-off or declaration
+("I, ...,"), or when it repeats a name found elsewhere in the same text.
 
-The masking rules are not tuned against the independent set. Each document carries a `dev` or
-`heldout` flag, a fixed half chosen by the hash of its id. A change to the rules looks at
-failures on `dev` only and reports the result on `heldout`. `uv run triage-privacy check`
+About 11 points of the heldout recall in the table below come from shapes that are common in this set but would be rarer in
+real complaints: European addresses and national IDs (UK, Italian, Swedish, French) and card
+numbers that fail the Luhn sum. This set holds no CURP, RFC or CLABE value, so those three
+rules, which matter for Mexican complaints, have no independent measurement; they are tested
+only on constructed examples (`tests/test_masking_rules.py`). Names and email addresses are over-masked, which the
+precision column shows, and the source's annotations miss some values. The 11 points (6.8 for
+European addresses, 1.6 for European IDs, 2.6 for cards failing Luhn) were measured by adding
+those rule groups in turn before the rules were frozen; they are typed here and in the deck
+facts, not generated, so remeasure them by hand when the rules change.
+
+On the 200 English gold complaints (CFPB narratives, already redacted with XXXX) and their 200
+machine-translated Spanish mirror, masked once when the rules were frozen (a throwaway script
+that masks `data/gold_candidates.jsonl` and `data/gold_es.jsonl` and sums the span lengths; it
+is not kept in the repository, so these figures are typed and need a hand remeasure), the masking hides
+at most about 0.2 % of the characters (0.08 % English, 0.19 % Spanish), the local cascade's
+accuracy on the English gold goes from 53.5 % unmasked to 53.0 % masked, it takes about 30 to 45 ms
+per complaint (two runs on a shared machine), and a 6,000-character paste takes under 1 s.
+
+The rules were written from failures on the `dev` half of the independent set, so dev numbers
+are not quoted (dev recall is higher than heldout). Each document carries a `dev` or `heldout`
+flag, a fixed half chosen by the hash of its id. A change to the rules looks at failures on
+`dev` only, freezes, and reports the result on `heldout`, as measured even when it goes down. `uv run triage-privacy check`
 fails if the committed file stops matching its pin, if a fresh measurement differs from
 `results/pii_masking.json`, or if the tables below or `docs/social/pii.md` differ from it.
 `uv run triage-privacy eval --write` saves the result and rewrites the tables.
 
 <!-- pii:start -->
-**Independent set, the number to quote:** recall 31.0 %, precision 60.8 %, over 1,671 annotated values in 212 English and 219 Spanish documents (`gretelai/synthetic_pii_finance_multilingual`, Apache-2.0, pinned in `data/MANIFEST.json`).
+**Independent set, heldout half, the number to quote:** recall 81.9 %, precision 64.3 %, over 864 annotated values in half of its 212 English and 219 Spanish documents (`gretelai/synthetic_pii_finance_multilingual`, Apache-2.0, pinned in `data/MANIFEST.json`). The other half, `dev`, is what the rules were written from, so its recall of 87.0 % and precision of 66.6 % are not quoted.
 
 | Entity | Language | Values | Recall % | Precision % |
 |---|---|---:|---:|---:|
-| CARD | en | 45 | 46.7 | 91.3 |
-| CARD | es | 47 | 55.3 | 76.5 |
-| EMAIL | en | 58 | 79.3 | 42.9 |
-| EMAIL | es | 52 | 80.8 | 55.2 |
-| PHONE | en | 72 | 73.6 | 91.9 |
-| PHONE | es | 81 | 65.4 | 91.5 |
-| SSN | en | 45 | 86.7 | 100.0 |
-| SSN | es | 44 | 31.8 | 100.0 |
-| PERSON | en | 336 | 33.3 | 47.7 |
-| PERSON | es | 358 | 27.9 | 49.5 |
-| ADDRESS | en | 209 | 1.4 | 78.3 |
-| ADDRESS | es | 221 | 0.0 | 54.5 |
-| ACCOUNT | en | 50 | 18.0 | 75.0 |
-| ACCOUNT | es | 53 | 0.0 | 0.0 |
+| CARD | en | 25 | 88.0 | 95.7 |
+| CARD | es | 30 | 96.7 | 78.4 |
+| EMAIL | en | 26 | 69.2 | 34.4 |
+| EMAIL | es | 32 | 87.5 | 62.7 |
+| PHONE | en | 32 | 93.8 | 76.9 |
+| PHONE | es | 36 | 94.4 | 88.1 |
+| SSN | en | 22 | 90.9 | 83.3 |
+| SSN | es | 21 | 85.7 | 66.7 |
+| PERSON | en | 168 | 81.5 | 52.3 |
+| PERSON | es | 182 | 69.2 | 46.9 |
+| ADDRESS | en | 110 | 91.8 | 85.1 |
+| ADDRESS | es | 119 | 77.3 | 86.8 |
+| ACCOUNT | en | 29 | 93.1 | 73.0 |
+| ACCOUNT | es | 32 | 81.2 | 81.2 |
 
-**Synthetic smoke test:** recall 99.9 %, precision 96.5 %. Each of the 200 gold complaints and their 200 Spanish mirror gets 3 fake values of different types (seed 20261221), generated on every run and never committed, from sentences with the shapes the rules look for. It shows the rules still work on what they were written for, not how they do on text they were not written for.
+**Synthetic smoke test:** recall 99.9 %, precision 90.9 %. Each of the 200 gold complaints and their 200 Spanish mirror gets 3 fake values of different types (seed 20261221), generated on every run and never committed, from sentences with the shapes the rules look for. It shows the rules still work on what they were written for, not how they do on text they were not written for.
 
 | Entity | Language | Values | Recall % | Precision % |
 |---|---|---:|---:|---:|
@@ -438,21 +466,21 @@ fails if the committed file stops matching its pin, if a fresh measurement diffe
 | CARD | es | 82 | 100.0 | 96.5 |
 | EMAIL | en | 66 | 100.0 | 100.0 |
 | EMAIL | es | 78 | 100.0 | 100.0 |
-| PHONE | en | 86 | 100.0 | 100.0 |
-| PHONE | es | 85 | 100.0 | 100.0 |
+| PHONE | en | 86 | 100.0 | 93.5 |
+| PHONE | es | 85 | 100.0 | 97.7 |
 | SSN | en | 88 | 100.0 | 100.0 |
 | SSN | es | 94 | 100.0 | 100.0 |
-| PERSON | en | 95 | 100.0 | 85.6 |
-| PERSON | es | 84 | 98.8 | 76.9 |
+| PERSON | en | 95 | 100.0 | 78.5 |
+| PERSON | es | 84 | 98.8 | 64.8 |
 | ADDRESS | en | 91 | 100.0 | 100.0 |
 | ADDRESS | es | 80 | 100.0 | 100.0 |
-| ACCOUNT | en | 94 | 100.0 | 100.0 |
-| ACCOUNT | es | 97 | 100.0 | 100.0 |
+| ACCOUNT | en | 94 | 100.0 | 81.0 |
+| ACCOUNT | es | 97 | 100.0 | 82.9 |
 <!-- pii:end -->
 
 The injected values follow common formats and sentence templates the rules were written
 against, so recall on real pastes will be lower than this table; names are the weakest type, and
-a lone first name is not masked. Treat masking as risk reduction, not anonymization.
+a lone first name is masked only in the cases listed above. Treat masking as risk reduction, not anonymization.
 
 ### Cost: the always-free tier and two stops
 

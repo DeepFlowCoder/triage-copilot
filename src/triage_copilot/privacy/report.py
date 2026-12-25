@@ -6,7 +6,6 @@ and spaCy.
 
 from __future__ import annotations
 
-from triage_copilot.privacy import independent
 from triage_copilot.privacy.entities import ENTITIES
 
 START, END = "<!-- pii:start -->", "<!-- pii:end -->"
@@ -21,25 +20,29 @@ def _sum(cells: list[dict]) -> dict:
     return {k: sum(c[k] for c in cells) for k in ("injected", "found", "predicted", "correct")}
 
 
-def _by_language(result: dict, kind: str) -> dict[str, dict[str, dict]]:
-    """Counts as {language: {entity: cell}}; the independent set adds its two splits."""
-    stats = result["stats"]
+def _by_language(result: dict, kind: str, split: str = "heldout") -> dict[str, dict[str, dict]]:
+    """Counts as {language: {entity: cell}}. The independent set is read on one split: `heldout`
+    is the number to quote because the rules were written from `dev`."""
     if kind == "smoke":
-        return stats
-    return {
-        lang: {e: _sum([stats[sp][lang][e] for sp in SPLITS]) for e in ENTITIES}
-        for lang in independent.LANGUAGES
-    }
+        return result["stats"]
+    return result["stats"][split]
 
 
 def headline(saved: dict) -> dict[str, dict[str, str]]:
     """The two published numbers per set: recall and precision over every value of every type
-    and both languages."""
+    and both languages. The independent set is its heldout half; `independent_dev` is the half
+    the rules were written from, kept only to show how far apart the two are."""
     out = {}
-    for kind in ("smoke", "independent"):
-        cells = [c for rows in _by_language(saved[kind], kind).values() for c in rows.values()]
+    for kind, name, split in (
+        ("smoke", "smoke", "heldout"),
+        ("independent", "independent", "heldout"),
+        ("independent", "independent_dev", "dev"),
+    ):
+        cells = [
+            c for rows in _by_language(saved[kind], kind, split).values() for c in rows.values()
+        ]
         t = _sum(cells)
-        out[kind] = {
+        out[name] = {
             "recall": _pct(t["found"], t["injected"]),
             "precision": _pct(t["correct"], t["predicted"]),
             "values": f"{t['injected']:,}",
@@ -48,6 +51,7 @@ def headline(saved: dict) -> dict[str, dict[str, str]]:
 
 
 def table(saved: dict, kind: str) -> str:
+    """Per type and language; the independent set shows its heldout half."""
     lines = [
         "| Entity | Language | Values | Recall % | Precision % |",
         "|---|---|---:|---:|---:|",
@@ -68,10 +72,13 @@ def block(saved: dict) -> str:
     n, h = smoke["complaints"], headline(saved)
     docs = real["documents"]
     return (
-        f"**Independent set, the number to quote:** recall {h['independent']['recall']} %, "
-        f"precision {h['independent']['precision']} %, over {h['independent']['values']} "
-        f"annotated values in {docs['en']} English and {docs['es']} Spanish documents "
-        f"(`{real['dataset']}`, {real['license']}, pinned in `data/MANIFEST.json`).\n\n"
+        f"**Independent set, heldout half, the number to quote:** recall "
+        f"{h['independent']['recall']} %, precision {h['independent']['precision']} %, over "
+        f"{h['independent']['values']} annotated values in half of its {docs['en']} English and "
+        f"{docs['es']} Spanish documents (`{real['dataset']}`, {real['license']}, pinned in "
+        f"`data/MANIFEST.json`). The other half, `dev`, is what the rules were written from, so "
+        f"its recall of {h['independent_dev']['recall']} % and precision of "
+        f"{h['independent_dev']['precision']} % are not quoted.\n\n"
         f"{table(saved, 'independent')}\n"
         f"**Synthetic smoke test:** recall {h['smoke']['recall']} %, precision "
         f"{h['smoke']['precision']} %. Each of the {n['en']} gold complaints and their "
