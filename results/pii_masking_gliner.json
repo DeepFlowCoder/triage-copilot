@@ -1,4 +1,8 @@
 {
+  "spacy_models": [
+    "en_core_web_md",
+    "es_core_news_md"
+  ],
   "model": "urchade/gliner_multi_pii-v1",
   "revision": "1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d",
   "threshold": 0.5,
@@ -14,7 +18,7 @@
       "EMAIL": {
         "injected": 26,
         "found": 23,
-        "predicted": 84,
+        "predicted": 85,
         "correct": 25
       },
       "PHONE": {
@@ -32,13 +36,13 @@
       "PERSON": {
         "injected": 168,
         "found": 161,
-        "predicted": 386,
+        "predicted": 350,
         "correct": 157
       },
       "ADDRESS": {
         "injected": 110,
         "found": 106,
-        "predicted": 143,
+        "predicted": 145,
         "correct": 118
       },
       "ACCOUNT": {
@@ -58,7 +62,7 @@
       "EMAIL": {
         "injected": 32,
         "found": 32,
-        "predicted": 63,
+        "predicted": 64,
         "correct": 35
       },
       "PHONE": {
@@ -76,8 +80,8 @@
       "PERSON": {
         "injected": 182,
         "found": 176,
-        "predicted": 446,
-        "correct": 180
+        "predicted": 342,
+        "correct": 179
       },
       "ADDRESS": {
         "injected": 119,
@@ -96,25 +100,25 @@
   "real": {
     "en": {
       "complaints": 200,
-      "complaints_with_any": 28,
-      "masked_char_pct": 0.34
+      "complaints_with_any": 21,
+      "masked_char_pct": 0.2
     },
     "es": {
       "complaints": 200,
-      "complaints_with_any": 38,
-      "masked_char_pct": 0.45
+      "complaints_with_any": 30,
+      "masked_char_pct": 0.32
     }
   },
   "timing": {
     "complaints": 60,
     "threads_1": {
-      "median_s": 1.07,
-      "p90_s": 2.31
+      "median_s": 1.76,
+      "p90_s": 3.66
     },
     "threads_4": {
-      "median_s": 0.48,
-      "p90_s": 0.96
+      "median_s": 1.04,
+      "p90_s": 2.33
     }
   },
-  "peak_memory_mb": 2955
+  "peak_memory_mb": 3337
 }
