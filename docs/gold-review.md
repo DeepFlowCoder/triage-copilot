@@ -3,7 +3,7 @@
 The gold set is the 200 gold candidates in `data/gold_candidates.jsonl` and their Spanish mirror
 in `data/gold_es.jsonl`. Its truth is the CFPB `issue` after folding (`data/labels.json`), with any
 corrections from a review by a person. The review is done in the **Bandeja**, the page served at
-`/bandeja` (see [the Demo section of the README](../README.md#demo) and
+`/bandeja` (see [the Demo section of the technical reference](technical-reference.md#demo) and
 [decision 0008](decisions/0008-bandeja-corrections-without-session-memory.md)). This page says what
 a reviewer decides and what the files look like.
 

@@ -85,7 +85,7 @@ def cmd_run(args) -> int:
     summary = PL.write_outputs(rows, ctx)
     write_agent_spend(ctx)
     print(PL.TABLE_MD.read_text(encoding="utf-8"))
-    readme = EC.ROOT / "README.md"
+    readme = EC.TECH_REF
     readme.write_text(with_readme(readme.read_text(encoding="utf-8"), PL.table(summary)), "utf-8")
     return 0
 
@@ -95,7 +95,7 @@ def finish_v2(rows: list[dict], ctx: PL.Context) -> int:
     write_agent_spend(ctx)
     table = PL.BEFORE_AFTER_MD.read_text(encoding="utf-8")
     print(table)
-    readme = EC.ROOT / "README.md"
+    readme = EC.TECH_REF
     readme.write_text(
         with_readme(readme.read_text(encoding="utf-8"), table, V2_START, V2_END), "utf-8"
     )

@@ -13,6 +13,9 @@ import yaml
 STRONG_VOTERS = ("gemini-4-hydrogen", "claude-sonnet-5-5", "gpt-6-2-sol")
 
 ROOT = Path(__file__).resolve().parents[3]
+# The technical sections of the README; their generated blocks are rewritten by the commands
+# that own them (evals, cascade, privacy, agent), so the README top holds only the case.
+TECH_REF = ROOT / "docs" / "technical-reference.md"
 PRICES = ROOT / "config" / "prices.yaml"
 RESULTS = ROOT / "results"
 CACHE_DIR = RESULTS / "cache"
