@@ -1,4 +1,4 @@
-"""An evaluation set the masking rules never saw: public fake-PII documents in English and Spanish.
+"""An evaluation set apart from the rules: public fake-PII documents in English and Spanish.
 
 The synthetic evaluation in `evaluate.py` builds its sentences from the same shapes the rules
 in `mask.py` look for, so its recall grades the rules against themselves. This set comes from
@@ -6,7 +6,7 @@ in `mask.py` look for, so its recall grades the rules against themselves. This s
 PII spans), a source whose text and annotations were written before and apart from these rules.
 
 Protocol, binding for anyone who later improves the masking:
-- The rules are not tuned against this set. Every row carries `split` ("dev" or "heldout"), a
+- Only the `dev` half informs the rules. Every row carries `split` ("dev" or "heldout"), a
   fixed half chosen by the hash of its id. Study failures on `dev` only; a change to the rules is
   then reported on `heldout`, which nobody has read.
 - The saved result is published as measured, including when it goes down.

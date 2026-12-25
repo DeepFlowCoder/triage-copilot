@@ -28,7 +28,7 @@
         "PHONE": {
           "injected": 86,
           "found": 86,
-          "predicted": 86,
+          "predicted": 92,
           "correct": 86
         },
         "SSN": {
@@ -40,19 +40,19 @@
         "PERSON": {
           "injected": 95,
           "found": 95,
-          "predicted": 111,
+          "predicted": 121,
           "correct": 95
         },
         "ADDRESS": {
           "injected": 91,
           "found": 91,
-          "predicted": 91,
-          "correct": 91
+          "predicted": 129,
+          "correct": 129
         },
         "ACCOUNT": {
           "injected": 94,
           "found": 94,
-          "predicted": 94,
+          "predicted": 116,
           "correct": 94
         }
       },
@@ -72,7 +72,7 @@
         "PHONE": {
           "injected": 85,
           "found": 85,
-          "predicted": 85,
+          "predicted": 87,
           "correct": 85
         },
         "SSN": {
@@ -84,7 +84,7 @@
         "PERSON": {
           "injected": 84,
           "found": 83,
-          "predicted": 108,
+          "predicted": 128,
           "correct": 83
         },
         "ADDRESS": {
@@ -96,7 +96,7 @@
         "ACCOUNT": {
           "injected": 97,
           "found": 97,
-          "predicted": 97,
+          "predicted": 118,
           "correct": 97
         }
       }
@@ -115,9 +115,9 @@
         "en": {
           "CARD": {
             "injected": 20,
-            "found": 10,
-            "predicted": 12,
-            "correct": 10
+            "found": 20,
+            "predicted": 24,
+            "correct": 20
           },
           "EMAIL": {
             "injected": 32,
@@ -127,41 +127,41 @@
           },
           "PHONE": {
             "injected": 40,
-            "found": 29,
-            "predicted": 34,
-            "correct": 33
+            "found": 39,
+            "predicted": 50,
+            "correct": 43
           },
           "SSN": {
             "injected": 23,
-            "found": 20,
-            "predicted": 20,
-            "correct": 20
+            "found": 22,
+            "predicted": 24,
+            "correct": 22
           },
           "PERSON": {
             "injected": 168,
-            "found": 61,
-            "predicted": 131,
-            "correct": 69
+            "found": 150,
+            "predicted": 265,
+            "correct": 163
           },
           "ADDRESS": {
             "injected": 99,
-            "found": 1,
-            "predicted": 30,
-            "correct": 25
+            "found": 99,
+            "predicted": 139,
+            "correct": 123
           },
           "ACCOUNT": {
             "injected": 21,
-            "found": 2,
-            "predicted": 3,
-            "correct": 2
+            "found": 16,
+            "predicted": 26,
+            "correct": 16
           }
         },
         "es": {
           "CARD": {
             "injected": 17,
-            "found": 8,
-            "predicted": 9,
-            "correct": 8
+            "found": 17,
+            "predicted": 23,
+            "correct": 17
           },
           "EMAIL": {
             "injected": 20,
@@ -171,33 +171,33 @@
           },
           "PHONE": {
             "injected": 45,
-            "found": 29,
-            "predicted": 38,
-            "correct": 35
+            "found": 44,
+            "predicted": 51,
+            "correct": 46
           },
           "SSN": {
             "injected": 23,
-            "found": 9,
-            "predicted": 9,
-            "correct": 9
+            "found": 20,
+            "predicted": 29,
+            "correct": 20
           },
           "PERSON": {
             "injected": 176,
-            "found": 51,
-            "predicted": 99,
-            "correct": 51
+            "found": 125,
+            "predicted": 273,
+            "correct": 128
           },
           "ADDRESS": {
             "injected": 102,
-            "found": 0,
-            "predicted": 16,
-            "correct": 6
+            "found": 88,
+            "predicted": 128,
+            "correct": 102
           },
           "ACCOUNT": {
             "injected": 21,
-            "found": 0,
-            "predicted": 1,
-            "correct": 0
+            "found": 18,
+            "predicted": 22,
+            "correct": 18
           }
         }
       },
@@ -205,9 +205,9 @@
         "en": {
           "CARD": {
             "injected": 25,
-            "found": 11,
-            "predicted": 11,
-            "correct": 11
+            "found": 22,
+            "predicted": 23,
+            "correct": 22
           },
           "EMAIL": {
             "injected": 26,
@@ -217,41 +217,41 @@
           },
           "PHONE": {
             "injected": 32,
-            "found": 24,
-            "predicted": 28,
-            "correct": 24
+            "found": 30,
+            "predicted": 39,
+            "correct": 30
           },
           "SSN": {
             "injected": 22,
-            "found": 19,
-            "predicted": 19,
-            "correct": 19
+            "found": 20,
+            "predicted": 24,
+            "correct": 20
           },
           "PERSON": {
             "injected": 168,
-            "found": 51,
-            "predicted": 127,
-            "correct": 54
+            "found": 134,
+            "predicted": 264,
+            "correct": 136
           },
           "ADDRESS": {
             "injected": 110,
-            "found": 2,
-            "predicted": 30,
-            "correct": 22
+            "found": 101,
+            "predicted": 148,
+            "correct": 126
           },
           "ACCOUNT": {
             "injected": 29,
-            "found": 7,
-            "predicted": 9,
-            "correct": 7
+            "found": 27,
+            "predicted": 37,
+            "correct": 27
           }
         },
         "es": {
           "CARD": {
             "injected": 30,
-            "found": 18,
-            "predicted": 25,
-            "correct": 18
+            "found": 29,
+            "predicted": 37,
+            "correct": 29
           },
           "EMAIL": {
             "injected": 32,
@@ -261,33 +261,33 @@
           },
           "PHONE": {
             "injected": 36,
-            "found": 24,
-            "predicted": 33,
-            "correct": 30
+            "found": 34,
+            "predicted": 42,
+            "correct": 37
           },
           "SSN": {
             "injected": 21,
-            "found": 5,
-            "predicted": 5,
-            "correct": 5
+            "found": 18,
+            "predicted": 27,
+            "correct": 18
           },
           "PERSON": {
             "injected": 182,
-            "found": 49,
-            "predicted": 113,
-            "correct": 54
+            "found": 124,
+            "predicted": 304,
+            "correct": 141
           },
           "ADDRESS": {
             "injected": 119,
-            "found": 0,
-            "predicted": 17,
-            "correct": 12
+            "found": 92,
+            "predicted": 129,
+            "correct": 112
           },
           "ACCOUNT": {
             "injected": 32,
-            "found": 0,
-            "predicted": 0,
-            "correct": 0
+            "found": 26,
+            "predicted": 32,
+            "correct": 26
           }
         }
       }

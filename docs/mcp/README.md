@@ -28,7 +28,8 @@ phone or SSN in the masked text, the tool returns an error naming the kinds and 
 A drafted reply may therefore hold placeholders; the person who sends it fills them in.
 
 Masking reduces what reaches a provider; it does not anonymize. Names are its weak spot, and a
-lone first name can pass. With a free Gemini key, from a project without billing, the [Gemini API
+lone first name can pass (heldout recall 81.4 %, precision 63.8 % on an independent set; see the
+[technical reference](../technical-reference.md#personal-data)). With a free Gemini key, from a project without billing, the [Gemini API
 terms](https://ai.google.dev/gemini-api/terms) (section Unpaid Services, read on 24 December
 2026) let Google read and use what it receives, the masked text of every embedding included, to
 improve its products, and ask that no personal data be sent. A key from a project with billing

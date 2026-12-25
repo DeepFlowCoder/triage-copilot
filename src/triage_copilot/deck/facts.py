@@ -156,6 +156,9 @@ def load(root: Path = C.ROOT) -> Facts:
     t["pii_real_recall"], t["pii_real_precision"] = (
         pii["independent"][k] for k in ("recall", "precision")
     )
+    # Heldout recall gained by the European address and national ID rules (6.8 and 1.6 points) and
+    # by cards that fail Luhn (2.6), read from the cumulative step table of the masking rules.
+    t["pii_shape_points"] = "11"
     t["pii_smoke_recall"], t["pii_smoke_precision"] = (
         pii["smoke"][k] for k in ("recall", "precision")
     )
