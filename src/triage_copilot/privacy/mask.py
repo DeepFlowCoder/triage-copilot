@@ -6,7 +6,7 @@ email one fetches a public-suffix list over the network, and the repository's ow
 Those same patterns are registered as recognizers, so what the old check refused is now masked,
 and the demo still refuses whatever `find_pii` finds in the masked text.
 
-Beyond that floor the rules are local only: regular expressions, check digits and the two small
+Beyond that floor the rules are local only: regular expressions, check digits and the two medium
 spaCy models, with no new dependency and nothing sent anywhere. They were written from the
 failures on the `dev` half of the independent set (`independent.py`), frozen, and measured once
 on its `heldout` half; only that half is quoted. Shapes common in that set but rarer in this
@@ -38,7 +38,7 @@ from triage_copilot.data import pii
 from triage_copilot.privacy.entities import ENTITIES
 
 LANGUAGES = ("en", "es")
-SPACY_MODELS = {"en": "en_core_web_sm", "es": "es_core_news_sm"}
+SPACY_MODELS = {"en": "en_core_web_md", "es": "es_core_news_md"}
 
 
 L = "A-Za-zÀ-ÖØ-öø-ÿĀ-žḀ-ỿ"  # Latin letters with diacritics
@@ -121,7 +121,7 @@ _PHONE_INTL = (
 )
 
 
-# A name after an introduction is a name even when the small model tags it as a place.
+# A name after an introduction is a name even when the model tags it as a place.
 _NAME = _UPPER + r"[a-záéíóúñ]+(?:\s+" + _UPPER + r"[a-záéíóúñ]+){1,3}"
 _INTRO_EN = r"\b(?:[Mm]y name is|[Tt]his is|I am|I'm)\s+(" + _NAME + r")"
 _INTRO_ES = r"\b(?:[Mm]e llamo|[Mm]i nombre es|[Ss]oy|[Ee]sta es)\s+(" + _NAME + r")"
@@ -225,7 +225,7 @@ ADDRESS_PATTERNS = (
     rf"{STREET_DE}{TAIL}",
 )
 
-# Money-service and bank names the small models tag as people in these complaints.
+# Money-service and bank names the medium models tag as people in these complaints.
 _MONEY_SERVICES = (
     "cash app cashapp paypal venmo zelle skrill coinbase remitly wise square chime payward "
     "abound citizens bank banco schwab western union moneygram regulation regulación "
@@ -363,7 +363,7 @@ class RuleRecognizer(EntityRecognizer):
 class PersonRecognizer(SpacyRecognizer):
     """spaCy's person spans, repaired and filtered.
 
-    The small models run a name into the next line ("Sarah Lee\nAddress") or a possessive,
+    The models run a name into the next line ("Sarah Lee\nAddress") or a possessive,
     and stop at a middle initial ("Erika S" + ". Matteotti"); a span that is not at least two
     name words, or holds a company or an X-only CFPB redaction, is dropped."""
 
