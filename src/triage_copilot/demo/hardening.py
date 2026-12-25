@@ -6,14 +6,13 @@ import json
 
 MAX_BODY_BYTES = 1_000_000
 
-# Gradio's own page at "/" injects inline scripts and styles, so the CSP stays on the pages this
-# repository writes; the Bandeja loads only its own files and fetches only its own origin.
+# Every page loads only its own files and fetches only its own origin: no inline script or style
+# attribute, so the policy needs no 'unsafe-inline'.
 CSP = (
     "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
     "connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; "
     "frame-ancestors 'none'"
 )
-CSP_PREFIX = "/bandeja"
 LIMITED_PREFIX = "/api/"
 
 
@@ -40,8 +39,7 @@ class Hardening:
                 headers = message.setdefault("headers", [])
                 headers.append((b"x-content-type-options", b"nosniff"))
                 headers.append((b"referrer-policy", b"no-referrer"))
-                if path == CSP_PREFIX or path.startswith(CSP_PREFIX + "/"):
-                    headers.append((b"content-security-policy", CSP.encode()))
+                headers.append((b"content-security-policy", CSP.encode()))
             await send(message)
 
         if scope["method"] != "POST" or not path.startswith(LIMITED_PREFIX):

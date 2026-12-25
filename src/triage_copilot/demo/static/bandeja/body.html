@@ -1,26 +1,9 @@
-<!doctype html>
-<html lang="es">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Bandeja · Triage Copilot</title>
-  <link rel="stylesheet" href="/bandeja/assets/bandeja.css">
-</head>
-<body>
-  <header class="top">
-    <h1>Triage Copilot</h1>
-    <nav aria-label="Páginas de la demo">
-      <a href="/">Probar · Evals · ROI</a>
-      <a href="/bandeja" aria-current="page">Bandeja</a>
-    </nav>
-  </header>
-
+<h1 class="sr-only">Bandeja</h1>
   <div class="tabs" role="tablist">
     <button role="tab" id="tab-bandeja" aria-selected="true" aria-controls="view-bandeja">Bandeja</button>
     <button role="tab" id="tab-calidad" aria-selected="false" aria-controls="view-calidad">Calidad</button>
   </div>
 
-  <main>
     <noscript>La Bandeja necesita JavaScript.</noscript>
 
     <section id="view-bandeja" role="tabpanel" aria-labelledby="tab-bandeja">
@@ -53,7 +36,3 @@
       <button id="quality-btn" class="primary">Recalcular</button>
       <div id="quality"></div>
     </section>
-  </main>
-  <script src="/bandeja/assets/bandeja.js"></script>
-</body>
-</html>

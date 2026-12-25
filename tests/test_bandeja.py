@@ -1,11 +1,12 @@
 """Intent: a company's staff correct the model from the Bandeja page and the corrections reach the
-files the evals already read (the captain's ask and the approved Bandeja plan), without Gradio
-session memory, which would keep the Cloud Run instance billed."""
+files the evals already read (the captain's ask and the approved Bandeja plan), with no server
+session, which would keep the Cloud Run instance billed."""
 
 import json
 import shutil
+import subprocess
+import sys
 
-import gradio as gr
 import pytest
 from fastapi.testclient import TestClient
 
@@ -294,24 +295,21 @@ def test_a_new_complaint_without_a_live_key_gets_the_local_answer():
     assert out["source"] == "local" and out["label"] in EC.labels() and out["notice"]
 
 
-def test_the_page_is_static_and_the_gradio_header_links_to_it(client):
+def test_the_bandeja_page_is_static_and_every_page_links_to_it(client):
     page = client.get("/bandeja")
-    assert page.status_code == 200 and "Bandeja" in page.text
+    assert page.status_code == 200 and 'aria-current="page">Bandeja</a>' in page.text
     assert client.get("/bandeja/assets/bandeja.js").status_code == 200
-    config = A.build_blocks(A.Demo(settings())).get_config_file()
-    shown = [c["props"].get("value", "") for c in config["components"] if c["type"] == "markdown"]
-    assert any("](/bandeja)" in str(v) for v in shown)
+    assert 'href="/bandeja"' in client.get("/").text
 
 
-def test_the_gradio_app_does_not_ask_for_the_heartbeat():
-    demo = A.Demo(settings())
-    assert A.build_blocks(demo).get_config_file()["connect_heartbeat"] is False
-
-
-def test_the_heartbeat_check_would_catch_gradio_session_memory():
-    with gr.Blocks() as page:
-        gr.State(0)
-    assert page.get_config_file()["connect_heartbeat"] is True
+def test_the_app_keeps_no_per_visitor_session():
+    """Intent: a held connection per visitor would keep the Cloud Run instance billed. The app
+    answers plain requests and imports no UI framework that opens one."""
+    code = (
+        "import sys\nfrom triage_copilot.demo import app\n"
+        "app.create_app(app.Settings())\nassert 'gradio' not in sys.modules"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True)
 
 
 def test_the_list_counts_drafts_so_a_reviewer_can_find_the_complaints_that_have_them(client):

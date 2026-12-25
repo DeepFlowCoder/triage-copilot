@@ -83,9 +83,9 @@ def test_the_page_points_at_files_beside_it_so_it_works_under_any_pages_path(bui
     refs = re.findall(r'(?:src|href)="([^"]+)"', page)
     assert refs and not [r for r in refs if r.startswith("/")]
     for ref in refs:
-        if not ref.endswith("/"):
+        if not ref.endswith("/") and "://" not in ref and not ref.startswith("data:"):
             assert (built / "bandeja" / ref).exists(), ref
-    assert 'window.BANDEJA_BUNDLE = "bundle.json"' in page
+    assert 'data-bundle="bundle.json"' in page
 
 
 @pytest.mark.skipif(NODE is None, reason="node is needed to run the page's JavaScript")
@@ -118,7 +118,8 @@ def test_the_kit_page_counts_come_from_the_bundle_and_its_picture_is_optional(bu
     flagged = sum(c["flagged"] for c in bundle["complaints"])
     drafts = sum(c["drafts"] for c in bundle["complaints"])
     assert f"{flagged} de {n} quejas" in page
-    assert f"{n} quejas\npúblicas" in page and f"{drafts} borradores" in page
+    text = " ".join(page.split())
+    assert f"{n} quejas públicas" in text and f"{drafts} borradores" in text
     assert "<img" not in page  # no Chrome in this build, so no picture is promised
 
 
