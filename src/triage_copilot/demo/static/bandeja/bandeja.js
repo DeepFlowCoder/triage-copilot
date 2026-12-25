@@ -265,7 +265,9 @@ function newPanel() {
   const L = S.cfg.limits;
   p.replaceChildren(
     h("p", {}, "Pega una queja. Si el modo en vivo está activo se redacta un borrador con citas; si no, responde solo el modelo local."),
-    h("p", { class: "muted" }, `Límites del modo en vivo: ${L.per_visitor_per_day} por visitante y ${L.total_per_day} en total al día; ${L.min_chars} a ${L.max_chars} caracteres. No pegues datos personales: se revisan antes de enviar.`),
+    h("p", { class: "muted" }, `Límites del modo en vivo: ${L.per_visitor_per_day} por visitante y ${L.total_per_day} en total al día; ${L.min_chars} a ${L.max_chars} caracteres.`),
+    h("p", { class: "notice" }, `${S.cfg.privacy.notice} `,
+      h("a", { href: S.cfg.privacy.terms_url, target: "_blank", rel: "noopener" }, "Términos de la API de Gemini")),
     h("textarea", { id: "new-text", placeholder: "Texto en inglés o español" }),
     h("div", { class: "row", style: "margin-top:8px" },
       h("button", { class: "primary", id: "new-go", onclick: sendNew }, "Clasificar y redactar"), h("button", { onclick: () => { p.hidden = true; } }, "Cancelar")));

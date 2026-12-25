@@ -613,6 +613,14 @@ recognizers; person names come from spaCy's small English and Spanish models
 still finds anything in the masked text, the demo refuses as it did before masking existed, so
 the demo is never weaker than that refusal.
 
+Live mode sends the masked text to Gemini with a free key, from a project without billing. The
+[Gemini API terms](https://ai.google.dev/gemini-api/terms), section Unpaid Services (read on 24
+December 2026), let Google use what a free key sends to improve its products, with human
+reviewers who may read it, and ask that no sensitive, confidential or personal information be
+sent. The notice under **O pega una queja** in Probar and the one in the Bandeja's **Nueva
+queja** panel say so before anything is sent. Precomputed mode and the local cascade send
+nothing to Google.
+
 The MCP server masks and refuses the same way before `classify_complaint`, `search_cases` and
 `draft_reply`, and caches only masked calls for 30 days
 ([docs/mcp/README.md](docs/mcp/README.md#personal-data)).

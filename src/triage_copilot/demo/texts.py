@@ -16,11 +16,30 @@ El modo precalculado no llama a ningún modelo externo. El modo en vivo usa una 
 de Gemini: hasta 10 solicitudes al día por visitante y 35 al día en total; al llegar al
 límite verás solo el resultado del modelo local."""
 
+GEMINI_TERMS_URL = "https://ai.google.dev/gemini-api/terms"
+# What the Gemini API terms say of a free key (section "Unpaid Services", read on 24 December
+# 2026): Google uses what it receives to improve its products, people may read it, and the terms
+# ask that no personal data be sent. Probar and the Bandeja both show it.
+_LIVE_DATA_USE = (
+    "En modo en vivo el texto enmascarado va a Google Gemini con una clave gratuita. Google "
+    "puede leerlo, también con personas que lo revisan, y usarlo para mejorar sus productos; "
+    "{terms} piden no enviarle datos personales."
+)
+LIVE_DATA_USE = _LIVE_DATA_USE.format(terms="sus términos")
+
 PII_NOTICE = (
     "**Evita pegar datos personales.** Antes de usar cualquier modelo, la página sustituye "
     "nombres, direcciones, números de cuenta o tarjeta, correos, teléfonos y SSN por marcas "
-    "como `[PERSON]` y te muestra el texto enmascarado. El enmascarado no es perfecto: en modo "
-    "en vivo el texto enmascarado se envía a Google Gemini y las trazas de uso se guardan."
+    "como `[PERSON]` y te muestra el texto enmascarado. El enmascarado no es perfecto. "
+    + _LIVE_DATA_USE.format(terms=f"[sus términos]({GEMINI_TERMS_URL})")
+    + " Las trazas de uso se guardan."
+)
+
+# The Bandeja draws this as plain text and links GEMINI_TERMS_URL after it.
+BANDEJA_PII_NOTICE = (
+    "No pegues datos personales. Antes de usar cualquier modelo se enmascaran nombres, "
+    "direcciones, cuentas, tarjetas, correos, teléfonos y SSN, pero el enmascarado no es "
+    "perfecto. " + LIVE_DATA_USE
 )
 
 PII_REFUSED = (

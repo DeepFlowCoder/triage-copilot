@@ -213,6 +213,16 @@ def test_a_log_line_the_page_could_not_write_is_refused(client, bad):
     assert client.post("/api/quality", json={"log": [bad]}).status_code == 422
 
 
+def test_the_new_complaint_panel_says_google_may_read_and_use_what_a_free_key_sends(client):
+    # Approved privacy plan, answer "decir": the Gemini API terms, Unpaid Services, read 24 Dec.
+    privacy = client.get("/api/bandeja/config").json()["privacy"]
+    notice = privacy["notice"]
+    assert "clave gratuita" in notice
+    assert "Google puede leerlo" in notice and "usarlo para mejorar sus productos" in notice
+    assert "piden no enviarle datos personales" in notice
+    assert privacy["terms_url"] == "https://ai.google.dev/gemini-api/terms"
+
+
 def test_the_public_demo_keeps_the_log_in_the_browser(client):
     assert client.get("/api/bandeja/config").json()["storage"] == "browser"
     assert (

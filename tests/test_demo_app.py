@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 import uvicorn
+from fastapi.testclient import TestClient
 
 from triage_copilot.demo import app as A
 from triage_copilot.demo import smoke
@@ -145,6 +146,16 @@ def test_masking_also_protects_the_local_only_path():
     verdict = demo.run(first(demo), PASTE + " Call me at (415) 555-0132.", A.PRECOMPUTED)[0]
     assert seen == [PASTE + " Call me at [PHONE]."]
     assert "Enmascaré 1 teléfono" in verdict and "555-0132" not in verdict and live.calls == 0
+
+
+def test_the_probar_notice_says_google_may_read_and_use_what_a_free_key_sends():
+    """Intent: approved privacy plan, answer "decir"; the Gemini API terms, Unpaid Services."""
+    page = TestClient(A.create_app(A.Settings(live_key=False))).get("/config").json()
+    shown = [str(c["props"].get("value")) for c in page["components"] if c["type"] == "markdown"]
+    notice = next(text for text in shown if "Evita pegar datos personales" in text)
+    assert "clave gratuita" in notice
+    assert "Google puede leerlo" in notice and "usarlo para mejorar sus productos" in notice
+    assert "[sus términos](https://ai.google.dev/gemini-api/terms) piden no enviarle" in notice
 
 
 def test_live_mode_returns_the_agents_reply_with_tokens_cost_and_latency():
