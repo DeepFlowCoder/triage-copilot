@@ -90,13 +90,17 @@ resource "google_bigquery_table" "cases" {
 }
 
 # One row per allowed live request; the app counts these rows for its daily limits.
+# Each day's rows, which hold salted hashes of visitor addresses, are deleted 35 days later. The
+# deploy step sets the same value (USAGE_PARTITION_DAYS in src/triage_copilot/demo/bigquery.py),
+# so it reaches the live project without a bootstrap run and an apply keeps it.
 resource "google_bigquery_table" "live_usage" {
   dataset_id          = google_bigquery_dataset.triage.dataset_id
   table_id            = "live_usage"
   deletion_protection = false
   time_partitioning {
-    type  = "DAY"
-    field = "day"
+    type          = "DAY"
+    field         = "day"
+    expiration_ms = 3024000000 # 35 days
   }
   schema = jsonencode([
     { name = "day", type = "DATE", mode = "REQUIRED" },
@@ -150,8 +154,9 @@ resource "google_secret_manager_secret_iam_member" "runtime" {
   member    = "serviceAccount:${google_service_account.runtime.email}"
 }
 
-# The deployer pushes an image, rolls out a revision, deletes the older images and reloads the
-# cases table; it cannot change infrastructure, which only bootstrap.sh applies.
+# The deployer pushes an image, rolls out a revision, deletes the older images, reloads the cases
+# table and sets live_usage's partition expiry (dataEditor on the dataset covers both); it cannot
+# change other infrastructure, which only bootstrap.sh applies.
 resource "google_project_iam_member" "deployer" {
   for_each = toset(["roles/run.developer", "roles/bigquery.jobUser"])
   project  = var.project_id

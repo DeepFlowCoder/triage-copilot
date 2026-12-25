@@ -1,4 +1,5 @@
-"""Training cases and their embeddings in BigQuery, and the VECTOR_SEARCH that reads them.
+"""Training cases and their embeddings in BigQuery, the VECTOR_SEARCH that reads them, and the
+retention of the live-mode usage table.
 
 `make data` loads nothing here. This module uploads only what the agent searches: the sampled
 training complaints with their outcome and the document vectors of the committed index.
@@ -14,6 +15,10 @@ from triage_copilot.agent.index import Index
 
 CASES_TABLE = "cases"
 USAGE_TABLE = "live_usage"
+# live_usage holds a salted hash of each visitor's address per day. The daily limits read only the
+# current day; 35 days leaves a month of counts to look at. infra/main.tf declares the same value
+# so an apply does not undo what the deploy step sets.
+USAGE_PARTITION_DAYS = 35
 # A case search reads the id and embedding columns of the 3,000 cases, about 18 MB. BigQuery
 # refuses a job that would bill more than its cap, so a larger table cannot run up query bytes.
 SEARCH_MAX_BYTES = 24 * 2**20
@@ -118,3 +123,21 @@ class BigQueryCases:
             ),
         )
         return [(row["id"], 1.0 - float(row["distance"])) for row in job.result()]
+
+
+def expire_usage_partitions(client, project: str, dataset: str) -> int:
+    """Make BigQuery delete each day of live_usage USAGE_PARTITION_DAYS after that day.
+
+    The deploy step calls this, so the retention reaches the live project without rerunning
+    infra/bootstrap.sh. Returns the days the table keeps, read back from BigQuery.
+    """
+    target = table_id(project, dataset, USAGE_TABLE)
+    table = client.get_table(target)
+    if table.time_partitioning is None:
+        raise ValueError(f"{target} is not partitioned by day, so it has no partitions to expire")
+    table.time_partitioning.expiration_ms = USAGE_PARTITION_DAYS * 86_400_000
+    client.update_table(table, ["time_partitioning"])
+    held = client.get_table(target).time_partitioning.expiration_ms
+    if held is None:
+        raise RuntimeError(f"{target} keeps its partitions forever after the update")
+    return int(held) // 86_400_000
