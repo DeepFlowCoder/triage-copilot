@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import re
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass
 from functools import lru_cache
 
@@ -42,7 +43,7 @@ SPACY_MODELS = {"en": "en_core_web_sm", "es": "es_core_news_sm"}
 
 L = "A-Za-zÀ-ÖØ-öø-ÿĀ-žḀ-ỿ"  # Latin letters with diacritics
 UP = "A-ZÀ-ÖØ-ÞĀ-Ž"
-CAPW = rf"[{UP}][{L}'’]*(?:-[{UP}][{L}'’]*)*"  # capitalized word, hyphenated parts allowed
+CAPW = rf"[{UP}][{L}'’]*(?:-[{UP}][{L}'’]*){{0,3}}"  # capitalized word, up to four hyphenated parts
 
 # ---------- check digits ----------
 
@@ -71,10 +72,6 @@ def _clabe_ok(s: str) -> bool:
     return (10 - tot % 10) % 10 == int(s[17])
 
 
-def _luhn_digits(s: str) -> bool:
-    return pii.luhn_valid(re.sub(r"\D", "", s))
-
-
 def _phone_ok(s: str) -> bool:
     return 8 <= len(re.sub(r"\D", "", s)) <= 15
 
@@ -92,18 +89,6 @@ def _many_digits(s: str) -> bool:
 def _luhn_card(s: str) -> bool:
     digits = re.sub(r"\D", "", s)
     return 13 <= len(digits) <= 19 and pii.luhn_valid(digits)
-
-
-_VALIDATORS = {
-    "iban": _iban_ok,
-    "aba": _aba_ok,
-    "clabe": _clabe_ok,
-    "luhn": _luhn_digits,
-    "luhn_card": _luhn_card,
-    "phone": _phone_ok,
-    "dni": _dni_ok,
-    "digits7": _many_digits,
-}
 
 
 _UPPER = r"[A-ZÁÉÍÓÚÑ]"
@@ -151,21 +136,21 @@ PHONE_NATIONAL = (  # 0800 123 4567, 020-1234567, (0116) 4960891, 03 22 40 80 04
     r"(?<![\w.])(?:\(0\d{2,4}\)\s?\d{6,8}|0\d{1,4}(?:[ -]\d{2,4}){2,4}|0\d{2,3}-\d{6,8})(?![\w]|:\d)"
 )
 PHONE_CTX = (  # a run of digits right after a phone label
-    r"(?i:tel[eé]fono|phone(?: number)?|tel\.?|m[oó]vil|celular|fax|contact number)\s*[:=]?\s*"
+    r"(?<![A-Za-z])(?i:tel[eé]fono|phone(?: number)?|tel\.?|m[oó]vil|celular|fax|contact number)\s*[:=]?\s*"
     r"(\+?[\d()][\d ()+.-]{6,20}\d)"
 )
 
 # ---------- CARD ----------
 CARD_GROUPED = r"(?<![\d-])(?:\d{4}[ -]){2,3}\d{1,4}(?![\d-])"  # 4-4-4-x shape, no Luhn
 CARD_CTX = (
-    r"(?i:card|tarjeta|credit|cr[eé]dito|d[eé]bito)[^\n\d]{0,30}?"
+    r"(?<![A-Za-z])(?i:card|tarjeta|credit|cr[eé]dito|d[eé]bito)[^\n\d]{0,30}?"
     r"((?<!\d)\d(?:[ -]?\d){12,18}(?!\d))"
 )
 CARD_LAST4 = r"(?<![\w*])(?:[*•]{3,}[ -]?){1,4}\d{4}(?!\d)"
 
 # ---------- SSN / national IDs ----------
 SSN_CTX = (
-    r"(?i:ssn|social security(?: number)?|seguro social|nss|n[uú]mero de seguro social)"
+    r"(?<![A-Za-z])(?i:ssn|social security(?: number)?|seguro social|nss|n[uú]mero de seguro social)"
     r"[^\n\d]{0,12}?((?<!\d)\d{3}[ -]?\d{2}[ -]?\d{4}(?!\d))"
 )
 SSN_MASKED = r"(?<![\w*])[*Xx#]{3}-[*Xx#]{2}-\d{4}(?!\d)"
@@ -178,7 +163,7 @@ UK_NINO = r"\b[A-CEGHJ-PR-TW-Z]{2} ?\d{2} ?\d{2} ?\d{2} ?[A-D]\b"
 SE_PNR = r"(?<![\d-])\d{6}-\d{4}(?![\d-])"
 FR_NIR = r"(?<!\d)[12]\d{14}(?!\d)"
 ID_CTX = (
-    r"(?i:ssn|social security(?: number)?|seguro social|national id|id number|tax id(?: number)?|"
+    r"(?<![A-Za-z])(?i:ssn|social security(?: number)?|seguro social|national id|id number|tax id(?: number)?|"
     r"nif|nie|dni|curp|rfc|personnummer|identificaci[oó]n)[^\n\w]{0,8}(?:\w+[^\n\w]{1,3}){0,2}?"
     r"([A-Z0-9][A-Z0-9-]{7,17}[A-Z0-9])"
 )
@@ -189,7 +174,7 @@ BBAN_UK = r"\b[A-Z]{4}\d{14}\b"
 ABA = r"(?<!\d)\d{9}(?!\d)"
 CLABE = r"(?<!\d)\d{18}(?!\d)"
 ACCT_CTX = (
-    r"(?i:account|acct|iban|bban|routing|cuenta|clabe|ruta(?: bancaria| de banco)?|afiliado)"
+    r"(?<![A-Za-z])(?i:account|acct|iban|bban|routing|cuenta|clabe|ruta(?: bancaria| de banco)?|afiliado)"
     r"(?:[^\n]{0,40}?)(?<![\w])((?:[A-Z]{1,4})?\d[\d -]{6,26}\d)(?![\w])"
 )
 
@@ -228,7 +213,7 @@ EU_TYPES = r"(?:rue|chemin|avenue|boulevard|all[ée]e|impasse|place|quai|cours|r
 EU_TYPES_CAP = re.sub(r"(?<=[(|:])([a-z])", lambda m: m.group(1).upper(), EU_TYPES)
 STREET_EU = rf"(?<![\w])(?:\d{{1,5}}(?:/\d+)?,?\s+(?i:{EU_TYPES})|{EU_TYPES_CAP})\s+(?:(?:de|du|des|la|le|del|della|di|d')\s*)?{CAPW}(?:\s+{CAPW}){{0,3}}(?:,?\s+\d{{1,5}}(?![\w]))?{UNIT}?"
 GERMANIC = r"(?:stra(?:ß|ss)e|str\.|weg|gasse|allee|platz|laan|straat|singel|steeg|baan|pad|gracht|kade|plein|v[äa]gen|gatan|gr[äa]nd|torget|stigen|g[åa]rden|backen|leden|plan|gata|väg|torg)"
-STREET_DE = rf"(?<![\w])(?:\d{{1,5}}(?:/\d+)?\s+)?[{UP}][{L}-]*{GERMANIC}(?:\s+\d{{1,5}}(?:/\d+)?[a-z]?)?(?![\w]){UNIT}?"
+STREET_DE = rf"(?<![\w])(?:\d{{1,5}}(?:/\d+)?\s+)?[{UP}][{L}-]{{0,40}}{GERMANIC}(?:\s+\d{{1,5}}(?:/\d+)?[a-z]?)?(?![\w]){UNIT}?"
 APT_ALONE = r"(?<![\w])(?:Apt\.|Suite|Flat|Piso)\s+\d{1,5}[A-Za-z]?(?![\w])"
 
 
@@ -253,7 +238,8 @@ PARTICLE = (
 )
 INITIAL = rf"[{UP}]\."
 NAMEPART = rf"(?:{CAPW}|{INITIAL})"
-FULLNAME = rf"(?:{HONOR}\s+)?{CAPW}(?:\s+(?:{PARTICLE}\s+)?{NAMEPART}){{0,3}}"
+# Blanks and tabs only: a name never continues on the next line.
+FULLNAME = rf"(?:{HONOR}[ \t]+)?{CAPW}(?:[ \t]+(?:{PARTICLE}[ \t]+)?{NAMEPART}){{0,3}}"
 NAME_LABELS = (
     r"(?:Full(?: Legal)? Name|Legal Name|Name|Customer(?: Name)?|Client(?: Name)?|Account Holder|Policy ?Holder|"
     r"Policyholder|Cardholder(?: Name)?|Card Holder|Borrower|Applicant|Recipient(?:_Name)?|Beneficiary|Insured|"
@@ -308,16 +294,18 @@ class Rule:
     score: float = 0.6
     group: int = 0
     flags: int = 0
-    validate: str | None = None  # key into _VALIDATORS; the matched text must pass it
+    validate: Callable[[str], bool] | None = None  # the matched text must pass it
 
 
-def _rules(entity: str, patterns, validate: str | None = None, group: int = 0) -> tuple[Rule, ...]:
+def _rules(
+    entity: str, patterns, validate: Callable[[str], bool] | None = None, group: int = 0
+) -> tuple[Rule, ...]:
     return tuple(Rule(entity, p, group=group, validate=validate) for p in patterns)
 
 
 RULES = (
     # The floor: what the repository's own PII check (`data/pii.py`) refuses.
-    Rule("CARD", pii.CARD_CANDIDATE.pattern, 0.95, validate="luhn_card"),
+    Rule("CARD", pii.CARD_CANDIDATE.pattern, 0.95, validate=_luhn_card),
     Rule("EMAIL", pii.EMAIL.pattern, 0.95),
     Rule("PHONE", pii.PHONE.pattern, 0.7),
     Rule("PHONE", _PHONE_INTL, 0.6),
@@ -329,18 +317,18 @@ RULES = (
     Rule("ADDRESS", _STREET_EN, 0.7),
     Rule("ADDRESS", _STREET_ES, 0.7),
     # Shapes with a check or a context word, written from the dev half of the independent set.
-    *_rules("PHONE", (PHONE_INTL_ANY, PHONE_NATIONAL), "phone"),
-    *_rules("PHONE", (PHONE_CTX,), "phone", group=1),
+    *_rules("PHONE", (PHONE_INTL_ANY, PHONE_NATIONAL), _phone_ok),
+    *_rules("PHONE", (PHONE_CTX,), _phone_ok, group=1),
     *_rules("CARD", (CARD_GROUPED, CARD_LAST4)),
     *_rules("CARD", (CARD_CTX,), group=1),
     *_rules("SSN", (SSN_CTX,), group=1),
     *_rules("SSN", (SSN_MASKED, CURP, RFC, IT_CF, UK_NINO, SE_PNR, FR_NIR)),
-    *_rules("SSN", (DNI, NIE), "dni"),
-    *_rules("SSN", (ID_CTX,), "digits7", group=1),
-    *_rules("ACCOUNT", (IBAN,), "iban"),
+    *_rules("SSN", (DNI, NIE), _dni_ok),
+    *_rules("SSN", (ID_CTX,), _many_digits, group=1),
+    *_rules("ACCOUNT", (IBAN,), _iban_ok),
     *_rules("ACCOUNT", (BBAN_UK,)),
-    *_rules("ACCOUNT", (ABA,), "aba"),
-    *_rules("ACCOUNT", (CLABE,), "clabe"),
+    *_rules("ACCOUNT", (ABA,), _aba_ok),
+    *_rules("ACCOUNT", (CLABE,), _clabe_ok),
     *_rules("ACCOUNT", (ACCT_CTX,), group=1),
     *_rules("ADDRESS", ADDRESS_PATTERNS),
 )
@@ -351,7 +339,6 @@ class RuleRecognizer(EntityRecognizer):
 
     def __init__(self, rule: Rule, language: str):
         self.rule, self.regex = rule, re.compile(rule.pattern, rule.flags)
-        self.validate = _VALIDATORS.get(rule.validate) if rule.validate else None
         super().__init__(
             supported_entities=[rule.entity],
             supported_language=language,
@@ -367,7 +354,7 @@ class RuleRecognizer(EntityRecognizer):
             start, end = m.span(self.rule.group)
             if start < 0 or start == end:
                 continue
-            if self.validate and not self.validate(text[start:end]):
+            if self.rule.validate and not self.rule.validate(text[start:end]):
                 continue
             found.append(RecognizerResult(self.rule.entity, start, end, self.rule.score))
         return found
@@ -514,7 +501,7 @@ class Masker:
             # First name, middle initial, last name is a name whatever spaCy says.
             registry.add_recognizer(
                 ContextNameRecognizer(
-                    rf"(?<![\w])({CAPW}\s+{INITIAL}\s+(?:{PARTICLE}\s+)?{CAPW})(?![\w])",
+                    rf"(?<![\w])({CAPW}[ \t]+{INITIAL}[ \t]+(?:{PARTICLE}[ \t]+)?{CAPW})(?![\w])",
                     lang,
                     lone_ok=False,
                 )

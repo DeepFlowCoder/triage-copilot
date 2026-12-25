@@ -5,8 +5,9 @@ a fixed seed every time the evaluation runs and is never written to disk. Its se
 shapes the masking rules look for, so it only shows that the rules still work on what they were
 written for.
 
-Independent set: public fake-PII documents the rules were never written against
-(`independent.py`, pinned in `data/MANIFEST.json`). Its numbers are the ones to quote.
+Independent set: public fake-PII documents (`independent.py`, pinned in
+`data/MANIFEST.json`). The rules were written from its `dev` half, so only the `heldout`
+half's numbers are the ones to quote.
 
 Only counts are kept (`results/pii_masking.json`).
 

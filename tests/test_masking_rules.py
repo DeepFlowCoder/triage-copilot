@@ -72,6 +72,24 @@ def test_redactions_and_numbers_that_fail_their_check_are_left_alone(masker, tex
     assert masker.mask(text).text == text
 
 
-def test_a_label_name_is_masked_and_the_rest_of_the_complaint_stays(masker):
-    out = masker.mask("Customer Name: Priya Natarajan\nIssue: frozen funds").text
-    assert "Priya" not in out and out.endswith("frozen funds")
+def test_a_label_name_stops_at_the_line_break(masker):
+    text = "Customer Name: Priya Natarajan\nIssue: frozen funds. Issue again."
+    assert masker.mask(text).text == "Customer Name: [PERSON]\nIssue: frozen funds. Issue again."
+
+
+@pytest.mark.parametrize("next_line", ["Email", "Address", "Teléfono", "Fecha"])
+def test_a_label_name_is_masked_whatever_line_follows(masker, next_line):
+    out = masker.mask(f"Customer Name: Priya Natarajan\n{next_line}: none").text
+    assert out == f"Customer Name: [PERSON]\n{next_line}: none"
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "My claim was denied 123456789 times.",
+        "The hotel 87654321 charged me twice.",
+        "A significant fee 12345678 appeared.",
+    ],
+)
+def test_a_context_word_inside_another_word_marks_nothing(masker, text):
+    assert masker.mask(text).text == text
