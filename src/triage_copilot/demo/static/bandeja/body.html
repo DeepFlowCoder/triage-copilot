@@ -1,7 +1,7 @@
 <h1 class="sr-only">Bandeja</h1>
   <div class="tabs" role="tablist">
-    <button role="tab" id="tab-bandeja" aria-selected="true" aria-controls="view-bandeja">Bandeja</button>
-    <button role="tab" id="tab-calidad" aria-selected="false" aria-controls="view-calidad">Calidad</button>
+    <button role="tab" id="tab-bandeja" aria-selected="true" aria-controls="view-bandeja" tabindex="0">Bandeja</button>
+    <button role="tab" id="tab-calidad" aria-selected="false" aria-controls="view-calidad" tabindex="-1">Calidad</button>
   </div>
 
     <noscript>La Bandeja necesita JavaScript.</noscript>
@@ -13,13 +13,22 @@
           <select id="team"><option value="">Todos</option></select>
         </label>
         <button id="new-btn" class="primary">Nueva queja</button>
-        <label class="field grow">Revisor
-          <input id="reviewer" type="text" maxlength="80" placeholder="Tu nombre" autocomplete="name">
+        <label class="field grow" id="reviewer-field">Revisor (obligatorio)
+          <input id="reviewer" type="text" maxlength="80" placeholder="Tu nombre" autocomplete="name" required aria-describedby="reviewer-hint">
+          <span class="hint" id="reviewer-hint">Obligatorio: cada cambio queda con tu nombre.</span>
         </label>
         <button id="export-btn">Exportar archivos</button>
-        <button id="reset-btn">Reiniciar</button>
       </div>
-      <p class="muted" id="storage"></p>
+      <div class="storage-row">
+        <p class="muted" id="storage"></p>
+        <button id="reset-btn" class="danger">Reiniciar…</button>
+      </div>
+      <div id="reset-panel" class="panel" role="alertdialog" aria-labelledby="reset-title" hidden></div>
+      <p class="help" id="help"><strong>Atajos:</strong>
+        <span><kbd>J</kbd> / <kbd>K</kbd> queja siguiente / anterior</span>
+        <span><kbd>S</kbd> / <kbd>N</kbd> la fuente respalda la afirmación: sí / no</span>
+        <span><kbd>A</kbd> / <kbd>R</kbd> aprobar / rechazar el borrador</span>
+        <span>Con el cursor en un campo no actúan.</span></p>
       <p class="notice" id="notice" role="status" hidden></p>
       <div id="export-panel" class="panel" hidden></div>
       <div id="new-panel" class="panel" hidden></div>

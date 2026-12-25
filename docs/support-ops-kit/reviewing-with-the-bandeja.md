@@ -31,6 +31,19 @@ The screenshot is rendered from the page itself on every publish, so it never sh
 Leave the rest unanswered. Nothing forces a reviewer to touch every complaint; the files hold only
 what people decided, and the numbers are computed from that.
 
+## Keyboard shortcuts
+
+The page lists them under the toolbar. They do nothing while the cursor is in a field.
+
+| Keys | Action |
+|---|---|
+| `J` / `K` | next / previous complaint in the list |
+| `S` / `N` | answer the highlighted claim "yes, the source supports it" / "no", then move to the next claim |
+| `A` / `R` | approve / reject the draft the highlighted claim belongs to; a decided draft folds up |
+
+Each draft shows how many of its claims are rated («2 de 6»). The tabs answer to the arrow keys,
+`Home` and `End`.
+
 ## What leaves the page
 
 "Exportar archivos" writes three files for the repository's `data/` folder:

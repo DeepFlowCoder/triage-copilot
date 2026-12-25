@@ -78,9 +78,142 @@ def test_the_bandeja_keeps_its_spacing_under_its_own_csp(page):
     assert person.space_above("#detail .row", "¿La traducción es fiel?") == "8px"
     assert person.space_above("#detail label", "Categoría final") == "12px"
     assert person.space_above("#detail details", "Guía de categorías") == "8px"
-    assert person.space_above("div.draft > .row", "Aprobar borrador") == "8px"
+    assert person.space_above("div.draft-body > .row", "Aprobar borrador") == "8px"
     assert person.space_above("#new-panel .row", "Clasificar y redactar") == "8px"
     assert person.csp_errors() == []
+
+
+def test_a_reviewer_works_through_a_draft_with_the_keyboard(page):
+    """Intent: TRC-68 part revision-teclado, «J y K para la siguiente y la anterior, S y N para
+    la afirmación enfocada, A y R para aprobar o rechazar el borrador, con una ayuda visible;
+    progreso por borrador y plegar el borrador al decidirlo». Complaint 18407102 asked 18 clicks."""
+    person = Person(page)
+    person.opens_bandeja()
+    person.sees_shortcut_help()
+    person.picks_complaint(COMPLAINT)
+    person.writes_reviewer(REVIEWER)
+
+    # The cursor starts on the first claim of the first draft; five answers and the sixth.
+    person.presses("s", "n", "s", "s", "s")
+    assert person.draft_progress(MODEL) == f"{CLAIMS - 1} de {CLAIMS}"
+    person.presses("s")
+    assert person.draft_progress(MODEL) == f"{CLAIMS} de {CLAIMS}"
+    verdict = person.sees_judge_verdict(MODEL)
+    assert "Tu calificación: no fiel." in verdict
+
+    # Approving folds the draft and the keys move on to the next one.
+    assert not person.draft_is_folded(MODEL)
+    person.presses("a")
+    assert person.draft_is_folded(MODEL)
+    expect(page.get_by_text("1 de 3 decididos")).to_be_visible()
+    person.presses("s")
+    other = page.locator("div.draft:not(.decided)").first
+    assert other.locator(".badge").first.inner_text().startswith("1 de ")
+
+    # A draft with unanswered claims is not approved by the key.
+    person.presses("a")
+    expect(page.get_by_text("Califica todas las afirmaciones antes de aprobar")).to_be_visible()
+
+    # K and J walk the list; 18407102 is the last row, so K goes first.
+    first = person.sees_selected_complaint()
+    person.presses("k")
+    expect(page.get_by_role("heading", level=2, name=first)).to_have_count(0)
+    expect(page.get_by_text("Queja 199 de 200")).to_be_visible()
+    person.presses("j")
+    expect(page.get_by_role("heading", level=2, name=first)).to_be_visible()
+    assert person.csp_errors() == []
+
+    files = person.exports_files()
+    ratings = [json.loads(x) for x in files["judge_ratings.jsonl"].splitlines()]
+    assert ratings == [{"id": COMPLAINT, "model": MODEL, "faithful": False}]
+
+
+def test_letters_typed_in_the_reviewer_field_are_not_shortcuts(page):
+    person = Person(page)
+    person.opens_bandeja()
+    person.picks_complaint(COMPLAINT)
+    before = person.sees_selected_complaint()
+    page.get_by_label("Revisor").press_sequentially("jksnar")
+    assert page.get_by_label("Revisor").input_value() == "jksnar"
+    assert person.sees_selected_complaint() == before
+    expect(page.get_by_text("Sin cambios todavía.")).to_be_visible()
+
+
+def test_the_reviewer_is_marked_required_before_the_first_change(page):
+    """Intent: TRC-68 part revision-teclado, «Revisor marcado como obligatorio antes del primer
+    cambio»."""
+    person = Person(page)
+    person.opens_bandeja()
+    expect(page.get_by_label("Revisor (obligatorio)")).to_be_visible()
+    expect(page.get_by_text("Obligatorio: cada cambio queda con tu nombre.")).to_be_visible()
+    person.writes_reviewer(REVIEWER)
+    expect(page.get_by_text("Obligatorio: cada cambio queda con tu nombre.")).to_be_hidden()
+
+
+def test_the_tabs_follow_the_aria_arrow_key_pattern(page):
+    """Intent: TRC-68 part revision-teclado, «pestañas con flechas según el patrón ARIA»."""
+    person = Person(page)
+    person.opens_bandeja()
+    bandeja, calidad = (
+        page.get_by_role("tab", name="Bandeja"),
+        page.get_by_role("tab", name="Calidad"),
+    )
+    bandeja.focus()
+    page.keyboard.press("ArrowRight")
+    expect(calidad).to_be_focused()
+    expect(calidad).to_have_attribute("aria-selected", "true")
+    expect(page.get_by_role("tabpanel")).to_contain_text("Recalcula la exactitud")
+    # Only the open tab sits in the Tab order.
+    expect(bandeja).to_have_attribute("tabindex", "-1")
+    page.keyboard.press("ArrowRight")
+    expect(bandeja).to_be_focused()
+    page.keyboard.press("End")
+    expect(calidad).to_be_focused()
+    page.keyboard.press("Home")
+    expect(bandeja).to_be_focused()
+
+
+def test_reset_is_apart_from_export_and_asks_before_deleting(page):
+    """Intent: TRC-68 part revision-teclado, «Reiniciar separado de Exportar archivos y con
+    confirmación clara»."""
+    person = Person(page)
+    person.opens_bandeja()
+    person.picks_complaint(COMPLAINT)
+    person.writes_reviewer(REVIEWER)
+    person.rates_translation(True)
+    toolbar = page.locator(".toolbar")
+    expect(toolbar.get_by_role("button", name="Exportar archivos")).to_be_visible()
+    expect(toolbar.get_by_role("button", name="Reiniciar")).to_have_count(0)
+
+    person.asks_to_reset()
+    expect(page.get_by_text("¿Borrar tus 2 cambios guardados en este navegador?")).to_be_visible()
+    page.get_by_role("button", name="No, conservarlos").click()
+    expect(page.get_by_text("Sin cambios todavía.")).to_have_count(0)
+
+    person.asks_to_reset()
+    page.get_by_role("button", name="Sí, borrar 2").click()
+    expect(page.get_by_text("Sin cambios todavía.")).to_be_visible()
+
+
+def test_the_bandeja_fits_a_phone_and_keeps_percentages_whole(page):
+    """Intent: TRC-68 part revision-teclado, «espacio duro entre número y %; filtros y barra que
+    no se partan a 390 px»."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    person = Person(page)
+    person.opens_bandeja()
+    assert not person.page_overflows_sideways()
+    for filtro in ("Todas", "Por revisar", "Decididas"):
+        box = page.get_by_role("button", name=re.compile(filtro)).bounding_box()
+        assert box["height"] < 48, f"«{filtro}» breaks over two lines"
+    row = page.get_by_role("button", name=re.compile(rf"\b{COMPLAINT}\b"))
+    assert re.search(r"\d\u00a0%", row.inner_text())
+    person.picks_complaint(COMPLAINT)
+    assert not person.page_overflows_sideways()
+    assert (
+        page.get_by_role("button", name=re.compile(rf"\b{COMPLAINT}\b"))
+        .get_attribute("aria-label")
+        .startswith(f"Queja {COMPLAINT}, ")
+    )
 
 
 def test_probar_shows_a_precomputed_example(page):

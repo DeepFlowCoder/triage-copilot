@@ -7,7 +7,12 @@ const STORE = "bandeja.log.v1", WHO = "bandeja.reviewer";
 const S = {
   cfg: null, list: [], seed: [], mine: [], filter: "all", team: "", selected: null,
   detail: null,
+  // The claim the keys S and N answer: {id, model, i}. `open` holds the drafts a person folded
+  // or unfolded by hand; a decided draft folds itself until then.
+  cur: null, open: new Map(), reveal: false,
 };
+// A no-break space keeps «38 %» on one line.
+const PCT = "\u00a0%";
 const $ = (id) => document.getElementById(id);
 
 // The page's CSP refuses style attributes (Chrome logs an error and drops them), so attrs carry
@@ -72,9 +77,9 @@ const value = (id, field) => { const e = latest().get(`${id}|${field}`); return 
 const statusOf = (id) => value(id, "status") || "Nueva";
 const finalOf = (id) => value(id, "final_label");
 
-async function record(id, field, after) {
+async function record(id, field, after, beforeRender) {
   const who = $("reviewer").value.trim();
-  if (!who) { say("Escribe tu nombre en «Revisor» antes de cambiar algo: cada cambio queda con quién lo hizo."); $("reviewer").focus(); return; }
+  if (!who) { say("Escribe tu nombre en «Revisor» antes de cambiar algo: cada cambio queda con quién lo hizo."); markReviewer(true); $("reviewer").focus(); return; }
   const before = value(id, field);
   // Compared with the reviewer's own last line, so re-picking an example's label makes it theirs.
   const own = S.mine.findLast((e) => e.id === id && e.field === field);
@@ -91,7 +96,14 @@ async function record(id, field, after) {
     if (S.cfg.storage === "file") S.mine = await api("/api/bandeja/log", { entries });
     else { S.mine.push(...entries); localStorage.setItem(STORE, JSON.stringify(S.mine)); }
   } catch (e) { say(`No se guardó el cambio: ${e.message}`); return; }
+  if (beforeRender) beforeRender();
   render();
+}
+
+function markReviewer(asked) {
+  const empty = !$("reviewer").value.trim();
+  $("reviewer-field").classList.toggle("needs", empty);
+  $("reviewer").setAttribute("aria-invalid", String(empty && asked));
 }
 
 // ---- complaints ----------------------------------------------------------------------------
@@ -128,11 +140,13 @@ function renderList() {
   if (!rows.length) ul.append(h("li", { class: "empty" }, "No hay quejas con este filtro."));
   for (const c of rows) {
     const st = statusOf(c.id), decided = finalOf(c.id);
-    ul.append(h("li", {}, h("button", { "aria-current": String(S.selected === c.id), onclick: () => select(c.id) },
+    // The visible row repeats the company, tags and counts; the name read aloud keeps to what tells rows apart.
+    const name = `${c.new ? "Queja nueva" : `Queja ${c.id}`}, ${es(c.local_label)}, ${st}${c.flagged ? ", por revisar" : ""}`;
+    ul.append(h("li", {}, h("button", { "aria-current": String(S.selected === c.id), "aria-label": name, "data-id": c.id, onclick: () => select(c.id) },
       h("div", { class: "row between" }, h("span", { class: "id" }, `${c.new ? "nueva" : c.id} · ${c.date}`), h("span", { class: "badge" }, st)),
       h("div", { class: "lbl" }, c.company),
       h("div", { class: "row" },
-        h("span", { class: "lbl" }, cat(c.local_label), ` · ${Math.round(c.local_confidence * 100)} %`),
+        h("span", { class: "lbl" }, cat(c.local_label), ` · ${Math.round(c.local_confidence * 100)}${PCT}`),
         h("span", { class: "badge accent" }, c.team),
         c.flagged && h("span", { class: "badge" }, "por revisar"),
         c.drafts > 0 && h("span", { class: "badge" }, `${c.drafts} borradores`),
@@ -148,7 +162,16 @@ async function select(id) {
   else {
     try { S.detail = await api(`/api/bandeja/complaints/${id}`); } catch (e) { say(e.message); }
   }
+  S.cur = null;
   render();
+  if (S.detail && window.matchMedia("(max-width: 800px)").matches) $("detail").scrollIntoView({ block: "start" });
+}
+
+// Rows in the order the list shows them, for J, K and the previous and next buttons.
+function step(by) {
+  const rows = shown(), at = rows.findIndex((c) => c.id === S.selected);
+  const next = rows[at < 0 ? (by > 0 ? 0 : rows.length - 1) : at + by];
+  if (next) { S.reveal = true; select(next.id); }
 }
 
 function seg(options, current, onpick) {
@@ -161,6 +184,11 @@ function renderDetail() {
   const d = S.detail;
   if (!d) { box.append(h("p", { class: "empty" }, "Elige una queja de la lista.")); return; }
   const id = d.id, st = statusOf(id), isNew = !!d.new;
+  const rows = shown(), at = rows.findIndex((c) => c.id === id);
+  box.append(h("div", { class: "row between pager" },
+    h("button", { onclick: () => step(-1), disabled: at <= 0, "aria-keyshortcuts": "K" }, "← Anterior"),
+    h("span", { class: "muted", role: "status" }, at < 0 ? "Fuera del filtro actual" : `Queja ${at + 1} de ${rows.length}`),
+    h("button", { onclick: () => step(1), disabled: at < 0 || at >= rows.length - 1, "aria-keyshortcuts": "J" }, "Siguiente →")));
   box.append(
     h("div", { class: "row between" },
       h("h2", {}, isNew ? "Queja nueva" : `Queja ${id}`),
@@ -185,7 +213,7 @@ function renderDetail() {
   const kv = h("dl", { class: "kv" },
     !isNew && [h("dt", {}, "Etiqueta del cliente (CFPB)"), h("dd", {}, named(d.cfpb_label))],
     h("dt", {}, isNew && d.data.source !== "local" ? "LLM de respaldo" : "Modelo local"),
-    h("dd", {}, `${named(d.local_label)} · confianza ${Math.round(d.local_confidence * 100)} % · equipo ${d.team}`));
+    h("dd", {}, `${named(d.local_label)} · confianza ${Math.round(d.local_confidence * 100)}${PCT} · equipo ${d.team}`));
   if (!isNew) {
     kv.append(h("dt", {}, "Modelos fuertes"),
       h("dd", {}, Object.entries(d.votes).map(([m, v]) => h("div", {}, `${m}: ${v ? named(v) : "(sin respuesta válida)"}`))));
@@ -204,7 +232,9 @@ function renderDetail() {
   box.append(h("details", { class: "mt-8" }, h("summary", {}, "Guía de categorías"),
     h("dl", { class: "kv" }, S.cfg.labels.map((l) => [h("dt", {}, cat(l)), h("dd", {}, S.cfg.guide[l])]))));
 
-  box.append(h("h3", {}, "Borradores de respuesta"));
+  const decidedDrafts = isNew ? 0 : d.drafts.filter((dr) => value(id, "draft:" + dr.model)).length;
+  box.append(h("h3", {}, "Borradores de respuesta", !isNew && d.drafts.length > 1 && ` · ${decidedDrafts} de ${d.drafts.length} decididos`));
+  ensureCursor(d);
   if (isNew) renderNewDraft(box, d); else if (!d.drafts.length) box.append(h("p", { class: "muted" }, "Esta queja no tiene borradores guardados."));
   else for (const dr of d.drafts) box.append(renderDraft(id, dr));
 
@@ -226,32 +256,80 @@ function sourceCite(c) {
   return h("details", { class: "cite" }, h("summary", {}, `${c.id} · ${c.title}`), h("pre", {}, c.text || "(texto no disponible)"));
 }
 
+// Where the keys S and N land: the first claim of the first undecided draft that has no answer yet.
+function firstTarget(d) {
+  if (d.new) return value(d.id, "draft:live") ? null : { id: d.id, model: "live", i: -1 };
+  for (const dr of d.drafts) {
+    if (value(d.id, "draft:" + dr.model)) continue;
+    const i = dr.claims.findIndex((_, k) => value(d.id, `claim:${dr.model}:${k + 1}`) === null);
+    return { id: d.id, model: dr.model, i: i < 0 ? 0 : i };
+  }
+  return null;
+}
+function ensureCursor(d) {
+  const ok = S.cur && S.cur.id === d.id && (d.new ? S.cur.model === "live" : d.drafts.some((dr) => dr.model === S.cur.model));
+  if (!ok) S.cur = firstTarget(d);
+}
+const draftOf = (model) => S.detail.drafts.find((dr) => dr.model === model);
+
+function decide(id, model, v) {
+  const dr = S.detail.new ? null : draftOf(model);
+  if (v === "approved" && dr && dr.claims.some((_, i) => value(id, `claim:${model}:${i + 1}`) === null)) {
+    say("Califica todas las afirmaciones antes de aprobar el borrador.");
+    S.cur = { id, model, i: dr.claims.findIndex((_, i) => value(id, `claim:${model}:${i + 1}`) === null) }; S.reveal = true; S.open.set(`${id}|${model}`, true); render();
+    return;
+  }
+  return record(id, "draft:" + model, v, () => {
+    S.open.delete(`${id}|${model}`);
+    S.cur = null;
+    S.reveal = true;
+  });
+}
+
+async function rateClaim(id, model, i, v, advance) {
+  const n = draftOf(model).claims.length;
+  // Without a reviewer nothing is recorded, so the cursor stays on the claim that was refused.
+  if ($("reviewer").value.trim()) S.cur = { id, model, i: advance ? Math.min(i + 1, n - 1) : i };
+  await record(id, `claim:${model}:${i + 1}`, v);
+  render();
+}
+
 function renderDraft(id, dr) {
   const n = dr.claims.length;
   const given = dr.claims.map((_, i) => value(id, `claim:${dr.model}:${i + 1}`));
   const rated = given.filter((g) => g !== null).length, complete = rated === n;
   const dec = value(id, "draft:" + dr.model);
-  const el = h("div", { class: "draft" },
-    h("div", { class: "row between" }, h("strong", {}, dr.model), h("span", { class: "badge" }, `borrador en ${dr.language === "es" ? "español" : "inglés"}`)),
-    h("p", {}, dr.greeting));
+  const key = `${id}|${dr.model}`;
+  const open = S.open.has(key) ? S.open.get(key) : !dec;
+  const body = h("div", { class: "draft-body", id: `draft-${dr.model}`, hidden: !open }, h("p", {}, dr.greeting));
+  const el = h("div", { class: "draft" + (dec ? " decided" : "") },
+    h("div", { class: "row between" },
+      h("button", { class: "fold", "aria-expanded": String(open), "aria-controls": body.id,
+        onclick: () => { S.open.set(key, !open); render(); } }, h("strong", {}, dr.model)),
+      h("span", { class: "row" },
+        h("span", { class: "badge" + (complete ? " ok" : "") }, `${rated} de ${n}`),
+        dec && h("span", { class: "badge " + (dec === "approved" ? "ok" : "bad") }, dec === "approved" ? "aprobado" : "rechazado"),
+        h("span", { class: "badge" }, `borrador en ${dr.language === "es" ? "español" : "inglés"}`))),
+    body);
   dr.claims.forEach((c, i) => {
-    el.append(h("div", { class: "claim" }, h("p", {}, `${i + 1}. ${c.text}`), c.cites.map(sourceCite),
+    const here = S.cur && S.cur.model === dr.model && S.cur.i === i;
+    body.append(h("div", { class: "claim" + (here ? " current" : ""), "data-current": here ? "true" : false,
+      onclick: () => { S.cur = { id, model: dr.model, i }; } },
+      h("p", {}, `${i + 1}. ${c.text}`), c.cites.map(sourceCite),
       h("div", { class: "row" }, h("span", {}, "¿La fuente lo respalda?"),
-        seg([[true, "Sí", "yes"], [false, "No", "no"]], given[i], (v) => record(id, `claim:${dr.model}:${i + 1}`, v)),
+        seg([[true, "Sí", "yes"], [false, "No", "no"]], given[i], (v) => rateClaim(id, dr.model, i, v, v !== null)),
         complete && dr.verdicts.map((v) => h("span", { class: "badge " + (v.supported[i] ? "ok" : "bad"), title: v.notes[i] }, `${v.judge}: ${v.supported[i] ? "sí" : "no"}`)))));
   });
-  el.append(h("p", {}, dr.closing));
-  if (!complete) el.append(h("p", { class: "muted" }, `${rated} de ${n} afirmaciones calificadas. El veredicto del juez aparece cuando califiques todas.`));
+  body.append(h("p", {}, dr.closing));
+  if (!complete) body.append(h("p", { class: "muted" }, `${rated} de ${n} afirmaciones calificadas. El veredicto del juez aparece cuando califiques todas.`));
   else {
     const mine = given.every(Boolean);
-    el.append(h("div", { class: "verdict" }, `Tu calificación: ${mine ? "fiel" : "no fiel"}. `,
+    body.append(h("div", { class: "verdict" }, `Tu calificación: ${mine ? "fiel" : "no fiel"}. `,
       dr.verdicts.map((v) => `${v.judge}: ${v.supported.every(Boolean) ? "fiel" : "no fiel"}. `).join(""),
       dr.verdicts.some((v) => v.supported.every(Boolean) !== mine) ? "No coinciden." : "Coinciden."));
   }
-  el.append(h("div", { class: "row mt-8" },
-    seg([["approved", "Aprobar borrador", "yes"], ["rejected", "Rechazar borrador", "no"]], dec, (v) => {
-      if (v === "approved" && !complete) say("Califica todas las afirmaciones antes de aprobar el borrador."); else record(id, "draft:" + dr.model, v);
-    })));
+  body.append(h("div", { class: "row mt-8" },
+    seg([["approved", "Aprobar borrador", "yes"], ["rejected", "Rechazar borrador", "no"]], dec, (v) => decide(id, dr.model, v))));
   return el;
 }
 
@@ -263,7 +341,7 @@ function renderNewDraft(box, d) {
   box.append(h("div", { class: "draft" }, h("div", { class: "text" }, r.reply),
     h("details", {}, h("summary", {}, "Fuentes citadas"), h("ul", {}, Object.entries(r.sources).map(([k, t]) => h("li", {}, `${k}: ${t}`)))),
     h("div", { class: "row mt-8" },
-      seg([["approved", "Aprobar borrador", "yes"], ["rejected", "Rechazar borrador", "no"]], dec, (v) => record(d.id, "draft:live", v)))));
+      seg([["approved", "Aprobar borrador", "yes"], ["rejected", "Rechazar borrador", "no"]], dec, (v) => decide(d.id, "live", v)))));
 }
 
 // ---- new complaint, export, quality ---------------------------------------------------------
@@ -340,32 +418,81 @@ async function quality() {
     const a = q.agreement;
     box.replaceChildren(
       h("p", {}, `Conjunto de oro: ${q.n_gold} quejas (${q.n_published} publicadas); decisiones tuyas: ${q.decisions}.`),
-      h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Modelo"), h("th", { class: "num" }, "Publicado, %"), h("th", { class: "num" }, "Con tu revisión, % (IC 95 %)"), h("th", { class: "num" }, "Cambio, pts"))),
+      h("table", {}, h("thead", {}, h("tr", {}, h("th", {}, "Modelo"), h("th", { class: "num" }, "Publicado,\u00a0%"), h("th", { class: "num" }, "Con tu revisión,\u00a0% (IC\u00a095\u00a0%)"), h("th", { class: "num" }, "Cambio, pts"))),
         h("tbody", {}, q.models.map((m) => h("tr", {}, h("td", {}, m.model + (m.protocol === "free_text" && m.prompt === "triage_v1" ? "" : ` (${[m.protocol, ...(m.prompt === "triage_v1" ? [] : [m.prompt])].join(", ")})`)),
           h("td", { class: "num" }, pct(m.published.value)),
           h("td", { class: "num" }, `${pct(m.reviewed.value)} [${pct(m.reviewed.low)}, ${pct(m.reviewed.high)}]`),
           h("td", { class: "num" }, ((m.reviewed.value - m.published.value) * 100).toFixed(1)))))),
       h("h3", {}, "Acuerdo entre tú y el juez"),
-      a.n ? h("p", {}, `${a.n} borradores calificados por ti: coinciden ${a.agree} (${pct(a.agreement)} %); kappa de Cohen ${a.kappa.toFixed(2)}.`)
+      a.n ? h("p", {}, `${a.n} borradores calificados por ti: coinciden ${a.agree} (${pct(a.agreement)}${PCT}); kappa de Cohen ${a.kappa.toFixed(2)}.`)
         : h("p", { class: "muted" }, "Todavía no calificaste todas las afirmaciones de ningún borrador."));
   } catch (e) { box.replaceChildren(h("p", { class: "notice" }, e.message)); }
 }
 
 // ---- start ---------------------------------------------------------------------------------
 
-function render() { LATEST = null; renderFilters(); renderList(); renderDetail(); }
+function render() {
+  LATEST = null; renderFilters(); renderList(); renderDetail();
+  if (!S.reveal) return;
+  S.reveal = false;
+  const row = document.querySelector('#list [aria-current="true"]');
+  if (row) row.scrollIntoView({ block: "nearest" });
+  const claim = document.querySelector("#detail .claim.current");
+  if (claim) claim.scrollIntoView({ block: "nearest" });
+}
 
+const TABS = ["bandeja", "calidad"];
 function tab(name) {
-  for (const t of ["bandeja", "calidad"]) {
+  for (const t of TABS) {
     $(`tab-${t}`).setAttribute("aria-selected", String(t === name)); $(`view-${t}`).hidden = t !== name;
+    $(`tab-${t}`).tabIndex = t === name ? 0 : -1;
   }
 }
 
+// ARIA tabs pattern: arrows move between tabs and open them, Home and End jump to the ends, and
+// only the open tab sits in the Tab order.
+function tabKeys(ev) {
+  const at = TABS.indexOf(ev.target.id.replace("tab-", ""));
+  const to = { ArrowRight: (at + 1) % TABS.length, ArrowLeft: (at + TABS.length - 1) % TABS.length, Home: 0, End: TABS.length - 1 }[ev.key];
+  if (to === undefined) return;
+  ev.preventDefault(); tab(TABS[to]); $(`tab-${TABS[to]}`).focus();
+}
+
+// The keys act on the page, not on a field: typing J in a name or a note must stay typing.
+function keys(ev) {
+  if (ev.ctrlKey || ev.metaKey || ev.altKey || ev.defaultPrevented) return;
+  if (ev.target.closest("input, select, textarea, [contenteditable]") || $("view-bandeja").hidden) return;
+  const k = ev.key.toLowerCase(), c = S.cur, id = S.selected;
+  if (k === "j") step(1);
+  else if (k === "k") step(-1);
+  else if (!c || !S.detail || S.detail.id !== id) return;
+  else if ((k === "s" || k === "n") && !S.detail.new) { S.open.set(`${id}|${c.model}`, true); rateClaim(id, c.model, c.i, k === "s", true); S.reveal = true; }
+  else if (k === "a" || k === "r") decide(id, c.model, k === "a" ? "approved" : "rejected");
+  else return;
+  ev.preventDefault();
+}
+
+function resetPanel() {
+  const p = $("reset-panel"), n = S.mine.length;
+  p.hidden = !p.hidden;
+  if (p.hidden) return;
+  p.replaceChildren(
+    h("p", { id: "reset-title" }, h("strong", {}, n ? `¿Borrar ${n === 1 ? "tu cambio guardado" : `tus ${n} cambios guardados`} en este navegador?` : "No hay cambios guardados que borrar.")),
+    n ? h("p", {}, "No se puede deshacer. Los archivos que ya exportaste no cambian. Si aún no los exportas, usa «Exportar archivos» antes.") : null,
+    h("div", { class: "row" },
+      n ? h("button", { class: "danger", id: "reset-go", onclick: () => { S.mine = []; localStorage.removeItem(STORE); p.hidden = true; render(); say("Se borraron los cambios de este navegador."); } }, `Sí, borrar ${n}`) : null,
+      h("button", { onclick: () => { p.hidden = true; $("reset-btn").focus(); } }, n ? "No, conservarlos" : "Cerrar")));
+  p.querySelector("button").focus();
+}
+
 async function start() {
-  $("tab-bandeja").onclick = () => tab("bandeja"); $("tab-calidad").onclick = () => tab("calidad");
+  for (const t of TABS) { $(`tab-${t}`).onclick = () => tab(t); $(`tab-${t}`).addEventListener("keydown", tabKeys); }
+  document.addEventListener("keydown", keys);
   $("quality-btn").onclick = quality; $("export-btn").onclick = exportFiles; $("new-btn").onclick = newPanel;
   $("reviewer").value = localStorage.getItem(WHO) || "";
   $("reviewer").addEventListener("change", (e) => localStorage.setItem(WHO, e.target.value.trim()));
+  $("reviewer").addEventListener("input", () => markReviewer(false));
+  markReviewer(false);
   try {
     [S.cfg, S.list, S.seed] = await Promise.all([api("/api/bandeja/config"), api("/api/bandeja/complaints"), api("/api/bandeja/examples")]);
   } catch (e) { say(`No pude cargar la Bandeja: ${e.message}`); return; }
@@ -386,7 +513,7 @@ async function start() {
     $("storage").textContent = STATIC
       ? "Guardado solo en este navegador: esta copia no tiene servidor. Exporta los archivos para llevarlos al repositorio; pegar una queja nueva solo se puede en la demo en vivo."
       : "Guardado solo en este navegador: no llega al servidor. Exporta los archivos para llevarlos al repositorio.";
-    $("reset-btn").onclick = () => { if (confirm("¿Borrar los cambios guardados en este navegador?")) { S.mine = []; localStorage.removeItem(STORE); render(); } };
+    $("reset-btn").onclick = resetPanel;
   }
   render();
   const linked = location.hash.match(/^#(\d+)$/);
