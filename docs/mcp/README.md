@@ -64,7 +64,8 @@ the test environment, so its manifest is checked against the documented fields o
    `claude-haiku-5-5` needs `ANTHROPIC_API_KEY` and `gpt-6-luna` needs `OPENAI_API_KEY`;
    `gemini-3.1-flash-lite` needs the Gemini key and also `ANTHROPIC_API_KEY`, because the
    verifier of a draft is never from the drafter's provider: Gemini verifies Haiku's and Luna's
-   drafts and Haiku verifies Gemini's.
+   drafts and Haiku verifies Gemini's. A tool called without a key it needs sends nothing and
+   answers with an error that names the variable to set; a blank setting counts as unset.
 3. Replace `/absolute/path/to/triage-copilot` and merge the block into:
    - Claude Desktop: `docs/mcp/claude_desktop_config.json` into `claude_desktop_config.json`
      (Settings, Developer, Edit config on macOS and Windows).
