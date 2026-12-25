@@ -27,7 +27,11 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.8"]
+dev = [
+    "playwright>=1.66.1",
+    "pytest>=8",
+    "ruff>=0.8",
+]
 # Training-only tracking; kept out of the container image, whose size the free tier bounds.
 train = ["mlflow>=3.18.1"]
 # Local embeddings for the triage_v2 neighbours and the encoder fine-tune; CPU-only torch, kept out
@@ -81,3 +85,6 @@ select = ["E", "F", "I", "UP", "B"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Browser journeys need Chrome and a running app; ci.yml runs them with `pytest -m e2e`.
+addopts = "-m 'not e2e'"
+markers = ["e2e: a person's journey in a real browser against the local app"]

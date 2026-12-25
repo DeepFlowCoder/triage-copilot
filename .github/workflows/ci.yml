@@ -33,6 +33,19 @@ jobs:
       - name: Check relative links and anchors in the Markdown
         run: uv run triage-case links
 
+  # A person's journeys in a real browser against the app without keys. Chrome comes with the
+  # runner image, so nothing is downloaded.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+      - run: uv sync --locked
+      - run: uv run pytest -m e2e tests/e2e
+
   links:
     runs-on: ubuntu-latest
     steps:

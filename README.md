@@ -299,6 +299,7 @@ kept: it is much smaller than the January wave and the rule above does not singl
 ```
 make data    # download the 20 archive files (~1.5 GB), rebuild, compare with the manifest
 make check   # ruff + pytest
+make e2e     # a person's journeys in Chrome against the local app; needs Chrome installed
 ```
 
 `make data` prints the same counts and hashes as `data/MANIFEST.json` and fails if they differ.
