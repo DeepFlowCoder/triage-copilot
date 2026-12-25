@@ -2,7 +2,8 @@
 
 The text is analysed on this computer. The first use downloads the weights (about 1.1 GB) from
 Hugging Face at a pinned revision; later runs read them from the local cache and work offline.
-Nothing but the weights' own download crosses the network, and the text never does.
+Nothing but the downloads of the weights and of the base model's tokenizer files crosses the
+network, and the text never does.
 
 The span filter below was designed on real CFPB complaints, not on the independent set, because
 the model alone tags pronouns, redaction tokens and one-word fragments.
@@ -20,8 +21,8 @@ SETTING = "TRIAGE_GLINER"
 MODEL = "urchade/gliner_multi_pii-v1"  # Apache-2.0
 # A commit hash, not a branch: a moved branch would change what the masking finds without a diff.
 REVISION = "1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d"
-# The model's config names this base model only for its tokenizer; without a pin the tokenizer
-# would be fetched from its moving main branch.
+# The model's config names this base model for its tokenizer and its encoder config; without a
+# pin both would be fetched from its moving main branch.
 TOKENIZER = "microsoft/mdeberta-v3-base"
 TOKENIZER_REVISION = "a0484667b22365f84929a935b5e50a51f71f159d"
 THRESHOLD = 0.5
@@ -138,7 +139,13 @@ def _model():
         raise GlinerUnavailable(
             f"{SETTING} is on but GLiNER is not installed; run `uv sync --group gliner`"
         ) from exc
-    model = GLiNER.from_pretrained(_pinned_folder())
+    try:
+        model = GLiNER.from_pretrained(_pinned_folder())
+    except Exception as exc:  # no network on first use, a full disk, a refused symlink
+        raise GlinerUnavailable(
+            f"{SETTING} is on but the GLiNER model could not be loaded ({type(exc).__name__}: "
+            f"{exc}); the first use needs a network connection to download it"
+        ) from exc
     model.eval()
     return model
 

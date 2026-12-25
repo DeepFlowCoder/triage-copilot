@@ -44,12 +44,12 @@ and keeps only the spans that pass the filter described in the
 [technical reference](../technical-reference.md#personal-data). The command that measures it is
 `uv run --group gliner triage-privacy gliner-eval`; no other command reads the setting.
 
-- The text never leaves your computer: the model runs locally, and nothing but the weights'
-  own download uses the network.
+- The text never leaves your computer: the model runs locally, and only the downloads of the
+  weights and of the base model's tokenizer files use the network.
 - The first use downloads about 1.1 GB of weights from Hugging Face; later runs read the local
   cache and work offline (`HF_HUB_OFFLINE=1` keeps it from checking for updates).
-- It needs about 3 GB of memory and about 1 s per complaint on one CPU core (measured numbers
-  are in the technical reference).
+- It needs about 3.3 GB of memory and about 2 s per complaint on one CPU thread and 1 s on four
+  (measured numbers are in the technical reference).
 - It lifts recall and lowers precision: more is masked, including some words that are not
   personal data.
 - If the setting is on but the dependencies are not installed, every tool returns an error and

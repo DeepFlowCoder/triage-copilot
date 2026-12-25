@@ -150,6 +150,17 @@ def test_the_setting_never_changes_the_default_masker(monkeypatch):
     assert get_masker().gliner is False
 
 
+def test_a_failed_download_or_load_is_a_plain_error_not_a_raw_exception(monkeypatch):
+    def refused():
+        raise OSError("no route to host")
+
+    pytest.importorskip("gliner")
+    monkeypatch.setattr(G, "_pinned_folder", refused)
+    G._model.cache_clear()
+    with pytest.raises(G.GlinerUnavailable, match="OSError: no route to host"):
+        Masker(gliner=True)
+
+
 def test_asked_for_but_not_installed_it_stops_instead_of_masking_with_rules_alone(monkeypatch):
     monkeypatch.setitem(sys.modules, "gliner", None)  # `import gliner` raises ImportError
     G._model.cache_clear()
