@@ -14,9 +14,11 @@ stream event, or a per-session cache opens a heartbeat that keeps a Cloud Run in
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
 import json
 import re
 import threading
+from collections import OrderedDict
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -45,6 +47,7 @@ TRANSLATION = ("fine", "wrong")
 DRAFT_DECISIONS = ("approved", "rejected")
 MAX_ENTRIES_PER_POST = 200
 MAX_VALUE_BYTES = 12_000
+QUALITY_CACHE_SIZE = 32
 
 _NEW_ID = re.compile(r"^N-[a-z0-9]{1,16}$")
 _FIELD = re.compile(
@@ -90,6 +93,8 @@ class Bandeja:
     routing_path: Path = ROUTING
     cascade_loader: object = None  # () -> TriageModel; the committed cascade when None
     _lock: threading.Lock = field(default_factory=threading.Lock)
+    _quality_lock: threading.Lock = field(default_factory=threading.Lock)
+    _quality_cache: OrderedDict = field(default_factory=OrderedDict)
     _complaints: dict[int, dict] | None = None
     _drafts: dict[int, list[dict]] | None = None
     _docs: dict[str, C.Doc] | None = None
@@ -370,8 +375,23 @@ class Bandeja:
         """Gold accuracy per model on the reviewed truth, and person-judge agreement.
 
         Reads the answers already in results/summary.json and the judge verdicts in
-        results/agent/drafts.jsonl; no model is called.
+        results/agent/drafts.jsonl; no model is called. One call costs about 0.4 s of CPU on the
+        single instance, so the result is kept by the hash of the log: the inputs besides the log
+        are files that do not change while the process runs.
         """
+        key = hashlib.sha256(json.dumps(log, sort_keys=True).encode()).hexdigest()
+        with self._quality_lock:
+            if key in self._quality_cache:
+                self._quality_cache.move_to_end(key)
+                return self._quality_cache[key]
+        result = self._quality(log)
+        with self._quality_lock:
+            self._quality_cache[key] = result
+            while len(self._quality_cache) > QUALITY_CACHE_SIZE:
+                self._quality_cache.popitem(last=False)
+        return result
+
+    def _quality(self, log: list[dict]) -> dict:
         try:
             review = parse_review(self.gold_review(log))
             reviewed = {i.id: i.label for i in load_set("gold", self.data, review)}
