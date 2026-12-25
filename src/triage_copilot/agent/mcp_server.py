@@ -14,16 +14,26 @@ from pathlib import Path
 from typing import Any
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
 from triage_copilot.agent import pipeline as PL
+from triage_copilot.agent import verifier as V
 from triage_copilot.evals import prompt as P
+from triage_copilot.evals.config import Model
 
 DEFAULT_MODEL = "claude-haiku-5-5"
 READ_ONLY = ToolAnnotations(
     readOnlyHint=True, destructiveHint=False, idempotentHint=False, openWorldHint=True
 )
 MAX_COMPLAINT_CHARS = 6000
+# The variables LiteLLM reads each provider's key from, the documented one first. The local
+# provider needs none.
+KEY_VARS = {
+    "anthropic": ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"),
+    "gemini": ("GEMINI_API_KEY", "GOOGLE_API_KEY"),
+    "openai": ("OPENAI_API_KEY",),
+}
 
 mcp = MCPServer("triage-copilot")
 
@@ -49,24 +59,56 @@ def model_name() -> str:
     return os.environ.get("TRIAGE_MCP_MODEL") or DEFAULT_MODEL
 
 
+# Every error a tool expects is a ToolError: the SDK passes its text to the client, while any
+# other exception reaches the client only as "Error executing tool <name>", so the skill could
+# not name what the user has to fix.
 def _complaint(text: str) -> str:
     text = text.strip()
     if not text:
-        raise ValueError("the complaint is empty")
+        raise ToolError("the complaint is empty")
     if len(text) > MAX_COMPLAINT_CHARS:
-        raise ValueError(f"the complaint is over {MAX_COMPLAINT_CHARS} characters")
+        raise ToolError(f"the complaint is over {MAX_COMPLAINT_CHARS} characters")
     return text
+
+
+def _require_keys(ctx: PL.Context, *models: Model, embeds: bool = False) -> None:
+    """Refuse before any provider call when a key the call needs is unset or blank.
+
+    Gemini CLI passes a blank value for a setting left empty, so blank counts as unset. An
+    offline context replays recorded answers and calls no provider.
+    """
+    if ctx.offline:
+        return
+    uses = [(m.provider, m.name) for m in models]
+    if embeds:
+        uses.append(("gemini", "the query embeddings"))  # embed.EMBED_MODEL is Gemini's
+    missing: dict[str, list[str]] = {}
+    for provider, use in uses:
+        names = KEY_VARS.get(provider, ())
+        if names and not any(os.environ.get(n, "").strip() for n in names):
+            missing.setdefault(names[0], []).append(use)
+    if missing:
+        unset = " and ".join(f"{var} (for {' and '.join(u)})" for var, u in missing.items())
+        one = len(missing) == 1
+        raise ToolError(
+            f"missing API key: {unset} {'is' if one else 'are'} not set. Set "
+            f"{'it' if one else 'them'} where your MCP client starts this server, see "
+            "docs/mcp/README.md. Nothing was sent."
+        )
 
 
 @mcp.tool(annotations=READ_ONLY)
 def classify_complaint(complaint: str) -> dict[str, Any]:
     """Classify a consumer complaint into a problem label and a product label with a confidence."""
     ctx = context()
+    text = _complaint(complaint)
+    model = ctx.registry.models[model_name()]
+    _require_keys(ctx, model)
     runner = ctx.triage()
-    entry = runner.answer(ctx.registry.models[model_name()], _complaint(complaint))
+    entry = runner.answer(model, text)
     answer = P.parse_answer(entry.raw, runner.problems, runner.prods)
     if answer is None:
-        raise ValueError("the model returned no valid classification")
+        raise ToolError("the model returned no valid classification")
     return {
         "problem": answer.problem,
         "product": answer.product,
@@ -81,6 +123,7 @@ def search_cases(query: str, top_k: int = 4) -> list[dict]:
     from triage_copilot.agent import corpus as C
 
     ctx = context()
+    _require_keys(ctx, embeds=True)
     hits = ctx.index.search(ctx.embed(query), C.CASE, max(1, min(top_k, 6)))
     return [
         {
@@ -105,9 +148,11 @@ def draft_reply(complaint: str) -> dict[str, Any]:
     """
     ctx = context()
     text = _complaint(complaint)
-    res = ctx.drafter(model_name()).draft(text)
+    model = ctx.registry.models[model_name()]
+    _require_keys(ctx, model, V.verifier_for(model, ctx.registry), embeds=True)
+    res = ctx.drafter(model.name).draft(text)
     if not res.delivered or res.check.draft is None:
-        raise ValueError(
+        raise ToolError(
             "no draft passed the citation and verification checks: " + "; ".join(res.check.errors)
         )
     d = res.check.draft
